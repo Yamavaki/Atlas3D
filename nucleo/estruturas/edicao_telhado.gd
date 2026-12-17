@@ -63,6 +63,8 @@ static func mudar_ala(dados: Dictionary, cam: Array, id_telhado: String, id_ala:
 
 
 # ------------------------------------------------------------------ alas automáticas
+const MAX_INCLINACAO := 75.0  ## a ala estreita não passa disto para igualar a cumeeira
+
 ## Alas propostas para a construção (sem id), da maior para a menor.
 static func alas_automaticas(c: Dictionary, opc := {}) -> Array:
 	var lista: Array = c.get("andares", []).duplicate()
@@ -96,10 +98,33 @@ static func alas_automaticas(c: Dictionary, opc := {}) -> Array:
 					ala[k] = opc[k]
 			alas_andar.append(ala)
 		alas_andar.sort_custom(func(p, q): return absf(Vetor2D.area(_poli(p.contorno))) > absf(Vetor2D.area(_poli(q.contorno))))
+		if bool(opc.get("mesma_cumeeira", true)):
+			_mesma_cumeeira(alas_andar, float(opc.get("inclinacao_graus", Telhado.INCLINACAO)))
 		saida.append_array(alas_andar)
 	# a mais alta primeiro: no empate quem vem antes ganha
 	saida.sort_custom(func(p, q): return float(p.base_m) > float(q.base_m) + 0.01)
 	return saida
+
+
+## Cumeeira na mesma altura (pedido do Gustavo, 17/12): no mesmo andar, a ala mais estreita fica mais
+## inclinada para a cumeeira dela chegar na altura da mais larga (a mais larga fica com "inclinacao").
+## Altura da cumeeira de uma água reta = distância da beirada à cumeeira × tan(inclinação).
+static func _mesma_cumeeira(alas: Array, inclinacao: float) -> void:
+	if alas.size() < 2:
+		return
+	var dist: Array[float] = []
+	var maior := 0.0
+	for ala: Dictionary in alas:
+		var A := Telhado._ala(ala, 1, "")
+		var d := A.d_topo if A else 0.0
+		dist.append(d)
+		maior = maxf(maior, d)
+	if maior <= 0.01:
+		return
+	var h := maior * tan(deg_to_rad(inclinacao))
+	for i in alas.size():
+		if dist[i] > 0.01 and dist[i] < maior - 0.01:
+			alas[i]["inclinacao_graus"] = snappedf(minf(rad_to_deg(atan(h / dist[i])), MAX_INCLINACAO), 0.01)
 
 
 ## Cômodos do andar que levam telhado (sem parede baixa por fora), espessura das paredes de fora e o

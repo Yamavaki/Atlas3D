@@ -269,3 +269,20 @@ func teste_telhado_na_malha_no_corte_e_na_visao() -> void:
 	verdade(b.cruza_3d(Vector3(5, 1.6, 3), Vector3(5, 20, 3)), "para cima: o telhado barra")
 	verdade(not b.cruza_3d(Vector3(20, 1.6, 3), Vector3(20, 20, 3)), "fora da casa: nada barra")
 	verdade(b.cruza_3d(Vector3(5, 10, 3), Vector3(5, 1.6, 3)), "de cima para dentro: barra")
+
+
+func teste_automatico_cumeeira_na_mesma_altura() -> void:
+	# L com alas de 6 m e 4 m de largura: a estreita fica mais inclinada e as cumeeiras se encontram
+	var k := _auto([[0, 0, 10, 6], [0, 6, 4, 12]])
+	igual(k.alas.size(), 2, "duas alas")
+	if k.alas.size() < 2:
+		return
+	var alturas: Array[float] = []
+	for A in Telhado.alas_de(k.c.telhados[0]):
+		var h := 0.0
+		for no: Vector2 in A.nos:
+			h = maxf(h, no.y)
+		alturas.append(A.base + h)
+	perto(alturas[0], alturas[1], 0.02, "cumeeiras na mesma altura")
+	var incl: Array = k.alas.map(func(a): return float(a.get("inclinacao_graus", Telhado.INCLINACAO)))
+	verdade(absf(float(incl[0]) - float(incl[1])) > 1.0, "inclinações diferentes (%s)" % str(incl))
