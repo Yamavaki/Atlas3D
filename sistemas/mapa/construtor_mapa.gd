@@ -278,8 +278,18 @@ func _aplicar_qualidade() -> void:
 
 
 # ---------- materiais ----------
-func _criar_materiais(defs: Dictionary) -> Dictionary:
+## Materiais que a receita pode não ter e a malha usa: o telhado sai com telha se a textura existir.
+const MATERIAIS_PADRAO := {
+	"telhado": {"textura": "res://assets/terceiros/texturas/telhado_telhas", "metros_por_repeticao": 2.0, "tinta": "#e6d8cc"},
+}
+
+
+func _criar_materiais(receita_defs: Dictionary) -> Dictionary:
 	var saida := {}
+	var defs := receita_defs.duplicate()
+	for nome in MATERIAIS_PADRAO:
+		if not defs.has(nome):
+			defs[nome] = MATERIAIS_PADRAO[nome]
 	for nome in defs:
 		var d: Dictionary = defs[nome]
 		var base: String = d.get("textura", "")
