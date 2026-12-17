@@ -1,22 +1,47 @@
 extends CanvasLayer
-## Painel de teste: mostra FPS, chamadas de desenho, triângulos e memória de vídeo,
-## e troca o nível de qualidade (teclas 1, 2, 3). Só chama o construtor; não tem regra.
+## Painel de teste: mostra FPS, tempo do quadro, chamadas de desenho, triângulos e memória de vídeo,
+## a meta do nível (Qualidade) com aviso quando passa, e troca o nível (teclas 1, 2, 3).
+## Num PC bom o FPS bate no teto da tela; o tempo do quadro em ms e os desenhos mostram a folga de verdade.
+## Só mede e mostra; quem diz se passou da meta é a Qualidade.
 
 @export var construtor: ConstrutorMapa
 @export var camera: CameraMesa
 
+const COR_OK := Color(0.55, 0.9, 0.55)
+const COR_PERTO := Color(1.0, 0.85, 0.35)
+const COR_PASSOU := Color(1.0, 0.45, 0.4)
+const MEDIA_S := 0.5  # o tempo do quadro é a média deste intervalo (para o número não pular)
+
 var _rotulo: Label
+var _meta: Label
+var _vp: RID
+var _soma := {"cpu": 0.0, "gpu": 0.0, "n": 0}
+var _t := 0.0
+## Última medida (média): {desenhos, triangulos, vram_mb, quadro_ms, cpu_ms, gpu_ms}. Os testes leem daqui.
+var medidas: Dictionary = {}
 
 
 func _ready() -> void:
-	_rotulo = Label.new()
-	_rotulo.position = Vector2(12, 10)
-	_rotulo.add_theme_color_override("font_color", Color(1, 1, 1))
-	_rotulo.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	_rotulo.add_theme_constant_override("outline_size", 6)
-	add_child(_rotulo)
+	var caixa := VBoxContainer.new()
+	caixa.position = Vector2(12, 10)
+	caixa.add_theme_constant_override("separation", 0)
+	add_child(caixa)
+	_rotulo = _novo_rotulo(caixa, Color(1, 1, 1))
+	_meta = _novo_rotulo(caixa, COR_OK)
+	_novo_rotulo(caixa, Color(1, 1, 1)).text = "Botão direito: girar   meio ou WASD: mover   roda: zoom   Q/E: girar"
+	_vp = get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(_vp, true)
 	if construtor:
 		construtor.mapa_construido.connect(_ao_construir)
+
+
+func _novo_rotulo(pai: Control, cor: Color) -> Label:
+	var r := Label.new()
+	r.add_theme_color_override("font_color", cor)
+	r.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	r.add_theme_constant_override("outline_size", 6)
+	pai.add_child(r)
+	return r
 
 
 func _ao_construir(info: Dictionary) -> void:
@@ -24,13 +49,60 @@ func _ao_construir(info: Dictionary) -> void:
 		camera.centralizar(info["centro"])
 
 
-func _process(_d: float) -> void:
-	var fps := Engine.get_frames_per_second()
-	var desenhos := Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
-	var tris := Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
-	var vram := Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0
-	var nivel := construtor.nivel if construtor else "?"
-	_rotulo.text = "FPS %d   desenhos %d   triângulos %d   VRAM %.0f MB\nNível: %s   (1 baixo, 2 médio, 3 alto)\nBotão direito: girar   meio ou WASD: mover   roda: zoom   Q/E: girar" % [fps, desenhos, tris, vram, nivel]
+func _process(d: float) -> void:
+	_soma.cpu += RenderingServer.get_frame_setup_time_cpu() + RenderingServer.viewport_get_measured_render_time_cpu(_vp) + Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+	_soma.gpu += RenderingServer.viewport_get_measured_render_time_gpu(_vp)
+	_soma.n += 1
+	_t += d
+	if _t < MEDIA_S and not medidas.is_empty():
+		return
+	var cpu: float = _soma.cpu / maxi(1, _soma.n)
+	var gpu: float = _soma.gpu / maxi(1, _soma.n)
+	_soma = {"cpu": 0.0, "gpu": 0.0, "n": 0}
+	_t = 0.0
+	medidas = {
+		"desenhos": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+		"triangulos": Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
+		"vram_mb": Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
+		"quadro_ms": maxf(cpu, gpu),
+		"cpu_ms": cpu,
+		"gpu_ms": gpu,
+	}
+	var nivel := construtor.nivel if construtor else "medio"
+	var gpu_txt := "GPU %s" % _ms(gpu) if gpu > 0.0 else "GPU sem medida"
+	_rotulo.text = "FPS %d   quadro %s ms (CPU %s · %s)   desenhos %d   triângulos %d   VRAM %.0f MB\nNível: %s (1 baixo, 2 médio, 3 alto) · feito para %s" % [Engine.get_frames_per_second(), _ms(medidas.quadro_ms), _ms(cpu), gpu_txt, medidas.desenhos, medidas.triangulos, medidas.vram_mb, nivel, Qualidade.de(nivel).aparelho]
+	_mostrar_meta(nivel)
+
+
+func _mostrar_meta(nivel: String) -> void:
+	var q := Qualidade.de(nivel)
+	var meta: Dictionary = q.meta
+	var fora := Qualidade.estouros(nivel, medidas)
+	var uso := Qualidade.uso(nivel, medidas)
+	var linha := "Meta: até %d desenhos, %s triângulos, %s ms por quadro" % [meta.desenhos, _milhar(meta.triangulos), _ms(meta.quadro_ms)]
+	if fora.is_empty():
+		linha += "   ok, usando %d%% da meta" % roundi(uso * 100.0)
+	else:
+		var partes: Array = []
+		for f: Dictionary in fora:
+			partes.append("%s %s" % [Qualidade.NOMES[f.medida], _num(f.valor)])
+		linha += "   PASSOU: " + ", ".join(partes)
+	_meta.text = linha
+	_meta.add_theme_color_override("font_color", COR_PASSOU if not fora.is_empty() else (COR_PERTO if uso > 0.75 else COR_OK))
+
+
+static func _ms(v: float) -> String:
+	return ("%.1f" % v).replace(".", ",")
+
+
+static func _milhar(v: float) -> String:
+	if v >= 1000000.0:
+		return "%s milhões" % _num(v / 1000000.0).trim_suffix(",0")
+	return "%d mil" % roundi(v / 1000.0)
+
+
+static func _num(v: float) -> String:
+	return str(roundi(v)) if v >= 100.0 else _ms(v)
 
 
 func _unhandled_key_input(e: InputEvent) -> void:

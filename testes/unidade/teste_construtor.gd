@@ -75,7 +75,7 @@ func teste_construtor_monta_tudo() -> void:
 	cm.mapa_construido.connect(func(i): infos.append(i))
 	cm.montar(Receita.ler("res://mapas/sala_teste.json").dados)
 	igual(infos.size(), 1)
-	verdade(int(infos[0].pedacos) > 9 and int(infos[0].pedacos) < 25, "pedaços: %d" % infos[0].pedacos)
+	verdade(int(infos[0].pedacos) > 0 and int(infos[0].pedacos) < 25, "pedaços: %d" % infos[0].pedacos)
 	verdade(infos[0].primeira, "primeira montagem")
 	var centro: Vector3 = infos[0].centro
 	perto(centro.x, 5.25, 1e-4, "centro da sala")

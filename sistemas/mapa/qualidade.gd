@@ -1,0 +1,82 @@
+class_name Qualidade
+extends RefCounted
+## Níveis de qualidade num lugar só: o que cada nível liga e a meta de desempenho dele.
+## Entrada: nome do nível ("baixo", "medio", "alto") e as medidas do quadro. Saída: os ajustes e os avisos.
+## Sem nó e sem cena: o ConstrutorMapa lê os ajustes, o painel lê as metas.
+##
+## As metas são o teto para o aparelho de cada nível manter o quadro no tempo:
+##   baixo = celular e notebook de 4 GB (30 quadros por segundo); medio = notebook com placa simples;
+##   alto = PC com placa boa. São estimativas; a etapa do celular troca pelos números medidos lá.
+## Espaço para depois (Etapa 12): LOD por distância e limite de tochas com sombra entram como campos novos aqui.
+
+const NIVEIS := {
+	"baixo": {
+		"aparelho": "celular / notebook 4 GB",
+		"msaa": Viewport.MSAA_DISABLED,
+		"ssao": false,
+		"sombra_sol": false,
+		"divisoes_sol": 2,
+		"sombra_tochas": false,
+		"luz_pintada": true,  # as tochas viram luz pintada pela CamadaVisao (não vaza parede, custa 0 desenho)
+		"textura_cor": "_cor512.jpg",
+		"normal": false,
+		"modelo_baixo": true,
+		"meta": {"desenhos": 300, "triangulos": 150000, "vram_mb": 256, "quadro_ms": 33.3},
+	},
+	"medio": {
+		"aparelho": "notebook com placa simples",
+		"msaa": Viewport.MSAA_DISABLED,
+		"ssao": false,
+		"sombra_sol": true,
+		"divisoes_sol": 2,
+		"sombra_tochas": true,
+		"luz_pintada": false,
+		"textura_cor": "_cor.jpg",
+		"normal": true,
+		"modelo_baixo": false,
+		"meta": {"desenhos": 800, "triangulos": 500000, "vram_mb": 1024, "quadro_ms": 16.7},
+	},
+	"alto": {
+		"aparelho": "PC com placa boa",
+		"msaa": Viewport.MSAA_4X,
+		"ssao": true,
+		"sombra_sol": true,
+		"divisoes_sol": 4,
+		"sombra_tochas": true,
+		"luz_pintada": false,
+		"textura_cor": "_cor.jpg",
+		"normal": true,
+		"modelo_baixo": false,
+		"meta": {"desenhos": 2000, "triangulos": 2000000, "vram_mb": 2048, "quadro_ms": 16.7},
+	},
+}
+
+## Nomes das medidas, na ordem em que o painel mostra.
+const MEDIDAS := ["desenhos", "triangulos", "vram_mb", "quadro_ms"]
+const NOMES := {"desenhos": "desenhos", "triangulos": "triângulos", "vram_mb": "VRAM (MB)", "quadro_ms": "quadro (ms)"}
+
+
+## Os ajustes de um nível (nível desconhecido vale "medio").
+static func de(nivel: String) -> Dictionary:
+	return NIVEIS.get(nivel, NIVEIS["medio"])
+
+
+## O que passou da meta do nível: [{medida, valor, meta}], vazio se está tudo dentro.
+## medidas: {desenhos, triangulos, vram_mb, quadro_ms}; a que faltar não é conferida.
+static func estouros(nivel: String, medidas: Dictionary) -> Array:
+	var meta: Dictionary = de(nivel).meta
+	var saida: Array = []
+	for m: String in MEDIDAS:
+		if medidas.has(m) and float(medidas[m]) > float(meta[m]):
+			saida.append({"medida": m, "valor": float(medidas[m]), "meta": float(meta[m])})
+	return saida
+
+
+## Quanto da meta já foi usado (0 a 1 ou mais): a maior fração entre as medidas.
+static func uso(nivel: String, medidas: Dictionary) -> float:
+	var meta: Dictionary = de(nivel).meta
+	var maior := 0.0
+	for m: String in MEDIDAS:
+		if medidas.has(m):
+			maior = maxf(maior, float(medidas[m]) / float(meta[m]))
+	return maior

@@ -42,7 +42,7 @@ static func construir(c: Dictionary, mats: Dictionary, pedaco_m: float, mat_padr
 		for q in pl.comodos:
 			_plano(pisos, q.contorno, q.furos, PISO_Y, true, q.piso)
 			_plano(tetos, q.contorno, q.furos, pe, false, q.teto)
-		pecas += pisos.montar(no_andar, "Piso", mats, mat_padrao)
+		pecas += pisos.montar(no_andar, "Piso", mats, mat_padrao, true, false)  # piso não faz sombra: está embaixo de tudo
 		# o teto só aparece com o corte de visão (Etapa 5); fica pronto e escondido
 		tetos.montar(no_andar, "Teto", mats, mat_padrao, false)
 		var no_folhas := Node3D.new()
@@ -387,7 +387,7 @@ class Pacote:
 		return por_mat[mat]
 
 	## Cria um nó com uma MeshInstance3D por pedaço. Devolve o número de superfícies.
-	func montar(pai: Node3D, nome: String, mats: Dictionary, mat_padrao: Material, visivel := true) -> int:
+	func montar(pai: Node3D, nome: String, mats: Dictionary, mat_padrao: Material, visivel := true, sombra := true) -> int:
 		var no := Node3D.new()
 		no.name = nome
 		no.visible = visivel
@@ -407,6 +407,8 @@ class Pacote:
 			var mi := MeshInstance3D.new()
 			mi.name = "%s_%d_%d" % [nome, ch.x, ch.y]
 			mi.mesh = malha
+			if not sombra:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			no.add_child(mi)
 			n += malha.get_surface_count()
 		return n

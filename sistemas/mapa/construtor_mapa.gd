@@ -7,13 +7,15 @@ extends Node3D
 signal mapa_construido(info: Dictionary)
 
 const NIVEIS := ["baixo", "medio", "alto"]
-const PEDACO_CASAS := 3  # paredes e pisos em pedaços de 3 x 3 casas (limite de luzes por malha)
 const ABRE_PORTA := PI * 0.5  # a folha gira 90° em volta da dobradiça
 const TEMPO_PORTA := 0.35
 const TEMPO_CASA := 0.12  # o token leva isso para passar de uma casa à outra
 
 @export_file("*.json") var receita: String = "res://mapas/sala_teste.json"
 @export_enum("baixo", "medio", "alto") var nivel: String = "medio"
+## Lado (m) dos pedaços em que paredes e pisos são juntados: cada pedaço vira 1 desenho por material.
+## Maior = menos desenhos (e menos passadas de sombra); menor = recorte melhor fora da tela.
+@export var pedaco_m := 8.0
 
 ## A receita carregada (v2) e a grade dela. Outros módulos leem daqui; ninguém escreve direto.
 var dados: Dictionary = {}
@@ -145,7 +147,7 @@ func caixa_construcoes() -> AABB:
 
 
 func _montar_construcao(c: Dictionary) -> int:
-	var r := MalhaEstrutura.construir(c, _mats, PEDACO_CASAS * grade.lado_m, _material_padrao())
+	var r := MalhaEstrutura.construir(c, _mats, pedaco_m, _material_padrao())
 	_raiz.add_child(r.no)
 	_construcoes[String(c.get("id", ""))] = r.no
 	for id in r.folhas:
@@ -173,22 +175,27 @@ func _material_padrao() -> StandardMaterial3D:
 
 
 # ---------- qualidade ----------
+## Os ajustes do nível atual (tabela em Qualidade).
+func ajustes() -> Dictionary:
+	return Qualidade.de(nivel)
+
+
 func _aplicar_qualidade() -> void:
 	if not is_inside_tree():
 		return
+	var q := ajustes()
 	var vp := get_viewport()
 	if vp:
-		vp.msaa_3d = Viewport.MSAA_4X if nivel == "alto" else Viewport.MSAA_DISABLED
-	# SSAO só no alto. No Godot 4.8 funciona no Compatibility (não no Mobile); nos outros níveis não custa nada.
-	# sol e lua da cena: sem sombra no baixo, 2 faixas no médio, 4 no alto
+		vp.msaa_3d = q.msaa
+	# sol e lua da cena. SSAO funciona no Compatibility do Godot 4.8 (não no Mobile).
 	if get_parent():
 		for luz in get_parent().find_children("*", "DirectionalLight3D", true, false):
 			var d := luz as DirectionalLight3D
-			d.shadow_enabled = nivel != "baixo"
-			d.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if nivel == "alto" else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+			d.shadow_enabled = q.sombra_sol
+			d.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if q.divisoes_sol == 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	var mundo := get_world_3d()
 	if mundo and mundo.environment:
-		mundo.environment.ssao_enabled = nivel == "alto"
+		mundo.environment.ssao_enabled = q.ssao
 		mundo.environment.ssao_intensity = 1.6
 		mundo.environment.ssao_radius = 0.8
 
@@ -200,7 +207,7 @@ func _criar_materiais(defs: Dictionary) -> Dictionary:
 		var d: Dictionary = defs[nome]
 		var base: String = d.get("textura", "")
 		var m := StandardMaterial3D.new()
-		var arq_cor := base + ("_cor512.jpg" if nivel == "baixo" else "_cor.jpg")
+		var arq_cor := base + String(ajustes().textura_cor)
 		if ResourceLoader.exists(arq_cor):
 			m.albedo_texture = load(arq_cor)
 		m.albedo_color = Color.from_string(d.get("tinta", "#ffffff"), Color.WHITE)
@@ -208,7 +215,7 @@ func _criar_materiais(defs: Dictionary) -> Dictionary:
 		m.uv1_triplanar = true
 		m.uv1_world_triplanar = true
 		m.uv1_scale = Vector3.ONE / float(d.get("metros_por_repeticao", 2.0))
-		if nivel != "baixo" and ResourceLoader.exists(base + "_normal.jpg"):
+		if ajustes().normal and ResourceLoader.exists(base + "_normal.jpg"):
 			m.normal_enabled = true
 			m.normal_texture = load(base + "_normal.jpg")
 			m.normal_scale = 1.0
@@ -226,7 +233,7 @@ static func _vec3(a: Variant, padrao := Vector3.ZERO) -> Vector3:
 func _criar_objeto(o: Dictionary) -> bool:
 	var base: String = o.get("modelo", "")
 	var arq := base + ".glb"
-	if nivel == "baixo" and ResourceLoader.exists(base + "_baixo.glb"):
+	if ajustes().modelo_baixo and ResourceLoader.exists(base + "_baixo.glb"):
 		arq = base + "_baixo.glb"
 	if not ResourceLoader.exists(arq):
 		push_warning("Modelo não encontrado: %s" % arq)
@@ -251,7 +258,7 @@ func _criar_luz(l: Dictionary) -> void:
 	t.light_color = Color.from_string(l.get("cor", "#ffad5c"), Color.ORANGE)
 	t.omni_range = float(l.get("alcance_m", 8.0))
 	t.energia_base = float(l.get("energia", 2.0))
-	t.shadow_enabled = nivel != "baixo"
+	t.shadow_enabled = ajustes().sombra_tochas
 	t.pintada = _luz_pintada
 	_raiz.add_child(t)
 	_tochas.append(t)

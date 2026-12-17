@@ -63,7 +63,7 @@ func refazer() -> void:
 	var dados := construtor.dados
 	var bl: Bloqueios = editor.bloqueios() if editor and editor.historico else Bloqueios.da_receita(dados)
 	_acertar_grade(dados)
-	com_luz = construtor.nivel == "baixo" and not dados.get("luzes", []).is_empty()
+	com_luz = construtor.ajustes().luz_pintada and not dados.get("luzes", []).is_empty()
 	construtor.pintar_luzes(com_luz)
 	if _luz_suja:
 		_luz_suja = false
