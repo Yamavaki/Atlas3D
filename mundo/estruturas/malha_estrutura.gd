@@ -14,7 +14,7 @@ const PISO_Y := 0.0
 const FOLHA_ESPESSURA := 0.05
 
 ## Índice da parede dos triângulos que saem agora (vai no UV2.x; 0 = nunca é cortado pelo recorte das
-## paredes: piso, pilar, escada, telhado). Quem dá os índices é o RecorteParedes passado em construir.
+## paredes: piso, pilar, telhado; -1 = escada). Quem dá os índices é o RecorteParedes passado em construir.
 static var _indice := 0
 static var _reg: RecorteParedes
 static var _mat_porta: StandardMaterial3D
@@ -443,6 +443,12 @@ static func _borda_buraco(pac: Pacote, B: PackedVector2Array, contorno: PackedVe
 ## Degraus das escadas que saem deste andar: blocos maciços do chão até o degrau (linha) ou
 ## degraus soltos com um mastro no meio (caracol). Entram no pacote das paredes (fazem sombra).
 static func _escadas(pac: Pacote, c: Dictionary, a: Dictionary) -> void:
+	_indice = -1  # escada: nunca cortada e com um pouco de brilho próprio (não some no escuro embaixo da laje)
+	_escadas_malha(pac, c, a)
+	_indice = 0
+
+
+static func _escadas_malha(pac: Pacote, c: Dictionary, a: Dictionary) -> void:
 	for esc in a.get("escadas", []):
 		var alt := EdicaoEscadas.altura(c, a, esc)
 		if alt <= 0.01:

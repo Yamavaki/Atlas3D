@@ -5,6 +5,8 @@ extends RefCounted
 ##   visivel   (1 byte por texel): 255 = visto agora
 ##   explorado (1 byte por texel): 255 = já foi visto alguma vez (guarda entre atualizações)
 ##   luz       (3 bytes por texel): cor da luz pintada (nível baixo), já com a queda e as paredes
+##   coberto   (1 byte por texel): 255 = dentro de casa, debaixo de laje ou telhado (nível baixo: sem
+##             sombra do sol, o sol não entra ali)
 ## Só contas: quem desenha é a CamadaVisao. Preencher é por faixas (scanline), barato mesmo em mapa grande.
 
 const LADO_MAX := 2048  ## textura no máximo 2048 × 2048
@@ -16,6 +18,7 @@ var altura := 1
 var visivel := PackedByteArray()
 var explorado := PackedByteArray()
 var luz := PackedByteArray()
+var coberto := PackedByteArray()
 
 
 ## Grade que cobre a caixa (com folga), com o texel mais fino que cabe em LADO_MAX.
@@ -29,7 +32,20 @@ static func cobrindo(caixa: Rect2, passo_m := 0.25, folga := 4.0) -> Nevoa:
 	n.visivel.resize(n.largura * n.altura)
 	n.explorado.resize(n.largura * n.altura)
 	n.luz.resize(n.largura * n.altura * 3)
+	n.coberto.resize(n.largura * n.altura)
 	return n
+
+
+## Marca o que fica debaixo de laje ou telhado (polígonos no mundo).
+func pintar_coberto(poligonos: Array) -> void:
+	coberto.fill(0)
+	for poli in poligonos:
+		_preencher(poli, func(i: int, _p: Vector2) -> void:
+			coberto[i] = 255)
+
+
+func imagem_coberto() -> Image:
+	return Image.create_from_data(largura, altura, false, Image.FORMAT_L8, coberto)
 
 
 ## Troca o que está visível agora (e soma ao explorado).

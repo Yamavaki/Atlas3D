@@ -20,6 +20,8 @@ var _mat: ShaderMaterial
 var _tex := {}
 var _sujo := true
 var _luz_suja := true
+var _luz_andar := NAN  ## andar (cota) da luz pintada que está na textura
+var _altura_vista := NAN
 var _explorados := {}  ## cota*10 -> explorado guardado de cada andar
 var _andar_nevoa := 0
 
@@ -53,6 +55,9 @@ func marcar(luz := false) -> void:
 
 
 func _process(_d: float) -> void:
+	if editor and not is_equal_approx(editor.altura_ativa(), _altura_vista):
+		_altura_vista = editor.altura_ativa()
+		_sujo = true
 	if _sujo:
 		refazer()
 	_acertar_foco()
@@ -83,14 +88,32 @@ func refazer() -> void:
 	_acertar_grade(dados)
 	com_luz = construtor.ajustes().luz_pintada and not dados.get("luzes", []).is_empty()
 	construtor.pintar_luzes(com_luz)
-	if _luz_suja:
-		_luz_suja = false
-		if com_luz:
-			var luzes := Luz.da_receita(dados)
-			nevoa.pintar_luz(luzes, Luz.poligonos(bl, luzes))
-			_subir("luz", nevoa.imagem_luz())
 	var quem := editor.ver_como if editor else ""
 	com_nevoa = quem != "" and editor.estado and editor.estado.tokens.has(quem)
+	# a luz pintada é de um andar só (o que se vê): a tocha de cima não acende o andar de baixo
+	var visto := editor.altura_ativa() if editor else 0.0
+	if com_nevoa:
+		visto = float(editor.estado.tokens[quem].cota)
+	visto = bl.andar_de(visto)
+	if not is_equal_approx(visto, _luz_andar):
+		_luz_andar = visto
+		_luz_suja = true
+	var com_coberto: bool = construtor.ajustes().luz_pintada
+	if _luz_suja:
+		_luz_suja = false
+		if com_coberto:
+			nevoa.pintar_coberto(_cobertos(dados, visto))
+			_subir("coberto", nevoa.imagem_coberto())
+		if com_luz:
+			var luzes := Luz.da_receita(dados).filter(func(l): return absf(float(l.cota) - visto) < 0.5)
+			nevoa.pintar_luz(luzes, Luz.poligonos(bl, luzes))
+			_subir("luz", nevoa.imagem_luz())
+		# só ilumina (e só tira o sol) entre o piso deste andar e a laje do de cima
+		var teto := visto + _pe_direito(dados, visto) - 0.05  # o telhado (acima) não escurece
+		for n in bl.niveis():
+			if float(n) > visto + 0.5:
+				teto = minf(teto, float(n) - 0.2)
+		_mat.set_shader_parameter("luz_y", Vector2(visto - 0.25, teto))
 	if com_nevoa:
 		var tk: Dictionary = editor.estado.tokens[quem]
 		var g := construtor.grade
@@ -106,9 +129,42 @@ func refazer() -> void:
 	_esconder_tokens(quem)
 	_mat.set_shader_parameter("com_nevoa", com_nevoa)
 	_mat.set_shader_parameter("com_luz", com_luz)
+	_mat.set_shader_parameter("com_coberto", com_coberto)
 	_mat.set_shader_parameter("origem", nevoa.origem)
 	_mat.set_shader_parameter("tamanho", Vector2(nevoa.largura, nevoa.altura) * nevoa.passo)
-	_quadro.visible = com_nevoa or com_luz
+	_quadro.visible = com_nevoa or com_luz or com_coberto
+
+
+## Maior pé-direito dos andares que estão na altura "cota" (mundo); 3 m se não há nenhum.
+static func _pe_direito(dados: Dictionary, cota: float) -> float:
+	var pe := 0.0
+	for c in dados.get("construcoes", []):
+		for a in c.get("andares", []):
+			if absf(float(c.get("pos", [0, 0, 0])[1]) + float(a.get("cota_m", 0)) - cota) < 0.5:
+				pe = maxf(pe, float(a.get("pe_direito_m", 3.0)))
+	return pe if pe > 0.0 else 3.0
+
+
+## Cômodos do andar "visto" (mundo) que ficam debaixo de alguma coisa: andar de cima ou telhado.
+## Pátio descoberto e casa sem telhado nem andar em cima ficam de fora (o sol entra).
+static func _cobertos(dados: Dictionary, visto: float) -> Array:
+	var saida: Array = []
+	for c in dados.get("construcoes", []):
+		var pos: Array = c.get("pos", [0, 0, 0])
+		var xf := Transform2D(-deg_to_rad(float(c.get("giro", 0))), Vector2(float(pos[0]), float(pos[2])))
+		var andares: Array = c.get("andares", [])
+		var tem_telhado: bool = not c.get("telhados", []).is_empty()
+		for a in andares:
+			var cota := float(pos[1]) + float(a.get("cota_m", 0))
+			if absf(cota - visto) > 0.5:
+				continue
+			var em_cima: bool = andares.any(func(b): return float(b.get("cota_m", 0)) > float(a.get("cota_m", 0)) + 0.5)
+			if not em_cima and not tem_telhado:
+				continue
+			for q in Planta.do_andar(a).comodos:
+				if not q.descoberto:
+					saida.append(xf * PackedVector2Array(q.contorno))
+	return saida
 
 
 ## A névoa cobre construções, tokens e luzes; se a área mudar de tamanho, a grade é refeita.

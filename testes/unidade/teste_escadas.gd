@@ -163,6 +163,17 @@ func teste_escada_degrau_por_degrau() -> void:
 		for i in baixo.casas.size():
 			por_baixo = por_baixo or (float(baixo.cotas[i]) < 0.01 and b.na_escada(g.centro(baixo.casas[i]), 0.0))
 		verdade(not por_baixo, "nenhum passo no chão debaixo da escada")
+	# de cima, clicar no buraco da escada: desce até o degrau dali
+	var buraco := Vector2i(-1, -1)
+	for i in r.casas.size():
+		if float(r.cotas[i]) > 2.0 and float(r.cotas[i]) < 2.99 and b.na_escada(g.centro(r.casas[i]), 3.0, true):
+			buraco = r.casas[i]
+	verdade(buraco != Vector2i(-1, -1), "há casa da escada no buraco de cima")
+	if buraco != Vector2i(-1, -1):
+		var desce := Caminho.achar_andares(b, g, Vector2i(3, 1), 3.0, buraco, 3.0)
+		verdade(not desce.is_empty(), "de cima, clicar no buraco desce para o degrau")
+		if not desce.is_empty():
+			verdade(float(desce.cotas[-1]) < 2.99 and float(desce.cotas[-1]) > 0.5, "para no degrau (%s)" % desce.cotas[-1])
 	perto(b.andar_de(float(r.cotas[meio])), 0.0 if float(r.cotas[meio]) <= 1.5 else 3.0, 1e-6, "conta como o andar mais perto")
 
 
@@ -223,6 +234,25 @@ func teste_token_sobe_pelo_modo_jogar() -> void:
 	verdade(cm.token_no(id).visible, "token aparece no andar de cima")
 	verdade(fj.andar_ate(Vector2i(3, 6), 0.0), "e desce de volta")
 	perto(ed.altura_ativa(), 0.0, 1e-6, "vista desce junto")
+	# parado num degrau no meio: aparece vendo o térreo e vendo o andar de cima, e dá para escolher
+	var bl := ed.bloqueios()
+	var rr := Caminho.achar_andares(bl, ed.grade, Vector2i(3, 6), 0.0, Vector2i(3, 1), 3.0)
+	var meio := -1
+	for i in rr.cotas.size():
+		if float(rr.cotas[i]) > 1.6 and float(rr.cotas[i]) < 2.9:
+			meio = i
+	if meio > 0:
+		verdade(fj.andar_ate(rr.casas[meio], float(rr.cotas[meio])), "para num degrau alto")
+		ed.ver_como_token("")
+		cm.cortes = {}
+		cm.corte_m = 0.0
+		verdade(cm.token_no_corte(id), "no degrau: aparece para quem olha o térreo")
+		cm.corte_m = 3.0
+		verdade(cm.token_no_corte(id), "e para quem olha o andar de cima")
+		cm.corte_m = INF
+		igual(ed.estado.token_na_casa(ed.grade, rr.casas[meio], float(rr.cotas[meio])), id, "achado no degrau (para escolher)")
+		verdade(fj.andar_ate(Vector2i(3, 6), 0.0), "desce do degrau")
+		ed.ver_como_token(id)
 	# dentro de casa no térreo: o andar de cima sai da tela, mas continua fazendo sombra do sol
 	igual(cm.andares_visiveis().size(), 1, "dentro de casa: só o térreo aparece")
 	var cima: Node3D = cm.find_child("Andar_%s" % s.cima[3], true, false)

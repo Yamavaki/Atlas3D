@@ -22,12 +22,15 @@ uniform bool com_cortes = false;
 varying vec3 peso;
 varying vec3 pos_tri;
 varying float corte_y;
+varying float escada;
+uniform float brilho_escada = 0.3;  // a escada aparece mesmo no escuro embaixo da laje
 
 void vertex() {
 	peso = abs(normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz));
 	peso /= dot(peso, vec3(1.0));
 	pos_tri = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz * escala * vec3(1.0, -1.0, 1.0);
 	corte_y = 1.0e6;
+	escada = UV2.x < -0.5 ? 1.0 : 0.0;
 	int i = int(UV2.x + 0.5);
 	if (com_cortes && i > 0) {
 		corte_y = texelFetch(cortes, ivec2(i % 256, i / 256), 0).r;
@@ -69,5 +72,6 @@ void fragment() {
 		}
 		ROUGHNESS = aspereza;
 		SPECULAR = 0.5;
+		EMISSION = ALBEDO * brilho_escada * escada;
 	}
 }

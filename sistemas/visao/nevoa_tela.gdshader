@@ -9,13 +9,17 @@ uniform sampler2D profundidade : hint_depth_texture, filter_nearest;
 uniform sampler2D tex_visivel : filter_linear;
 uniform sampler2D tex_explorado : filter_linear;
 uniform sampler2D tex_luz : filter_linear;
+uniform sampler2D tex_coberto : filter_linear;
 uniform vec2 origem = vec2(0.0);
 uniform vec2 tamanho = vec2(1.0);
 uniform bool com_nevoa = false;
 uniform bool com_luz = false;
+uniform bool com_coberto = false;
+uniform float sombra_coberto = 0.42;  // nível baixo: debaixo de laje ou telhado o sol (sem sombra) não entra
 uniform float explorado_brilho = 0.4;
 uniform vec3 explorado_cor : source_color = vec3(0.62, 0.66, 0.8);
-uniform float ganho_luz = 1.5;
+uniform float ganho_luz = 0.75;
+uniform vec2 luz_y = vec2(-1.0e5, 1.0e5);  // a luz pintada vale só entre estas alturas (o andar que se vê)
 
 void vertex() {
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
@@ -39,10 +43,19 @@ void fragment() {
 	vec3 mundo = w.xyz / w.w;
 	vec2 uv = (mundo.xz - origem) / tamanho;
 	float dentro = (fundo || uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) ? 0.0 : 1.0;
-	if (com_luz) {
-		vec3 l = texture(tex_luz, uv).rgb * dentro;
-		cor += cor * l * ganho_luz;
+	float no_andar = step(luz_y.x, mundo.y) * step(mundo.y, luz_y.y);
+	vec3 fator = vec3(1.0);
+	if (com_coberto) {
+		float cb = texture(tex_coberto, uv).r * dentro * no_andar;
+		fator = vec3(mix(1.0, sombra_coberto, cb));
 	}
+	if (com_luz) {
+		vec3 l = texture(tex_luz, uv).rgb * dentro * no_andar;
+		// sobe suave: várias tochas juntas não estouram
+		l = l / (1.0 + l * 0.6);
+		fator += l * ganho_luz;
+	}
+	cor *= fator;
 	if (com_nevoa) {
 		float v = texture(tex_visivel, uv).r * dentro;
 		float e = texture(tex_explorado, uv).r * dentro;

@@ -111,7 +111,9 @@ static func achar_andares(bl: Bloqueios, grade: Grade, de: Vector2i, cota_de: fl
 	var ini := _no(niveis, degraus_em, alturas, de, cota_de)
 	var fim := _no(niveis, degraus_em, alturas, para, cota_para)
 	# casa do chão embaixo da escada: o alvo é o degrau que fica em cima dela (o mais perto)
-	if fim.z >= 0 and fim.z != 1 << 20 and _na_escada(bl, grade, para, float(niveis[fim.z]), tamanho):
+	# (ou no buraco do piso de cima, onde a escada chega): o alvo é o degrau mais perto dali
+	var sem_chao := fim.z >= 0 and fim.z != 1 << 20 and bl.na_escada(grade.centro(para), float(niveis[fim.z]), true)
+	if sem_chao and not casa_do.is_empty():
 		var melhor := 1 << 20
 		var dist := INF
 		for z in casa_do:
@@ -121,7 +123,7 @@ static func achar_andares(bl: Bloqueios, grade: Grade, de: Vector2i, cota_de: fl
 				dist = dd
 				melhor = z
 		if melhor == 1 << 20 or dist > 1.5:
-			return {}
+			return {}  # longe de qualquer degrau: não há chão ali
 		fim = Vector3i(casa_do[melhor].x, casa_do[melhor].y, melhor)
 		para = casa_do[melhor]
 	if ini.z == 1 << 20 or fim.z == 1 << 20:

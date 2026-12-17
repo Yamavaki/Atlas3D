@@ -102,9 +102,10 @@ func andar_de(cota: float) -> float:
 
 ## O ponto p (mundo) está em cima ou embaixo de uma escada que sai do andar "cota"? Ali não se anda pelo
 ## chão: quem está na casa está num degrau (Caminho.achar_andares).
-func na_escada(p: Vector2, cota := 0.0) -> bool:
+## tambem_topo = true: vale também para o andar onde a escada chega (o buraco no piso de cima).
+func na_escada(p: Vector2, cota := 0.0, tambem_topo := false) -> bool:
 	for lg in ligacoes:
-		if absf(float(lg.cota_pe) - cota) > 0.5:
+		if absf(float(lg.cota_pe) - cota) > 0.5 and not (tambem_topo and absf(float(lg.cota_topo) - cota) <= 0.5):
 			continue
 		for P: PackedVector2Array in lg.get("contornos", []):
 			if Geometry2D.is_point_in_polygon(p, P):

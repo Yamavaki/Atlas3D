@@ -500,8 +500,8 @@ func token_no_corte(id: String) -> bool:
 	var cota := float(e.cota)
 	if cota <= corte + 0.01:
 		return true
-	# num degrau da escada (fora da altura de um andar): aparece até a metade do caminho para o de cima
-	if casa == "" or cota - corte > 1.6:
+	# num degrau da escada (fora da altura de um andar): aparece de baixo e de cima (quem está embaixo vê)
+	if casa == "":
 		return false
 	for c in dados.get("construcoes", []):
 		if String(c.get("id", "")) == casa:

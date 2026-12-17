@@ -193,9 +193,10 @@ func _ao_mover() -> void:
 
 ## A escada debaixo do mouse (o raio da câmera bate num degrau ou patamar de um andar que aparece):
 ## {id, casa, cota} do degrau clicado (a casa da escada mais perto, na altura do degrau): o token anda
-## degrau por degrau só até ali. {} se não há escada ou token.
+## degrau por degrau só até ali (sem token escolhido: serve para escolher o token que está no degrau).
+## {} se não há escada debaixo do mouse.
 func alvo_escada(tela: Vector2) -> Dictionary:
-	if escolhido == "" or not editor.estado.tokens.has(escolhido):
+	if editor.estado == null:
 		return {}
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
@@ -255,7 +256,7 @@ func _ao_clicar() -> void:
 		editor.estado.alternar_porta(String(_porta.id))
 		_caminho_para = Vector2i(1 << 30, 0)  # a porta mudou: o caminho pode mudar
 	elif _tem_casa:
-		var t := editor.estado.token_na_casa(editor.grade, _casa, _cota) if _escada == "" else ""
+		var t := editor.estado.token_na_casa(editor.grade, _casa, _cota)  # num degrau: o token que está nele
 		if t != "":
 			escolhido = "" if t == escolhido else t
 			_caminho_para = Vector2i(1 << 30, 0)
