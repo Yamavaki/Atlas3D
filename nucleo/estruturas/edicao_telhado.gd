@@ -62,6 +62,132 @@ static func mudar_ala(dados: Dictionary, cam: Array, id_telhado: String, id_ala:
 	return {"ops": [op] if not op.is_empty() else [], "nome": "Mudar ala do telhado", "junta": "ala:%s:%s" % [id_ala, ",".join(campos.keys())]}
 
 
+## Muda uma ala à mão: o telhado deixa de ser "automático" (o botão Automático refaz tudo de novo).
+static func mudar_ala_a_mao(dados: Dictionary, cam: Array, id_telhado: String, id_ala: String, campos: Dictionary) -> Dictionary:
+	var r := mudar_ala(dados, cam, id_telhado, id_ala, campos)
+	var op_t := Operacoes.muda(dados, cam.slice(0, 2) + ["telhados", id_telhado], {"auto": null})
+	if not r.ops.is_empty() and not op_t.is_empty() and op_t.de.get("auto") != null:
+		r.ops.append(op_t)
+	return r
+
+
+## Ala nova à mão: retângulo de a até b (espaço da construção) em cima do andar do caminho "cam", apoiada
+## no topo das paredes dele (dá telhado num andar do meio, com outro andar subindo ao lado). opc: tipo,
+## inclinacao_graus, beiral_m. Entra no primeiro telhado da casa (ou cria um). Devolve também "ala" e "telhado".
+static func nova_ala(dados: Dictionary, cam: Array, a: Vector2, b: Vector2, opc := {}) -> Dictionary:
+	if cam.size() < 4:
+		return _vazio()
+	var cc := cam.slice(0, 2)
+	var c = Receita.resolver(dados, cc)
+	var A = Receita.resolver(dados, cam)
+	if typeof(c) != TYPE_DICTIONARY or typeof(A) != TYPE_DICTIONARY:
+		return _vazio()
+	var lo := Vector2(minf(a.x, b.x), minf(a.y, b.y))
+	var hi := Vector2(maxf(a.x, b.x), maxf(a.y, b.y))
+	if hi.x - lo.x < 0.5 or hi.y - lo.y < 0.5:
+		return _vazio()
+	var ids := _Ids.new(dados, c)
+	var ala := {"id": ids.novo("al"), "tipo": String(opc.get("tipo", "quatro")),
+		"base_m": snappedf(float(A.get("cota_m", 0)) + float(A.get("pe_direito_m", 3.0)), 0.001),
+		"contorno": [[lo.x, lo.y], [hi.x, lo.y], [hi.x, hi.y], [lo.x, hi.y]],  # anti-horário (z para baixo)
+		"inclinacao_graus": float(opc.get("inclinacao_graus", Telhado.INCLINACAO))}
+	if opc.has("beiral_m"):
+		ala["beiral_m"] = float(opc.beiral_m)
+	if Vetor2D.area(_poli(ala.contorno)) < 0.0:
+		ala.contorno.reverse()
+	var tels: Array = c.get("telhados", [])
+	var ops: Array = []
+	var tid := ""
+	if tels.is_empty():
+		tid = ids.novo("tl")
+		ops.append(Operacoes.cria(cc + ["telhados"], {"id": tid, "material": "telhado", "alas": [ala]}))
+		if not c.has("telhados"):
+			ops.push_front(Operacoes.muda(dados, cc, {"telhados": []}))
+	else:
+		tid = String(tels[0].get("id", ""))
+		ops.append(Operacoes.cria(cc + ["telhados", tid, "alas"], ala))
+		var op_t := Operacoes.muda(dados, cc + ["telhados", tid], {"auto": null})
+		if op_t.de.get("auto") != null:
+			ops.append(op_t)
+	return {"ops": ops, "nome": "Ala de telhado", "ala": String(ala.id), "telhado": tid}
+
+
+## Tira uma ala; a última leva o telhado junto.
+static func apagar_ala(dados: Dictionary, cam: Array, id_telhado: String, id_ala: String) -> Dictionary:
+	var cc := cam.slice(0, 2)
+	var t = Receita.resolver(dados, cc + ["telhados", id_telhado])
+	if typeof(t) != TYPE_DICTIONARY:
+		return _vazio()
+	var op: Dictionary
+	if t.get("alas", []).size() <= 1:
+		op = Operacoes.apaga(dados, cc + ["telhados"], id_telhado)
+	else:
+		op = Operacoes.apaga(dados, cc + ["telhados", id_telhado, "alas"], id_ala)
+	if op.is_empty():
+		return _vazio()
+	var ops: Array = [op]
+	var op_t := Operacoes.muda(dados, cc + ["telhados", id_telhado], {"auto": null})
+	if t.get("alas", []).size() > 1 and op_t.de.get("auto") != null:
+		ops.append(op_t)
+	return {"ops": ops, "nome": "Tirar ala do telhado"}
+
+
+## Troca um lado da ala entre água (o telhado sobe dele) e oitão (parede em triângulo). Lado = índice no
+## contorno já em sentido anti-horário (o de lado_perto, com o contorno de ala_em).
+static func alternar_oitao(dados: Dictionary, cam: Array, id_telhado: String, id_ala: String, lado: int) -> Dictionary:
+	var a = Receita.resolver(dados, cam.slice(0, 2) + ["telhados", id_telhado, "alas", id_ala])
+	if typeof(a) != TYPE_DICTIONARY or String(a.get("tipo", "quatro")) in ["plano", "cone", "cupula"]:
+		return _vazio()
+	var A := Telhado._ala(a, 1, "")
+	if A == null or lado < 0 or lado >= A.P.size():
+		return _vazio()
+	var oi: Array = []
+	for i in A.oitoes:
+		oi.append(i)
+	if lado in oi:
+		oi.erase(lado)
+	else:
+		oi.append(lado)
+	oi.sort()
+	if oi.size() >= A.P.size():
+		return _vazio()  # sem nenhuma água não há telhado
+	var r := mudar_ala_a_mao(dados, cam, id_telhado, id_ala, {"oitoes": oi})
+	r.nome = "Oitão" if lado in oi else "Água"
+	r.erase("junta")
+	return r
+
+
+## A ala do telhado que contém p (espaço da construção): {telhado, ala, contorno (anti-horário)}; a de cima
+## vence (a mais alta ali). {} se nenhuma.
+static func ala_em(c: Dictionary, p: Vector2) -> Dictionary:
+	var melhor := {}
+	var h := -INF
+	for t in c.get("telhados", []):
+		for A: Telhado.Ala in Telhado.alas_de(t, 2):
+			if not Geometry2D.is_point_in_polygon(p, A.E):
+				continue
+			var y: float = A.base
+			for pc in A.pecas:
+				if Geometry2D.is_point_in_polygon(p, pc.poli):
+					y = maxf(y, Telhado.altura_plano(pc.plano, p))
+			if y > h:
+				h = y
+				melhor = {"telhado": String(t.get("id", "")), "ala": A.id, "contorno": A.P, "base": A.base}
+	return melhor
+
+
+## O lado do contorno mais perto de p (até "raio"), ou -1.
+static func lado_perto(contorno: PackedVector2Array, p: Vector2, raio: float) -> int:
+	var melhor := -1
+	var dist := raio
+	for i in contorno.size():
+		var q := Geometry2D.get_closest_point_to_segment(p, contorno[i], contorno[(i + 1) % contorno.size()])
+		if q.distance_to(p) < dist:
+			dist = q.distance_to(p)
+			melhor = i
+	return melhor
+
+
 # ------------------------------------------------------------------ alas automáticas
 const MAX_INCLINACAO := 75.0  ## a ala estreita não passa disto para igualar a cumeeira
 

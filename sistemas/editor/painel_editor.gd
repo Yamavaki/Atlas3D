@@ -7,11 +7,15 @@ extends CanvasLayer
 @export var ferramenta: FerramentaParedes
 @export var aberturas: FerramentaAberturas
 @export var ferr_andar: FerramentaAndar
+@export var ferr_telhado: FerramentaTelhado
 
 const GRADES := [["1 m", 1.0], ["1,5 m", 1.5], ["2 m", 2.0], ["Outra", 0.0]]
 const SUBDIVS := [["casa inteira", 1], ["meia casa", 2], ["quarto de casa", 4]]
 const PERFIS := [["Parede", "cheia"], ["Guarda-corpo (baixa)", "guarda_corpo"]]
 const FORMAS := [["Quadrado", "quadrado"], ["Redondo", "redondo"]]
+const TIPOS_TELHADO := [["Quatro águas", "quatro"], ["Duas águas", "duas"], ["Meia-água", "meia"], ["Plano (laje)", "plano"],
+	["Cone (torre)", "cone"], ["Cúpula", "cupula"], ["Mansarda", "mansarda"], ["Abóbada", "abobada"]]
+const PERFIS_TELHADO := [["Reto", "reta"], ["Mansarda", "mansarda"], ["Arco", "arco"], ["Sino", "sino"]]
 const ESCADAS := [["Em linha (reta, L, U)", "linha"], ["Caracol", "caracol"], ["De mão", "mao"]]
 
 var _botoes_modo := {}
@@ -49,6 +53,13 @@ var _linhas_escada: Array[Control] = []
 var _tipo_escada: OptionButton
 var _larg_escada: SpinBox
 var _contagem := ""
+var _linhas_ala: Array[Control] = []
+var _tipo_ala: OptionButton
+var _perfil_ala: OptionButton
+var _incl_ala: SpinBox
+var _beiral_ala: SpinBox
+var _base_ala: SpinBox
+var _hmax_ala: SpinBox
 
 
 func _ready() -> void:
@@ -125,6 +136,41 @@ func _ready() -> void:
 	_ver_tudo.tooltip_text = "Mostra as casas inteiras, com todos os andares e o telhado"
 	_ver_tudo.toggled.connect(func(x): if not _mudando: editor.ver_tudo = x)
 	ltel.add_child(_ver_tudo)
+
+	# ala escolhida no modo Telhado (Y): tipo, perfil, inclinação, beiral, base e altura máxima
+	var la1 := _linha(v, "Ala")
+	_linhas_ala.append(la1)
+	_tipo_ala = OptionButton.new()
+	_tipo_ala.focus_mode = Control.FOCUS_NONE
+	for par in TIPOS_TELHADO:
+		_tipo_ala.add_item(par[0])
+	_tipo_ala.item_selected.connect(func(i): if not _mudando and ferr_telhado: ferr_telhado.mudar({"tipo": TIPOS_TELHADO[i][1], "oitoes": null}))
+	la1.add_child(_tipo_ala)
+	_perfil_ala = OptionButton.new()
+	_perfil_ala.focus_mode = Control.FOCUS_NONE
+	_perfil_ala.tooltip_text = "Perfil da água: reto, quebrado (mansarda), arco ou sino (torre)"
+	for par in PERFIS_TELHADO:
+		_perfil_ala.add_item(par[0])
+	_perfil_ala.item_selected.connect(func(i): if not _mudando and ferr_telhado: ferr_telhado.mudar({"perfil": PERFIS_TELHADO[i][1]}))
+	la1.add_child(_perfil_ala)
+	var la2 := _linha(v, "Inclinação")
+	_linhas_ala.append(la2)
+	_incl_ala = _numero(la2, 5.0, 85.0, 1.0, 35.0, "°")
+	_incl_ala.value_changed.connect(func(x): if not _mudando and ferr_telhado: ferr_telhado.mudar({"inclinacao_graus": x}))
+	_beiral_ala = _numero(la2, 0.0, 2.0, 0.05, 0.4, " m")
+	_beiral_ala.tooltip_text = "Beiral: quanto o telhado passa da parede"
+	_beiral_ala.value_changed.connect(func(x): if not _mudando and ferr_telhado: ferr_telhado.mudar({"beiral_m": snappedf(x, 0.001)}))
+	var la3 := _linha(v, "Base")
+	_linhas_ala.append(la3)
+	_base_ala = _numero(la3, -5.0, 60.0, 0.1, 3.0, " m")
+	_base_ala.tooltip_text = "Altura onde a ala se apoia (topo das paredes), a partir do chão da casa"
+	_base_ala.value_changed.connect(func(x): if not _mudando and ferr_telhado: ferr_telhado.mudar({"base_m": snappedf(x, 0.001)}))
+	_hmax_ala = _numero(la3, 0.0, 30.0, 0.1, 0.0, " m")
+	_hmax_ala.tooltip_text = "Altura máxima acima da base (0 = sem limite; corta a ponta: telhado de topo reto)"
+	_hmax_ala.value_changed.connect(_mudar_hmax)
+	for sb: SpinBox in [_incl_ala, _beiral_ala, _base_ala, _hmax_ala]:
+		var campo := sb.get_line_edit()
+		campo.text_submitted.connect(func(_t): campo.release_focus())
 
 	var lg := _linha(v, "Grade")
 	_grade = OptionButton.new()
@@ -381,6 +427,17 @@ func _atualizar() -> void:
 	var de_escada := ferr_andar != null and editor.modo == "escada"
 	for c in _linhas_escada:
 		c.visible = de_escada
+	var ala: Dictionary = ferr_telhado.ala_selecionada() if ferr_telhado and editor.modo == "telhado" else {}
+	for c in _linhas_ala:
+		c.visible = not ala.is_empty()
+	if not ala.is_empty():
+		var tipo := String(ala.get("tipo", "quatro"))
+		_tipo_ala.select(maxi(0, TIPOS_TELHADO.map(func(x): return x[1]).find(tipo)))
+		_perfil_ala.select(maxi(0, PERFIS_TELHADO.map(func(x): return x[1]).find(String(ala.get("perfil", "reta")))))
+		_incl_ala.set_value_no_signal(float(ala.get("inclinacao_graus", Telhado.INCLINACAO)))
+		_beiral_ala.set_value_no_signal(float(ala.get("beiral_m", 0.0 if tipo in ["cupula", "plano"] else Telhado.BEIRAL)))
+		_base_ala.set_value_no_signal(float(ala.get("base_m", 0.0)))
+		_hmax_ala.set_value_no_signal(float(ala.get("altura_max_m", 0.0)))
 	_atualizar_andar()
 	_mudando = false
 	if _rede:
@@ -412,6 +469,15 @@ func _atualizar() -> void:
 		linhas.append("Shift 15° · Alt livre · G grade · PageUp/PageDown andar · C recorte %s · Ctrl+Z/Y · Ctrl+S" % ("ligado" if editor.recorte else "desligado"))
 	_status.text = "\n".join(linhas)
 	_ver_tudo.set_pressed_no_signal(editor.ver_tudo)
+
+
+func _mudar_hmax(x: float) -> void:
+	if _mudando or ferr_telhado == null:
+		return
+	var campos := {"altura_max_m": null}  # 0 = sem limite (tira o campo)
+	if x > 0.0:
+		campos.altura_max_m = snappedf(x, 0.001)
+	ferr_telhado.mudar(campos)
 
 
 func _atualizar_andar() -> void:

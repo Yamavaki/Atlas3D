@@ -360,3 +360,104 @@ func teste_token_anda_no_telhado() -> void:
 	var sobe := Caminho.achar_andares(bl2, g, Vector2i(-2, 2), 0.0, c, hc)
 	verdade(not sobe.is_empty(), "sobe do chão no telhado baixo")
 	verdade(not Caminho.achar_andares(bl2, g, c, hc, Vector2i(-2, 2), 0.0).is_empty(), "desce do telhado baixo")
+
+
+## Parte 4: telhado à mão. Ala nova num andar do meio, mudar ala, oitão por lado, apagar; tudo desfaz.
+func teste_telhado_a_mao() -> void:
+	var k := _casa([[0, 0, 8, 6]])
+	var rn := EdicaoAndares.novo(k.dados, k.cam)
+	k.h.exec(rn.ops, rn.nome)
+	var cima: Array = rn.andar
+	# ala à mão em cima do térreo (andar do meio): apoia no topo das paredes dele (3 m)
+	var r := EdicaoTelhado.nova_ala(k.dados, k.cam, Vector2(0, 0), Vector2(8, 3))
+	verdade(not r.ops.is_empty(), "cria a ala")
+	k.h.exec(r.ops, r.nome)
+	var c: Dictionary = Receita.resolver(k.dados, k.cam.slice(0, 2))
+	igual(c.telhados.size(), 1, "um telhado")
+	var ala: Dictionary = c.telhados[0].alas[0]
+	perto(float(ala.base_m), 3.0, 0.001, "base no topo do térreo")
+	# a ala nova em cima do andar de cima
+	var r2 := EdicaoTelhado.nova_ala(k.dados, cima, Vector2(0, 0), Vector2(8, 6))
+	k.h.exec(r2.ops, r2.nome)
+	c = Receita.resolver(k.dados, k.cam.slice(0, 2))
+	igual(c.telhados[0].alas.size(), 2, "segunda ala no mesmo telhado")
+	perto(float(c.telhados[0].alas[1].base_m), 6.0, 0.001, "base no topo do andar de cima")
+	# achar a ala pelo ponto: a mais alta vence
+	var em := EdicaoTelhado.ala_em(c, Vector2(4, 1.5))
+	igual(String(em.get("ala", "")), String(r2.ala), "no ponto, a ala de cima")
+	# mudar a inclinação à mão
+	var rm := EdicaoTelhado.mudar_ala_a_mao(k.dados, k.cam, String(r.telhado), String(r.ala), {"inclinacao_graus": 20.0})
+	k.h.exec(rm.ops, rm.nome)
+	c = Receita.resolver(k.dados, k.cam.slice(0, 2))
+	perto(float(c.telhados[0].alas[0].inclinacao_graus), 20.0, 0.001, "inclinação mudou")
+	# oitão no lado mais perto de (0, 1.5) (o lado x = 0)
+	var P: PackedVector2Array = Telhado._ala(c.telhados[0].alas[0], 1, "").P
+	var lado := EdicaoTelhado.lado_perto(P, Vector2(0.05, 1.5), 0.5)
+	verdade(lado >= 0, "achou o lado")
+	var ro := EdicaoTelhado.alternar_oitao(k.dados, k.cam, String(r.telhado), String(r.ala), lado)
+	k.h.exec(ro.ops, ro.nome)
+	c = Receita.resolver(k.dados, k.cam.slice(0, 2))
+	verdade(lado in c.telhados[0].alas[0].oitoes or float(lado) in c.telhados[0].alas[0].oitoes, "lado virou oitão")
+	igual(Telhado.oitoes(Telhado.alas_de(c.telhados[0])).size() >= 1, true, "aparece um oitão")
+	# apagar a ala
+	var ra := EdicaoTelhado.apagar_ala(k.dados, k.cam, String(r.telhado), String(r.ala))
+	k.h.exec(ra.ops, ra.nome)
+	c = Receita.resolver(k.dados, k.cam.slice(0, 2))
+	igual(c.telhados[0].alas.size(), 1, "sobrou uma ala")
+	# desfaz tudo até não ter telhado
+	for i in 5:
+		k.h.desfazer()
+	c = Receita.resolver(k.dados, k.cam.slice(0, 2))
+	verdade(c.get("telhados", []).is_empty(), "desfazer tira o telhado à mão")
+
+
+## Modo Telhado (Y) pelo mouse: arrastar faz a ala em cima do andar ativo, o painel muda, clique no lado
+## troca água/oitão, Delete tira, Ctrl+Z volta.
+func teste_modo_telhado_pelo_mouse() -> void:
+	const ARQ := "user://teste_modo_telhado.json"
+	if FileAccess.file_exists(ARQ):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(ARQ))
+	var cena: Node = load("res://cenas/editor_paredes.tscn").instantiate()
+	var ed: EditorCena = cena.get_node("Editor")
+	ed.arquivo = ARQ
+	arvore.root.add_child(cena)
+	ed.abrir()
+	var cam: CameraMesa = cena.get_node("Camera")
+	cam.centralizar(Vector3(5, 0, 4))
+	cam.giro = 0.0
+	cam.inclinacao = 70.0
+	cam.distancia = 24.0
+	cam._atualizar(1.0)
+	var m := MouseSimulado.new(arvore.root)
+	ed.mudar_grade(1.0)
+	m.tecla(KEY_R)
+	m.arrastar(Vector3(0, 0, 0), Vector3(10, 0, 8))
+	m.tecla(KEY_Y)
+	igual(ed.modo, "telhado", "tecla Y = telhado")
+	var ft: FerramentaTelhado = cena.get_node("Telhado")
+	m.arrastar(Vector3(0, 0, 0), Vector3(10, 0, 8))
+	var c: Dictionary = Receita.resolver(ed.dados, ed.andar.slice(0, 2))
+	igual(c.get("telhados", []).size(), 1, "arrastar fez o telhado")
+	if c.get("telhados", []).is_empty():
+		cena.queue_free()
+		return
+	igual(c.telhados[0].alas.size(), 1, "uma ala")
+	verdade(not ft.selecionado.is_empty(), "a ala nova fica escolhida")
+	# o painel (pela ferramenta) muda a inclinação
+	verdade(ft.mudar({"inclinacao_graus": 25.0}), "muda a inclinação")
+	c = Receita.resolver(ed.dados, ed.andar.slice(0, 2))
+	perto(float(c.telhados[0].alas[0].inclinacao_graus), 25.0, 1e-3, "inclinação 25°")
+	# clique perto do lado x = 0, em cima do telhado: vira oitão
+	var pecas := Telhado.pecas(c.telhados[0], 4)
+	var h := Telhado.altura_em(pecas, Vector2(0.15, 4))
+	m.clicar(Vector3(0.15, h, 4))
+	c = Receita.resolver(ed.dados, ed.andar.slice(0, 2))
+	igual(c.telhados[0].alas[0].get("oitoes", []).size(), 1, "clique no lado: oitão")
+	# Delete tira a ala (e o telhado, que só tinha ela); Ctrl+Z põe de volta
+	m.tecla(KEY_DELETE)
+	c = Receita.resolver(ed.dados, ed.andar.slice(0, 2))
+	verdade(c.get("telhados", []).is_empty(), "Delete tira a ala")
+	m.tecla(KEY_Z, true)
+	c = Receita.resolver(ed.dados, ed.andar.slice(0, 2))
+	igual(c.get("telhados", []).size(), 1, "Ctrl+Z põe de volta")
+	cena.queue_free()

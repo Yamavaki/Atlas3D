@@ -19,7 +19,7 @@ const MODOS := [
 	["parede", "Parede (P)", KEY_P], ["sala", "Sala (R)", KEY_R], ["mover", "Mover (V)", KEY_V],
 	["apagar", "Apagar (X)", KEY_X], ["porta", "Porta (O)", KEY_O], ["janela", "Janela (J)", KEY_J],
 	["vao", "Vão (B)", KEY_B], ["pilar", "Pilar (I)", KEY_I], ["vazio", "Sem piso (K)", KEY_K],
-	["escada", "Escada (H)", KEY_H], ["jogar", "Jogar (T)", KEY_T],
+	["escada", "Escada (H)", KEY_H], ["telhado", "Telhado (Y)", KEY_Y], ["jogar", "Jogar (T)", KEY_T],
 ]
 
 @export var construtor: ConstrutorMapa
@@ -252,7 +252,7 @@ func _atualizar_corte() -> void:
 			# em cima do telhado: a casa aparece inteira (com o telhado)
 			if cid != "" and not bloqueios().no_telhado(p, float(tk.cota)):
 				novos[cid] = float(tk.cota)
-		elif andar.size() >= 4 and not ver_tudo:
+		elif andar.size() >= 4 and not ver_tudo and modo != "telhado":  # no modo Telhado vê-se a casa inteira
 			novos[String(andar[1])] = _altura
 	construtor.corte_m = INF
 	construtor.cortes = novos
