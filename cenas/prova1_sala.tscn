@@ -1,0 +1,29 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://sistemas/mapa/construtor_mapa.gd" id="1_constr"]
+[ext_resource type="Script" path="res://sistemas/camera/camera_mesa.gd" id="2_camera"]
+[ext_resource type="Script" path="res://sistemas/depuracao/painel_desempenho.gd" id="3_painel"]
+
+[sub_resource type="Environment" id="Environment_sala"]
+background_mode = 1
+background_color = Color(0.04, 0.04, 0.05, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.5, 0.55, 0.7, 1)
+ambient_light_energy = 0.3
+tonemap_mode = 2
+
+[node name="Prova1Sala" type="Node3D"]
+
+[node name="Ambiente" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_sala")
+
+[node name="Construtor" type="Node3D" parent="."]
+script = ExtResource("1_constr")
+
+[node name="Camera" type="Node3D" parent="."]
+script = ExtResource("2_camera")
+
+[node name="Painel" type="CanvasLayer" parent="." node_paths=PackedStringArray("construtor", "camera")]
+script = ExtResource("3_painel")
+construtor = NodePath("../Construtor")
+camera = NodePath("../Camera")

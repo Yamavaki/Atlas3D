@@ -1,0 +1,34 @@
+{
+  "formato": "mesa3d-receita",
+  "versao": 1,
+  "nome": "Prova 1 - sala de teste",
+  "grade": { "tamanho_quadrado_m": 1.5 },
+  "sala": {
+	"largura_quadrados": 7,
+	"profundidade_quadrados": 7,
+	"altura_parede_m": 3.0,
+	"espessura_parede_m": 0.3,
+	"material_piso": "piso",
+	"material_parede": "parede"
+  },
+  "materiais": {
+	"piso": { "textura": "res://assets/terceiros/texturas/piso_lajota", "metros_por_repeticao": 2.5, "tinta": "#e8e2d8" },
+	"parede": { "textura": "res://assets/terceiros/texturas/parede_enxaimel", "metros_por_repeticao": 3.0, "tinta": "#d8d0c4" }
+  },
+  "objetos": [
+	{ "modelo": "res://assets/terceiros/modelos/mesa", "quadrado": [3.5, 3.5], "giro": 15 },
+	{ "modelo": "res://assets/gerados/modelos/barril", "quadrado": [0.6, 0.6], "giro": 0 },
+	{ "modelo": "res://assets/gerados/modelos/barril", "quadrado": [1.5, 0.55], "giro": 40 },
+	{ "modelo": "res://assets/terceiros/modelos/caixote", "quadrado": [6.4, 0.6], "giro": 10 },
+	{ "modelo": "res://assets/terceiros/modelos/caixote", "quadrado": [6.4, 1.5], "giro": -20 },
+	{ "modelo": "res://assets/terceiros/modelos/entulho", "quadrado": [5.8, 6.0], "giro": 0 },
+	{ "modelo": "res://assets/terceiros/modelos/pedra_musgo", "quadrado": [0.9, 6.0], "giro": 30, "escala": 0.6 }
+  ],
+  "luzes": [
+	{ "tipo": "tocha", "quadrado": [0.15, 3.5], "altura_m": 2.0, "cor": "#ffad5c", "alcance_m": 9.0, "energia": 2.2 }
+  ],
+  "tokens": [
+	{ "nome": "Guerreiro", "imagem": "res://assets/tokens/guerreiro.png", "quadrado": [2.5, 4.5], "altura_m": 1.8 },
+	{ "nome": "Maga", "imagem": "res://assets/tokens/maga.png", "quadrado": [4.5, 2.5], "altura_m": 1.7 }
+  ]
+}

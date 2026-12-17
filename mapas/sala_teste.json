@@ -1,0 +1,127 @@
+{
+	"formato": "mesa3d-cena",
+	"versao": 2,
+	"id": "cena",
+	"nome": "Prova 1 - sala de teste",
+	"construcoes": [
+		{
+			"id": "c1",
+			"nome": "Sala",
+			"pos": [0, 0, 0],
+			"andares": [
+				{
+					"id": "a0",
+					"aberturas": [],
+					"comodos": [
+						{ "id": "q1", "piso": "piso", "ponto": [5.25, 5.25] }
+					],
+					"cota_m": 0,
+					"escadas": [],
+					"nos": [
+						{ "id": "n1", "p": [-0.15, -0.15] },
+						{ "id": "n2", "p": [10.65, -0.15] },
+						{ "id": "n3", "p": [10.65, 10.65] },
+						{ "id": "n4", "p": [-0.15, 10.65] }
+					],
+					"pe_direito_m": 3,
+					"trechos": [
+						{
+							"id": "t1",
+							"de": "n1",
+							"para": "n2",
+							"espessura_m": 0.3,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t2",
+							"de": "n2",
+							"para": "n3",
+							"espessura_m": 0.3,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t3",
+							"de": "n3",
+							"para": "n4",
+							"espessura_m": 0.3,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t4",
+							"de": "n4",
+							"para": "n1",
+							"espessura_m": 0.3,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						}
+					]
+				}
+			],
+			"giro": 0,
+			"modo": "completa"
+		}
+	],
+	"grade": { "tipo": "quadrada", "lado_m": 1.5, "origem": [0, 0] },
+	"luzes": [
+		{
+			"id": "l1",
+			"tipo": "tocha",
+			"pos": [0.225, 2, 5.25],
+			"alcance_m": 9,
+			"cor": "#ffad5c",
+			"energia": 2.2
+		}
+	],
+	"materiais": {
+		"parede": {
+			"metros_por_repeticao": 3,
+			"textura": "res://assets/terceiros/texturas/parede_enxaimel",
+			"tinta": "#d8d0c4"
+		},
+		"piso": {
+			"metros_por_repeticao": 2.5,
+			"textura": "res://assets/terceiros/texturas/piso_lajota",
+			"tinta": "#e8e2d8"
+		}
+	},
+	"objetos": [
+		{ "id": "o1", "pos": [5.25, 0, 5.25], "giro": 15, "modelo": "res://assets/terceiros/modelos/mesa" },
+		{ "id": "o2", "pos": [0.9, 0, 0.9], "giro": 0, "modelo": "res://assets/gerados/modelos/barril" },
+		{ "id": "o3", "pos": [2.25, 0, 0.825], "giro": 40, "modelo": "res://assets/gerados/modelos/barril" },
+		{ "id": "o4", "pos": [9.6, 0, 0.9], "giro": 10, "modelo": "res://assets/terceiros/modelos/caixote" },
+		{ "id": "o5", "pos": [9.6, 0, 2.25], "giro": -20, "modelo": "res://assets/terceiros/modelos/caixote" },
+		{ "id": "o6", "pos": [8.7, 0, 9], "giro": 0, "modelo": "res://assets/terceiros/modelos/entulho" },
+		{
+			"id": "o7",
+			"pos": [1.35, 0, 9],
+			"escala": 0.6,
+			"giro": 30,
+			"modelo": "res://assets/terceiros/modelos/pedra_musgo"
+		}
+	],
+	"tokens_iniciais": [
+		{
+			"id": "k1",
+			"nome": "Guerreiro",
+			"casa": [2, 4],
+			"altura_m": 1.8,
+			"imagem": "res://assets/tokens/guerreiro.png",
+			"tamanho": 1
+		},
+		{
+			"id": "k2",
+			"nome": "Maga",
+			"casa": [4, 2],
+			"altura_m": 1.7,
+			"imagem": "res://assets/tokens/maga.png",
+			"tamanho": 1
+		}
+	]
+}

@@ -1,0 +1,9 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# Assets de terceiros (Megascans, freestylized): licença proíbe redistribuir os arquivos crus
+/assets/terceiros/
+
+# Plugin do editor (godot-ai), instalado em cada máquina
+/addons/
