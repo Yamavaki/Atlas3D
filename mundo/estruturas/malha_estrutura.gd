@@ -594,6 +594,27 @@ static func _telhado(raiz: Node3D, c: Dictionary, t: Dictionary, mats: Dictionar
 			var L := p.distance_to(q)
 			_tri(st, Pa, Qa, Qa + baixo, nf, Vector2(0, 0), Vector2(L, 0), Vector2(L, esp))
 			_tri(st, Pa, Qa + baixo, Pa + baixo, nf, Vector2(0, 0), Vector2(L, esp), Vector2(0, esp))
+	# saias (lanternim, água-furtada): faixa em pé (o material mostra o avesso; uma face só, sem brigar)
+	for sa: Dictionary in Telhado.saias(t):
+		var mat_s := String(sa.material) if String(sa.material) != "" else _material_parede(c, float(sa.y1))
+		var a2: Vector2 = sa.a
+		var b2: Vector2 = sa.b
+		var st_s := pac.st(pac.chave((a2 + b2) * 0.5), mat_s)
+		var d := (b2 - a2).normalized()
+		var nf := Vector3(d.y, 0, -d.x)  # contorno anti-horário: para fora
+		var L := a2.distance_to(b2)
+		var h := float(sa.y1) - float(sa.y0)
+		var A0 := Vector3(a2.x, float(sa.y0), a2.y)
+		var B0 := Vector3(b2.x, float(sa.y0), b2.y)
+		var A1 := Vector3(a2.x, float(sa.y1), a2.y)
+		var B1 := Vector3(b2.x, float(sa.y1), b2.y)
+		_tri(st_s, A0, B0, B1, nf, Vector2(0, h), Vector2(L, h), Vector2(L, 0))
+		_tri(st_s, A0, B1, A1, nf, Vector2(0, h), Vector2(L, 0), Vector2(0, 0))
+	# chaminés: caixa do material das paredes de cima
+	for ch: Dictionary in Telhado.chamines(t, vis):
+		var P: PackedVector2Array = ch.poli
+		var st_c := pac.st(pac.chave(Vetor2D.caixa(P).get_center()), _material_parede(c, Telhado.base_min(t)))
+		_caixa_em_pe(st_c, P, float(ch.y0), float(ch.y1))
 	# oitões: material das paredes do andar onde a ala apoia
 	for o: Dictionary in Telhado.oitoes(alas):
 		var mat := _material_parede(c, float(o.base))
@@ -605,6 +626,26 @@ static func _telhado(raiz: Node3D, c: Dictionary, t: Dictionary, mats: Dictionar
 		var dentro := ni * float(o.espessura)
 		_oitao(st, a + dentro, b + dentro, float(o.base), o.dentro, Vector3(ni.x, 0, ni.y))
 	return pac.montar(no, "Malha", mats, mat_padrao)
+
+
+## Prisma em pé (laterais e tampa de cima) de um polígono anti-horário, de y0 a y1.
+static func _caixa_em_pe(st: SurfaceTool, P: PackedVector2Array, y0: float, y1: float) -> void:
+	var sentido := 1.0 if Vetor2D.area(P) > 0.0 else -1.0
+	var h := y1 - y0
+	for i in P.size():
+		var a := P[i]
+		var b := P[(i + 1) % P.size()]
+		var d := (b - a).normalized() * sentido
+		var nf := Vector3(d.y, 0, -d.x)
+		var L := a.distance_to(b)
+		_tri(st, Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), nf, Vector2(0, h), Vector2(L, h), Vector2(L, 0))
+		_tri(st, Vector3(a.x, y0, a.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y), nf, Vector2(0, h), Vector2(L, 0), Vector2(0, 0))
+	var tri := Geometry2D.triangulate_polygon(P)
+	for i in range(0, tri.size(), 3):
+		var q0 := P[tri[i]]
+		var q1 := P[tri[i + 1]]
+		var q2 := P[tri[i + 2]]
+		_tri(st, Vector3(q0.x, y1, q0.y), Vector3(q1.x, y1, q1.y), Vector3(q2.x, y1, q2.y), Vector3.UP, q0, q1, q2)
 
 
 ## UV do pano em metros: u ao longo da água, v descendo pela água (o topo da textura fica para a cumeeira).

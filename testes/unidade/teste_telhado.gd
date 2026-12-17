@@ -461,3 +461,53 @@ func teste_modo_telhado_pelo_mouse() -> void:
 	c = Receita.resolver(ed.dados, ed.andar.slice(0, 2))
 	igual(c.get("telhados", []).size(), 1, "Ctrl+Z põe de volta")
 	cena.queue_free()
+
+
+## Detalhes: água-furtada (sai do lado), lanternim (em cima da cumeeira, saia de vidro), chaminé (barra quem anda).
+func teste_agua_furtada_lanternim_e_chamine() -> void:
+	var k := _auto([[0, 0, 10, 6]])
+	var c: Dictionary = k.c
+	var t: Dictionary = c.telhados[0]
+	var tid := String(t.id)
+	var aid := String(t.alas[0].id)
+	var A := Telhado._ala(t.alas[0], 1, "")
+	var lado := EdicaoTelhado.lado_perto(A.P, Vector2(5, 0), 0.5)
+	verdade(lado >= 0, "lado de baixo (z = 0)")
+	var antes := Telhado.altura_em(Telhado.pecas(t, 4), Vector2(5, 0.3))
+	var r := EdicaoTelhado.agua_furtada(k.dados, k.cam, tid, aid, lado, 0.5)
+	k.h.exec(r.ops, r.nome)
+	c = Receita.resolver(k.dados, k.cam.slice(0, 2))
+	igual(c.telhados[0].alas.size(), 2, "água-furtada é uma ala nova")
+	var vis := Telhado.pecas(c.telhados[0], 4)
+	var agora := Telhado.altura_em(vis, Vector2(5, 0.3))
+	verdade(agora > antes + 0.5, "na beira, a água-furtada fica acima do telhado (%.2f > %.2f)" % [agora, antes])
+	perto(Telhado.altura_em(vis, Vector2(1, 0.3)), antes, 0.01, "fora dela o telhado continua igual")
+	verdade(Telhado.oitoes(Telhado.alas_de(c.telhados[0])).size() >= 1, "frente em oitão")
+	igual(Telhado.saias(c.telhados[0]).size(), 4, "bochechas (saia) da água-furtada")
+	# lanternim na ala principal
+	var topo_antes := Telhado.altura_em(vis, Vector2(5, 3))
+	var rl := EdicaoTelhado.lanternim(k.dados, k.cam, tid, aid)
+	k.h.exec(rl.ops, rl.nome)
+	c = Receita.resolver(k.dados, k.cam.slice(0, 2))
+	var topo := Telhado.altura_em(Telhado.pecas(c.telhados[0], 4), Vector2(5, 3))
+	verdade(topo > topo_antes + 0.4, "lanternim acima da cumeeira (%.2f > %.2f)" % [topo, topo_antes])
+	var saia_vidro := Telhado.saias(c.telhados[0]).filter(func(s): return s.material == "vidro")
+	igual(saia_vidro.size(), 4, "saia de vidro do lanternim")
+	# chaminé: aparece e barra quem anda no telhado
+	var rc := EdicaoTelhado.chamine(k.dados, k.cam, tid, Vector2(2.5, 2.0))
+	k.h.exec(rc.ops, rc.nome)
+	c = Receita.resolver(k.dados, k.cam.slice(0, 2))
+	var chs := Telhado.chamines(c.telhados[0], Telhado.pecas(c.telhados[0], 4))
+	igual(chs.size(), 1, "uma chaminé")
+	if chs.size() == 1:
+		verdade(float(chs[0].y1) > Telhado.altura_em(Telhado.pecas(c.telhados[0], 4), Vector2(2.5, 2.0)) + 0.9, "passa do telhado")
+	var bl := Bloqueios.da_receita(k.dados)
+	verdade(is_nan(bl.telhado_em(Vector2(2.5, 2.0))), "em cima da chaminé não se anda")
+	verdade(not is_nan(bl.telhado_em(Vector2(4.5, 2.0))), "ao lado dela sim")
+	igual(EdicaoTelhado.chamine_em(c, Vector2(2.6, 2.1)).get("chamine", ""), String(rc.chamine), "acha a chaminé pelo ponto")
+	# a malha monta com saia, vidro e chaminé
+	var m := MalhaEstrutura.construir(c, {}, 8.0, StandardMaterial3D.new())
+	var no: Node3D = m.get("no")
+	verdade(no != null and not no.find_children("Telhado_*", "Node3D", true, false).is_empty(), "malha do telhado montada")
+	if no:
+		no.free()

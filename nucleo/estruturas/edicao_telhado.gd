@@ -157,6 +157,133 @@ static func alternar_oitao(dados: Dictionary, cam: Array, id_telhado: String, id
 	return r
 
 
+## Água-furtada: ala pequena de duas águas saindo do lado "lado" da ala (no ponto t de 0 a 1 ao longo dele),
+## com a cumeeira em pé ao lado, oitão na frente e bochechas (saia) da parede. largura ao longo do lado,
+## fundo para dentro. A parte que fica dentro do telhado principal some (a ala mais alta vence).
+static func agua_furtada(dados: Dictionary, cam: Array, id_telhado: String, id_ala: String, lado: int, t := 0.5, largura := 2.0, fundo := 2.5) -> Dictionary:
+	var cc := cam.slice(0, 2)
+	var c = Receita.resolver(dados, cc)
+	var a = Receita.resolver(dados, cc + ["telhados", id_telhado, "alas", id_ala])
+	if typeof(c) != TYPE_DICTIONARY or typeof(a) != TYPE_DICTIONARY:
+		return _vazio()
+	var A := Telhado._ala(a, 1, "")
+	if A == null or lado < 0 or lado >= A.P.size():
+		return _vazio()
+	var p0 := A.P[lado]
+	var p1 := A.P[(lado + 1) % A.P.size()]
+	var e := (p1 - p0).normalized()
+	var meio := p0.lerp(p1, clampf(t, 0.0, 1.0))
+	var w := minf(largura, p0.distance_to(p1) - 0.2) * 0.5
+	if w < 0.3:
+		return _vazio()
+	var dentro := A.n[lado] * fundo
+	var P := PackedVector2Array([meio - e * w, meio + e * w, meio + e * w + dentro, meio - e * w + dentro])
+	if Vetor2D.area(P) < 0.0:
+		P.reverse()
+	var oi: Array = []
+	for i in P.size():
+		if absf((P[(i + 1) % 4] - P[i]).normalized().dot(e)) > 0.99:
+			oi.append(i)  # frente e fundo (paralelos à parede) são oitões: a cumeeira fica em pé
+	var subida := 0.8  # a frente sobe acima do beiral (onde vai a janela)
+	var ids := _Ids.new(dados, c)
+	var nova := {"id": ids.novo("al"), "tipo": "duas", "base_m": snappedf(A.base + subida, 0.001),
+		"contorno": Array(P).map(func(q: Vector2) -> Array: return [snappedf(q.x, 0.001), snappedf(q.y, 0.001)]),
+		"oitoes": oi, "inclinacao_graus": 40.0, "beiral_m": 0.15, "saia_m": subida + 0.3,
+		"material": String(a.get("material", "telhado"))}
+	return _nova_na_lista(dados, cc, id_telhado, nova, "Água-furtada")
+
+
+## Lanternim: ala estreita de duas águas, mais alta, ao longo da cumeeira da ala, com saia de vidro embaixo
+## (a luz e o ar entram pela faixa em pé).
+static func lanternim(dados: Dictionary, cam: Array, id_telhado: String, id_ala: String) -> Dictionary:
+	var cc := cam.slice(0, 2)
+	var c = Receita.resolver(dados, cc)
+	var t = Receita.resolver(dados, cc + ["telhados", id_telhado])
+	var a = Receita.resolver(dados, cc + ["telhados", id_telhado, "alas", id_ala])
+	if typeof(c) != TYPE_DICTIONARY or typeof(t) != TYPE_DICTIONARY or typeof(a) != TYPE_DICTIONARY:
+		return _vazio()
+	var A := Telhado._ala(a, 1, "")
+	if A == null:
+		return _vazio()
+	var i0 := Telhado._lado_maior(A.P)
+	var e := (A.P[(i0 + 1) % A.P.size()] - A.P[i0]).normalized()
+	var n := e.orthogonal()
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for q in A.P:
+		lo = Vector2(minf(lo.x, q.dot(e)), minf(lo.y, q.dot(n)))
+		hi = Vector2(maxf(hi.x, q.dot(e)), maxf(hi.y, q.dot(n)))
+	var meio := (lo + hi) * 0.5
+	var comp := (hi.x - lo.x) * 0.45
+	var larg := maxf(0.8, (hi.y - lo.y) * 0.22)
+	var P := PackedVector2Array()
+	for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		var x: float = meio.x + s.x * comp * 0.5
+		var y: float = meio.y + s.y * larg * 0.5
+		P.append(e * x + n * y)
+	if Vetor2D.area(P) < 0.0:
+		P.reverse()
+	var vis := Telhado.pecas(t, 4)
+	var centro := e * meio.x + n * meio.y
+	var h_topo := Telhado.altura_em(vis, centro)
+	var h_borda := INF
+	for q in P:
+		var h := Telhado.altura_em(vis, q)
+		if not is_nan(h):
+			h_borda = minf(h_borda, h)
+	if is_nan(h_topo) or h_borda == INF:
+		return _vazio()
+	var base := h_topo + 0.5
+	var ids := _Ids.new(dados, c)
+	var nova := {"id": ids.novo("al"), "tipo": "duas", "base_m": snappedf(base, 0.001),
+		"contorno": Array(P).map(func(q: Vector2) -> Array: return [snappedf(q.x, 0.001), snappedf(q.y, 0.001)]),
+		"inclinacao_graus": 25.0, "beiral_m": 0.25, "saia_m": snappedf(base - h_borda + 0.05, 0.001),
+		"saia_material": "vidro", "material": String(a.get("material", "telhado"))}
+	return _nova_na_lista(dados, cc, id_telhado, nova, "Lanternim")
+
+
+static func _nova_na_lista(dados: Dictionary, cc: Array, id_telhado: String, nova: Dictionary, nome: String) -> Dictionary:
+	var ops: Array = [Operacoes.cria(cc + ["telhados", id_telhado, "alas"], nova)]
+	var op_t := Operacoes.muda(dados, cc + ["telhados", id_telhado], {"auto": null})
+	if op_t.de.get("auto") != null:
+		ops.append(op_t)
+	return {"ops": ops, "nome": nome, "ala": String(nova.id), "telhado": id_telhado}
+
+
+## Chaminé no ponto p (planta da construção) do telhado; tam_m de lado, altura_m acima do telhado.
+static func chamine(dados: Dictionary, cam: Array, id_telhado: String, p: Vector2, tam_m := 0.8, altura_m := 1.2) -> Dictionary:
+	var cc := cam.slice(0, 2)
+	var c = Receita.resolver(dados, cc)
+	var t = Receita.resolver(dados, cc + ["telhados", id_telhado])
+	if typeof(c) != TYPE_DICTIONARY or typeof(t) != TYPE_DICTIONARY:
+		return _vazio()
+	var ids := _Ids.new(dados, c)
+	for ch in t.get("chamines", []):
+		ids.usados[String(ch.get("id", ""))] = true
+	var item := {"id": ids.novo("ch"), "p": [snappedf(p.x, 0.01), snappedf(p.y, 0.01)], "tam_m": tam_m, "altura_m": altura_m}
+	var ops: Array = []
+	if not t.has("chamines"):
+		ops.append(Operacoes.muda(dados, cc + ["telhados", id_telhado], {"chamines": []}))
+	ops.append(Operacoes.cria(cc + ["telhados", id_telhado, "chamines"], item))
+	return {"ops": ops, "nome": "Chaminé", "chamine": String(item.id)}
+
+
+static func apagar_chamine(dados: Dictionary, cam: Array, id_telhado: String, id_chamine: String) -> Dictionary:
+	var op := Operacoes.apaga(dados, cam.slice(0, 2) + ["telhados", id_telhado, "chamines"], id_chamine)
+	return {"ops": [op] if not op.is_empty() else [], "nome": "Tirar chaminé"}
+
+
+## A chaminé no ponto p (planta da construção): {telhado, chamine} ou {}.
+static func chamine_em(c: Dictionary, p: Vector2) -> Dictionary:
+	for t in c.get("telhados", []):
+		for ch in t.get("chamines", []):
+			var q: Array = ch.get("p", [0, 0])
+			var r := float(ch.get("tam_m", 0.8)) * 0.5 + 0.1
+			if absf(p.x - float(q[0])) <= r and absf(p.y - float(q[1])) <= r:
+				return {"telhado": String(t.get("id", "")), "chamine": String(ch.get("id", ""))}
+	return {}
+
+
 ## A ala do telhado que contém p (espaço da construção): {telhado, ala, contorno (anti-horário)}; a de cima
 ## vence (a mais alta ali). {} se nenhuma.
 static func ala_em(c: Dictionary, p: Vector2) -> Dictionary:

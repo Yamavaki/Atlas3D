@@ -6,10 +6,13 @@ extends FerramentaBase
 ##   Arraste no chão do andar ativo: ala nova em cima dele, apoiada no topo das paredes (telhado num andar
 ##   do meio, com outro andar subindo ao lado). Encaixa na grade (Alt solta).
 ##   D: o cômodo do mouse vira pátio descoberto (ou volta a ser coberto); com telhado automático, ele é refeito.
-##   Delete: tira a ala escolhida. Esc: solta.
+##   Delete: tira a chaminé debaixo do mouse, senão a ala escolhida. Esc: solta.
+##   Painel (Detalhes): + Água-furtada (depois clique num lado da ala escolhida), + Lanternim (na ala
+##   escolhida), + Chaminé (depois clique no telhado), material Telha ou Vidro.
 ## Entrada: mouse e teclas. Saída: pedidos de EdicaoTelhado aplicados pelo EditorCena.
 
 var selecionado := {}  ## {telhado, ala} da ala escolhida
+var armado := ""  ## "agua_furtada" ou "chamine": o próximo clique põe o detalhe
 
 var _sob := {}  # ala debaixo do mouse: {telhado, ala, contorno, base, ponto (planta da construção)}
 var _lado := -1  # lado da ala escolhida debaixo do mouse
@@ -25,12 +28,17 @@ func modos() -> Array:
 
 func cancelar() -> void:
 	selecionado = {}
+	armado = ""
 	_sob = {}
 	_lado = -1
 	_arrasto = false
 
 
 func dica() -> String:
+	if armado == "chamine":
+		return "Clique no telhado onde vai a chaminé · Esc cancela"
+	if armado == "agua_furtada":
+		return "Clique num lado (água) da ala escolhida para a água-furtada · Esc cancela"
 	if _arrasto:
 		return "Solte para criar a ala (retângulo) · Esc cancela"
 	if not selecionado.is_empty():
@@ -81,6 +89,26 @@ func alternar_oitao(lado: int) -> bool:
 	return editor.aplicar(EdicaoTelhado.alternar_oitao(editor.dados, editor.andar, String(selecionado.telhado), String(selecionado.ala), lado))
 
 
+func agua_furtada(lado: int, t := 0.5) -> bool:
+	if selecionado.is_empty():
+		return false
+	return editor.aplicar(EdicaoTelhado.agua_furtada(editor.dados, editor.andar, String(selecionado.telhado), String(selecionado.ala), lado, t))
+
+
+func lanternim() -> bool:
+	if selecionado.is_empty():
+		return false
+	var r := EdicaoTelhado.lanternim(editor.dados, editor.andar, String(selecionado.telhado), String(selecionado.ala))
+	if not editor.aplicar(r):
+		return false
+	selecionado = {"telhado": r.telhado, "ala": r.ala}
+	return true
+
+
+func chamine(id_telhado: String, p: Vector2) -> bool:
+	return editor.aplicar(EdicaoTelhado.chamine(editor.dados, editor.andar, id_telhado, p))
+
+
 ## Cômodo do ponto p (andar ativo, espaço da construção) descoberto/coberto; telhado automático é refeito.
 func alternar_descoberto(p: Vector2) -> bool:
 	if not editor.aplicar(EdicaoTelhado.alternar_descoberto(editor.dados, editor.andar, p)):
@@ -115,7 +143,11 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventKey and e.pressed and not e.echo and not (e.ctrl_pressed or e.meta_pressed):
 		match e.physical_keycode:
 			KEY_DELETE, KEY_BACKSPACE:
-				tirar_ala()
+				var ch := EdicaoTelhado.chamine_em(_construcao(), _sob.ponto) if not _sob.is_empty() else {}
+				if not ch.is_empty():
+					editor.aplicar(EdicaoTelhado.apagar_chamine(editor.dados, editor.andar, String(ch.telhado), String(ch.chamine)))
+				else:
+					tirar_ala()
 			KEY_D:
 				if _p != null:
 					alternar_descoberto(_p)
@@ -138,7 +170,19 @@ func _ao_mover() -> void:
 
 func _ao_apertar() -> void:
 	_ao_mover()
-	if _lado >= 0:
+	if armado == "chamine":
+		if not _sob.is_empty():
+			chamine(String(_sob.telhado), _sob.ponto)
+			armado = ""
+	elif armado == "agua_furtada":
+		if _lado >= 0:
+			var P: PackedVector2Array = _sob.contorno
+			var a := P[_lado]
+			var b := P[(_lado + 1) % P.size()]
+			var t := clampf((_sob.ponto - a).dot(b - a) / maxf(a.distance_squared_to(b), 1e-6), 0.0, 1.0)
+			agua_furtada(_lado, t)
+			armado = ""
+	elif _lado >= 0:
 		alternar_oitao(_lado)
 	elif not _sob.is_empty():
 		selecionado = {} if (not selecionado.is_empty() and selecionado.ala == _sob.ala) else {"telhado": _sob.telhado, "ala": _sob.ala}

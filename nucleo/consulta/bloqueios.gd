@@ -77,7 +77,8 @@ static func da_receita(dados: Dictionary, portas_abertas := {}) -> Bloqueios:
 					y1 = maxf(y1, h)
 				pegadas.append({"poli": Pm, "y0": y0, "y1": y1})
 			bl.telhados.append({"inv": xf.affine_inverse(), "y": float(pos[1]), "caixa": caixa, "pecas": pecas, "pegadas": pegadas,
-				"construcao": String(c.get("id", "")), "base": Telhado.base_min(t)})
+				"construcao": String(c.get("id", "")), "base": Telhado.base_min(t),
+				"chamines": Telhado.chamines(t, pecas).map(func(ch): return xf * PackedVector2Array(ch.poli))})
 	return bl
 
 
@@ -92,6 +93,11 @@ func telhado_em(p: Vector2) -> float:
 	for tl in telhados:
 		if not (tl.caixa as Rect2).has_point(p):
 			continue
+		var na_chamine := false
+		for P: PackedVector2Array in tl.get("chamines", []):
+			na_chamine = na_chamine or Geometry2D.is_point_in_polygon(p, P)
+		if na_chamine:
+			return NAN  # em cima da chaminé não se fica (ela barra quem anda no telhado)
 		var y := Telhado.altura_em(tl.pecas, (tl.inv as Transform2D) * p)
 		if not is_nan(y) and (is_nan(h) or float(tl.y) + y > h):
 			h = float(tl.y) + y

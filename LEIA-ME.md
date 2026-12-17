@@ -44,9 +44,20 @@ personagens em pé sobre tokens (2.5D). Arquitetura: documento "Mesa 3D — arqu
   dele; varanda com guarda-corpo fica sem). "Ver tudo" (U) mostra as casas inteiras com o telhado; olhando
   um andar ou com o token dentro, o telhado some (e continua fazendo sombra). Cada ala tem tipo (quatro,
   duas, meia, plano, cone, cupula, mansarda, abobada), inclinação, beiral, perfil e altura máxima na
-  receita (construcao.telhados); o ajuste por ala no painel vem na parte 4. Vitrine:
+  receita (construcao.telhados). Vitrine:
   `godot --headless --path . -s res://ferramentas/gerar_telhados.gd` grava mapas/telhados_teste.json.
   Textura de telha: assets/terceiros/texturas/telhado_telhas_* (fora do git).
+- Telhado à mão (Etapa 5, parte 4), modo Telhado (Y): a casa aparece inteira. Clique numa ala escolhe (o
+  painel muda tipo, perfil, inclinação, beiral, base, altura máxima e material Telha/Vidro); com ela
+  escolhida, clique perto de um lado troca água/oitão. Arrastar no chão do andar ativo cria uma ala em cima
+  dele (telhado num andar do meio, com outro andar subindo ao lado). D: pátio descoberto. Delete tira a ala
+  (ou a chaminé debaixo do mouse). Detalhes: + Água-furtada (clique num lado), + Lanternim (faixa de vidro
+  embaixo), + Chaminé (clique no telhado; barra quem anda em cima).
+- Telhado é andar: no modo Jogar, o mouse em cima do telhado à vista leva o token para lá (até 50° de
+  inclinação; passa do terraço/varanda para o telhado rente e volta; escada de mão pode chegar nele).
+- Névoa entre andares: quem está num andar vê o outro pelo vão (escada, mezanino, janela para fora); o
+  shader escolhe a camada pela altura do pixel (até 3 andares além do token). Em cima do telhado, o próprio
+  telhado tapa a casa embaixo.
 - Rede (prova): no painel, uma cópia aperta Hospedar e a outra Entrar (127.0.0.1). No Godot: Depurar >
   Personalizar instâncias de execução, 2 instâncias, argumentos `--hospedar` numa e `--entrar 127.0.0.1` na outra.
   Sem tela: `godot --headless --path . -s res://ferramentas/prova_rede.gd -- mestre` (e `-- jogador` em outro terminal).

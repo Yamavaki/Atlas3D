@@ -284,7 +284,19 @@ func _aplicar_qualidade() -> void:
 ## Materiais que a receita pode não ter e a malha usa: o telhado sai com telha se a textura existir.
 const MATERIAIS_PADRAO := {
 	"telhado": {"textura": "res://assets/terceiros/texturas/telhado_telhas", "metros_por_repeticao": 2.0, "tinta": "#e6d8cc"},
+	"vidro": {"vidro": true, "tinta": "#9fc3d1"},
 }
+
+
+## Vidro (telhado de vidro, lanternim, estufa): transparente e liso, sem sombra (a luz passa).
+static func _vidro(tinta: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(tinta.r, tinta.g, tinta.b, 0.32)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.roughness = 0.08
+	m.metallic_specular = 0.9
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
 
 
 func _criar_materiais(receita_defs: Dictionary) -> Dictionary:
@@ -302,6 +314,10 @@ func _criar_materiais(receita_defs: Dictionary) -> Dictionary:
 		if ajustes().normal and base != "" and ResourceLoader.exists(base + "_normal.jpg"):
 			normal = load(base + "_normal.jpg")
 		var tinta := Color.from_string(d.get("tinta", "#ffffff"), Color.WHITE)
+		if bool(d.get("vidro", false)):
+			saida[nome] = _vidro(tinta)
+			saida[nome + "@uv"] = saida[nome]
+			continue
 		saida[nome] = MaterialMesa.novo(cor, tinta, float(d.get("metros_por_repeticao", 2.0)), normal)
 		# o mesmo material com a textura pela UV da malha (panos de telhado: telhas paralelas ao beiral)
 		saida[nome + "@uv"] = MaterialMesa.novo(cor, tinta, float(d.get("metros_por_repeticao", 2.0)), normal, 0.9, true)

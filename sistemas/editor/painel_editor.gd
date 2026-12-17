@@ -15,6 +15,7 @@ const PERFIS := [["Parede", "cheia"], ["Guarda-corpo (baixa)", "guarda_corpo"]]
 const FORMAS := [["Quadrado", "quadrado"], ["Redondo", "redondo"]]
 const TIPOS_TELHADO := [["Quatro águas", "quatro"], ["Duas águas", "duas"], ["Meia-água", "meia"], ["Plano (laje)", "plano"],
 	["Cone (torre)", "cone"], ["Cúpula", "cupula"], ["Mansarda", "mansarda"], ["Abóbada", "abobada"]]
+const MATERIAIS_TELHADO := [["Telha", "telhado"], ["Vidro", "vidro"]]
 const PERFIS_TELHADO := [["Reto", "reta"], ["Mansarda", "mansarda"], ["Arco", "arco"], ["Sino", "sino"]]
 const ESCADAS := [["Em linha (reta, L, U)", "linha"], ["Caracol", "caracol"], ["De mão", "mao"]]
 
@@ -60,6 +61,7 @@ var _incl_ala: SpinBox
 var _beiral_ala: SpinBox
 var _base_ala: SpinBox
 var _hmax_ala: SpinBox
+var _mat_ala: OptionButton
 
 
 func _ready() -> void:
@@ -168,6 +170,23 @@ func _ready() -> void:
 	_hmax_ala = _numero(la3, 0.0, 30.0, 0.1, 0.0, " m")
 	_hmax_ala.tooltip_text = "Altura máxima acima da base (0 = sem limite; corta a ponta: telhado de topo reto)"
 	_hmax_ala.value_changed.connect(_mudar_hmax)
+	var la4 := _linha(v, "Detalhes")
+	_linhas_ala.append(la4)
+	var af := _botao("+ Água-furtada", la4)
+	af.tooltip_text = "Depois clique num lado (água) desta ala"
+	af.pressed.connect(func(): if ferr_telhado: ferr_telhado.armado = "agua_furtada"; editor.ferramenta_mudou.emit())
+	var lnt := _botao("+ Lanternim", la4)
+	lnt.tooltip_text = "Telhadinho mais alto ao longo da cumeeira, com faixa de vidro embaixo"
+	lnt.pressed.connect(func(): if ferr_telhado: ferr_telhado.lanternim())
+	var chb := _botao("+ Chaminé", la4)
+	chb.tooltip_text = "Depois clique no telhado onde ela vai (Delete com o mouse em cima tira)"
+	chb.pressed.connect(func(): if ferr_telhado: ferr_telhado.armado = "chamine"; editor.ferramenta_mudou.emit())
+	_mat_ala = OptionButton.new()
+	_mat_ala.focus_mode = Control.FOCUS_NONE
+	for par in MATERIAIS_TELHADO:
+		_mat_ala.add_item(par[0])
+	_mat_ala.item_selected.connect(func(i): if not _mudando and ferr_telhado: ferr_telhado.mudar({"material": MATERIAIS_TELHADO[i][1]}))
+	la4.add_child(_mat_ala)
 	for sb: SpinBox in [_incl_ala, _beiral_ala, _base_ala, _hmax_ala]:
 		var campo := sb.get_line_edit()
 		campo.text_submitted.connect(func(_t): campo.release_focus())
@@ -438,6 +457,7 @@ func _atualizar() -> void:
 		_beiral_ala.set_value_no_signal(float(ala.get("beiral_m", 0.0 if tipo in ["cupula", "plano"] else Telhado.BEIRAL)))
 		_base_ala.set_value_no_signal(float(ala.get("base_m", 0.0)))
 		_hmax_ala.set_value_no_signal(float(ala.get("altura_max_m", 0.0)))
+		_mat_ala.select(maxi(0, MATERIAIS_TELHADO.map(func(x): return x[1]).find(String(ala.get("material", "telhado")))))
 	_atualizar_andar()
 	_mudando = false
 	if _rede:

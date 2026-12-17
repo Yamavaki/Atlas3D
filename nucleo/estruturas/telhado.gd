@@ -12,7 +12,10 @@ extends RefCounted
 ## Ala na receita:
 ##   {id, contorno: [[x, z], ...], base_m, tipo: "quatro"|"duas"|"meia"|"plano"|"cone"|"cupula"|
 ##    "mansarda"|"abobada", inclinacao_graus, beiral_m, perfil: "reta"|"mansarda"|"arco"|"sino",
-##    altura_max_m (acima da base), oitoes: [lados], lado (meia-água), material}
+##    altura_max_m (acima da base), oitoes: [lados], lado (meia-água), material,
+##    saia_m, saia_material ("" = a parede do andar; "vidro"): faixa em pé no contorno, de base - saia_m até
+##    a base (lanternim, as bochechas da água-furtada)}
+## Telhado na receita: {id, material, alas: [...], auto, chamines: [{id, p: [x, z], tam_m, altura_m}]}
 ## O contorno é a face de fora das paredes; o beiral passa dele e continua descendo.
 
 const TIPOS := ["quatro", "duas", "meia", "plano", "cone", "cupula", "mansarda", "abobada"]
@@ -171,6 +174,45 @@ static func base_min(telhado: Dictionary) -> float:
 	for a in telhado.get("alas", []):
 		m = minf(m, float(a.get("base_m", 0)))
 	return m
+
+
+## Saias das alas: [{a, b (lado do contorno), y0, y1, material ("" = parede)}] (espaço da construção).
+static func saias(telhado: Dictionary) -> Array:
+	var saida: Array = []
+	for a in telhado.get("alas", []):
+		var s := float(a.get("saia_m", 0.0))
+		if s <= 0.01:
+			continue
+		var A := _ala(a, 1, "")
+		if A == null:
+			continue
+		for i in A.P.size():
+			saida.append({"a": A.P[i], "b": A.P[(i + 1) % A.P.size()], "y0": A.base - s, "y1": A.base,
+				"material": String(a.get("saia_material", ""))})
+	return saida
+
+
+## Chaminés: [{id, poli (planta, quadrado), y0 (um pouco abaixo do telhado), y1 (topo)}].
+static func chamines(telhado: Dictionary, pecas_vis: Array) -> Array:
+	var saida: Array = []
+	for ch in telhado.get("chamines", []):
+		var p: Array = ch.get("p", [0, 0])
+		var c := Vector2(float(p[0]), float(p[1]))
+		var r := float(ch.get("tam_m", 0.8)) * 0.5
+		var poli := PackedVector2Array([c + Vector2(-r, -r), c + Vector2(r, -r), c + Vector2(r, r), c + Vector2(-r, r)])
+		var lo := INF
+		var hi := -INF
+		for q in poli:
+			var h := altura_em(pecas_vis, q)
+			if is_nan(h):
+				h = altura_em(pecas_vis, c)
+			if not is_nan(h):
+				lo = minf(lo, h)
+				hi = maxf(hi, h)
+		if lo == INF:
+			continue
+		saida.append({"id": String(ch.get("id", "")), "poli": poli, "y0": lo - 0.3, "y1": hi + float(ch.get("altura_m", 1.0))})
+	return saida
 
 
 ## Ponto mais alto do telhado (espaço da construção).
