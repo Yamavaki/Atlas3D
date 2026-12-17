@@ -66,8 +66,9 @@ func _process(_d: float) -> void:
 
 
 ## Recorte das paredes (como no The Sims): a parede virada para a câmera, com cômodo atrás, fica um toco
-## inteira, para o mestre e para quem joga. Segue a direção da câmera; a tecla C (EditorCena.recorte) liga
-## e desliga. Quem decide é o ConstrutorMapa/RecorteParedes; aqui só se passa para onde a câmera olha.
+## inteira. Só corta o que tapa o cômodo do foco: o token seguido (jogador ou token escolhido) ou, para o
+## mestre, o cômodo debaixo do mouse. A tecla C (EditorCena.recorte) liga e desliga. Quem decide é o
+## ConstrutorMapa/RecorteParedes; aqui só se passa para onde a câmera olha e onde está o foco.
 func _acertar_foco() -> void:
 	if construtor == null:
 		return
@@ -77,7 +78,33 @@ func _acertar_foco() -> void:
 	if ligado:
 		var f := -cam.global_basis.z
 		olhar = Vector2(f.x, f.z)
-	construtor.recortar(olhar, ligado)
+		_foco = foco(cam)
+	construtor.recortar(olhar, ligado, _foco)
+
+
+var _foco := RecorteParedes.SEM_FOCO
+
+
+## Onde está o foco do recorte (x, altura do piso, z): o token seguido ou o chão do andar ativo debaixo
+## do mouse. Com o mouse em cima do painel, fica o último foco.
+func foco(cam: Camera3D) -> Vector3:
+	if editor.ver_como != "" and editor.estado and editor.estado.tokens.has(editor.ver_como):
+		var tk: Dictionary = editor.estado.tokens[editor.ver_como]
+		var c := construtor.grade.centro(tk.casa, int(tk.get("tamanho", 1)))
+		return Vector3(c.x, float(tk.cota), c.y)
+	if get_viewport().gui_get_hovered_control() != null:
+		return _foco
+	var tela := get_viewport().get_mouse_position()
+	var o := cam.project_ray_origin(tela)
+	var d := cam.project_ray_normal(tela)
+	var y := editor.altura_ativa()
+	if absf(d.y) < 1e-6:
+		return _foco
+	var t := (y - o.y) / d.y
+	if t < 0.0:
+		return _foco
+	var p := o + d * t
+	return Vector3(p.x, y, p.z)
 
 
 ## Refaz névoa e luz agora (os testes chamam direto).

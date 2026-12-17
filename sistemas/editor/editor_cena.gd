@@ -48,6 +48,7 @@ var caminho_atual := ""
 var modo := "parede"
 var ferramentas: Array = []  ## as ferramentas se registram aqui (FerramentaBase._ready)
 var estado: EstadoMesa  ## a partida: portas abertas e onde cada token está
+var vista_manual := false  ## no Jogar, PageUp/PageDown escolheu o andar visto (o corte deixa de seguir o token)
 var ver_como := ""  ## "" = mestre (vê tudo); id de token = vê só o que esse token vê
 var recorte := true  ## C: a parede na frente do foco (token ou centro da câmera) fica baixa
 ## U: o mestre vê as casas inteiras, com todos os andares e o telhado (sem o corte do andar ativo).
@@ -171,10 +172,14 @@ func altura_ativa() -> float:
 func trocar_andar(passo: int) -> bool:
 	if historico == null or andar.is_empty():
 		return false
+	# no Jogar o token escolhido continua escolhido (pedido do Gustavo): PageUp para ver o andar de cima e
+	# clicar lá. A vista fica no andar escolhido até o token andar de novo.
+	vista_manual = modo == "jogar"
 	if vendo_telhado:
 		if passo > 0:
 			return false
-		cancelar.emit()  # descer do telhado: volta ao andar mais alto
+		if modo != "jogar":
+			cancelar.emit()  # descer do telhado: volta ao andar mais alto
 		vendo_telhado = false
 		_atualizar_andar()
 		mudou.emit()
@@ -185,7 +190,8 @@ func trocar_andar(passo: int) -> bool:
 			return false
 		ir_para_telhado()
 		return true
-	cancelar.emit()
+	if modo != "jogar":
+		cancelar.emit()
 	andar = v
 	mudou.emit()
 	return true
@@ -196,7 +202,8 @@ func trocar_andar(passo: int) -> bool:
 func ir_para_telhado() -> void:
 	if historico == null or andar.size() < 4:
 		return
-	cancelar.emit()
+	if modo != "jogar":
+		cancelar.emit()
 	var lista := EdicaoAndares.andares(dados, andar)
 	if not lista.is_empty():
 		andar = andar.slice(0, 3) + [String(lista[-1].id)]
@@ -277,7 +284,7 @@ func _atualizar_corte() -> void:
 		return
 	var novos := {}
 	if historico != null:
-		if modo == "jogar" and ver_como != "" and estado and estado.tokens.has(ver_como):
+		if modo == "jogar" and ver_como != "" and estado and estado.tokens.has(ver_como) and not vista_manual:
 			var tk: Dictionary = estado.tokens[ver_como]
 			var p := grade.centro(tk.casa, int(tk.tamanho))
 			var cid := EdicaoAndares.construcao_em(dados, p)
@@ -379,6 +386,7 @@ func _ao_mudar_estado(o_que: String, id: String) -> void:
 	if o_que == "porta":
 		_bloqueios = null
 	elif o_que == "token" and id == ver_como:
+		vista_manual = false  # o token andou: a vista volta a segui-lo
 		_atualizar_corte()  # entrou ou saiu de casa, subiu ou desceu
 	if sala and not _de_fora:
 		if o_que == "porta":

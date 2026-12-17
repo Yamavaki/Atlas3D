@@ -37,6 +37,12 @@ func teste_casa_inteira_pela_camera() -> void:
 	var cortes_sul := cm.recorte.cortadas().duplicate()
 	for i in cortes_sul:
 		perto(float(cortes_sul[i]), RecorteParedes.TOCO, 1e-4, "toco acima do piso")
+	# com foco num cômodo: corta menos (só o que tapa aquele cômodo); fora de casa, nada
+	cm.recortar(Vector2(0, -1), true, Vector3(2, 0, 7.5))
+	var com_foco := cm.recorte.cortadas().size()
+	verdade(com_foco > 0 and com_foco < sul, "foco num cômodo corta só parte (%d de %d)" % [com_foco, sul])
+	cm.recortar(Vector2(0, -1), true, Vector3(-20, 0, 4))
+	igual(cm.recorte.cortadas().size(), 0, "mouse fora da casa: nada corta")
 	cm.recortar(Vector2(0, 1), true)
 	verdade(cm.recorte.cortadas() != cortes_sul, "virando a câmera, corta outras")
 	cm.recortar(Vector2(0, 1), false)
@@ -53,3 +59,33 @@ func teste_casa_inteira_pela_camera() -> void:
 	cm.recortar(Vector2(0, -1), true)
 	verdade(cm.recorte.cortadas().size() > 0, "de dentro (telhado cortado) corta")
 	cm.queue_free()
+
+
+## Pedido do Gustavo: só corta a parede entre a câmera e o cômodo do foco (token ou mouse do mestre).
+func teste_so_corta_o_que_tapa_o_foco() -> void:
+	var r := RecorteParedes.new()
+	# dois cômodos: S (z 5..10) e N (z 0..5); câmera ao sul olhando para o norte (-z)
+	r.comodo("c1", 0.0, PackedVector2Array([Vector2(0, 5), Vector2(10, 5), Vector2(10, 10), Vector2(0, 10)]))
+	r.comodo("c1", 0.0, PackedVector2Array([Vector2(0, 0), Vector2(10, 0), Vector2(10, 5), Vector2(0, 5)]))
+	var sul := r.parede("c1", 0.0, Vector2(0, 1), false, true, Vector2(0, 10), Vector2(10, 10))
+	var meio := r.parede("c1", 0.0, Vector2(0, 1), true, true, Vector2(0, 5), Vector2(10, 5))
+	var norte := r.parede("c1", 0.0, Vector2(0, 1), true, false, Vector2(0, 0), Vector2(10, 0))
+	var pode := {"c1": 0.0}
+	var olhar := Vector2(0, -1)
+	r.decidir(olhar, pode, true)
+	verdade(r.cortada(sul) and r.cortada(meio) and not r.cortada(norte), "sem foco: tudo o que a regra manda")
+	r.decidir(olhar, pode, true, Vector3(5, 0, 7))
+	verdade(r.cortada(sul), "foco no cômodo da frente: corta a parede da frente dele")
+	verdade(not r.cortada(meio), "a parede do meio (atrás do foco) fica de pé")
+	r.decidir(olhar, pode, true, Vector3(5, 0, 2))
+	verdade(r.cortada(meio), "foco no cômodo de trás: corta a do meio")
+	verdade(not r.cortada(sul), "a parede longe do foco fica de pé")
+	r.decidir(olhar, pode, true, Vector3(30, 0, 2))
+	igual(r.cortadas().size(), 0, "foco fora de casa: nada corta")
+	r.decidir(olhar, pode, true, Vector3(5, 3, 7))
+	igual(r.cortadas().size(), 0, "foco em outro andar: nada corta")
+	# de lado: parede que não cobre o cômodo do foco não corta
+	r.comodo("c1", 0.0, PackedVector2Array([Vector2(10, 5), Vector2(20, 5), Vector2(20, 10), Vector2(10, 10)]))
+	var outra := r.parede("c1", 0.0, Vector2(0, 1), false, true, Vector2(10, 10), Vector2(20, 10))
+	r.decidir(olhar, pode, true, Vector3(5, 0, 7))
+	verdade(r.cortada(sul) and not r.cortada(outra), "parede do cômodo ao lado não corta")

@@ -75,7 +75,11 @@ func andar_ate(casa: Vector2i, cota := NAN) -> bool:
 	if seguir_visao:  # subiu ou desceu: a vista acompanha (em cima do telhado: o "andar" do telhado)
 		var fim: Vector2 = editor.grade.centro(r.casas[-1])
 		var bl := editor.bloqueios()
-		editor.ir_para_cota(bl.andar_do_token(fim, float(r.cotas[-1])))
+		var h := float(r.cotas[-1])
+		# parou no meio da escada: a vista fica no andar de baixo dela (de onde se vê e se clica a escada
+		# inteira); só passa para o de cima quando chega lá
+		var no_andar := bl.niveis().any(func(n): return absf(float(n) - h) < 0.05)
+		editor.ir_para_cota(bl.andar_do_token(fim, h) if no_andar or bl.no_telhado(fim, h) else bl.andar_sob(h))
 		if bl.no_telhado(fim, float(r.cotas[-1])):
 			editor.ir_para_telhado()
 	return true

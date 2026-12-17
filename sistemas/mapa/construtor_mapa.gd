@@ -327,8 +327,9 @@ func _criar_materiais(receita_defs: Dictionary) -> Dictionary:
 ## Recorte das paredes (como no The Sims, ver RecorteParedes): a parede virada para a câmera com cômodo
 ## atrás fica um toco, inteira. olhar = direção horizontal em que a câmera olha (x, z do mundo).
 ## Corta só o andar mais alto que aparece de cada construção, e só se o telhado dela não aparece (de fora,
-## com o telhado, a casa fica inteira). Muda só a textura dos cortes: não refaz malha.
-func recortar(olhar: Vector2, ligado: bool) -> void:
+## com o telhado, a casa fica inteira). foco = (x, altura do piso, z) do token ou do mouse: só a parede que
+## tapa o cômodo dele corta (RecorteParedes.SEM_FOCO: todas). Muda só a textura dos cortes: não refaz malha.
+func recortar(olhar: Vector2, ligado: bool, foco := RecorteParedes.SEM_FOCO) -> void:
 	var pode := {}
 	if ligado:
 		for id in _construcoes:
@@ -345,7 +346,7 @@ func recortar(olhar: Vector2, ligado: bool) -> void:
 			if topo > -INF and not com_telhado:
 				pode[id] = topo
 	foco_ligado = ligado
-	if recorte.decidir(olhar, pode, ligado) or _cortes_sujos:
+	if recorte.decidir(olhar, pode, ligado, foco) or _cortes_sujos:
 		_cortes_sujos = false
 		_subir_cortes()
 

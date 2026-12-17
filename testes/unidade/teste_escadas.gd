@@ -228,6 +228,10 @@ func teste_token_sobe_pelo_modo_jogar() -> void:
 	var id := fj.por_token(Vector2i(3, 6))
 	verdade(id != "", "token no salão")
 	perto(float(ed.estado.tokens[id].cota), 0.0, 1e-6, "no térreo")
+	# sem grade no vão da escada do andar de cima
+	var tri := GradeVisivel.triangulos_dos_furos(ed.bloqueios(), 3.0)
+	verdade(tri.size() >= 3 and tri.size() % 3 == 0, "vão da escada vira triângulos sem grade (%d pontas)" % tri.size())
+	igual(GradeVisivel.triangulos_dos_furos(ed.bloqueios(), 0.0).size(), 0, "térreo: grade inteira")
 	verdade(fj.andar_ate(Vector2i(3, 1), 3.0), "anda até o mezanino")
 	perto(float(ed.estado.tokens[id].cota), 3.0, 1e-6, "subiu")
 	perto(ed.altura_ativa(), 3.0, 1e-6, "a vista foi para o andar de cima junto")
@@ -243,6 +247,14 @@ func teste_token_sobe_pelo_modo_jogar() -> void:
 			meio = i
 	if meio > 0:
 		verdade(fj.andar_ate(rr.casas[meio], float(rr.cotas[meio])), "para num degrau alto")
+		perto(ed.altura_ativa(), 0.0, 1e-6, "parado no meio da escada: a vista fica no andar de baixo")
+		# PageUp/PageDown no Jogar não soltam o token; a vista fica no andar escolhido
+		verdade(ed.trocar_andar(1), "PageUp com token escolhido")
+		igual(fj.escolhido, id, "token continua escolhido depois do PageUp")
+		perto(ed.altura_ativa(), 3.0, 1e-6, "vê o andar de cima")
+		igual(cm.andares_visiveis().size(), 2, "andar de cima aparece (corte segue a vista escolhida)")
+		verdade(ed.trocar_andar(-1), "PageDown")
+		igual(fj.escolhido, id, "continua escolhido depois do PageDown")
 		ed.ver_como_token("")
 		cm.cortes = {}
 		cm.corte_m = 0.0

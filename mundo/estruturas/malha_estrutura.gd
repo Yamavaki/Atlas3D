@@ -127,6 +127,15 @@ static func _paredes(pac: Pacote, pl: Dictionary, lim: Limites, vaos: Dictionary
 	var giro := Basis(Vector3.UP, deg_to_rad(float(c.get("giro", 0))))
 	var id_c := String(c.get("id", ""))
 	var caixas: Array = pl.comodos.map(func(q): return Vetor2D.caixa(q.contorno).grow(0.01))
+	var pos: Array = c.get("pos", [0, 0, 0])
+	var origem := Vector2(float(pos[0]), float(pos[2]))
+	if _reg:
+		for q in pl.comodos:
+			if not bool(q.get("descoberto", false)) and not bool(q.get("vazio", false)):
+				var P := PackedVector2Array()
+				for v: Vector2 in q.contorno:
+					P.append(_no_mundo(origem, giro, v))
+				_reg.comodo(id_c, cota_mundo, P)
 	for id in em.trechos:
 		var t: Dictionary = pl.trechos[id]
 		var g: Dictionary = em.trechos[id]
@@ -140,7 +149,8 @@ static func _paredes(pac: Pacote, pl: Dictionary, lim: Limites, vaos: Dictionary
 			var meio_t: Vector2 = (ini + pl.nos[String(t.para)]) * 0.5
 			var h := float(t.get("espessura_m", 0.3)) * 0.5 + 0.08
 			var nm := giro * Vector3(nE.x, 0, nE.y)
-			_indice = _reg.parede(id_c, cota_mundo, Vector2(nm.x, nm.z), _tem_comodo(pl.comodos, caixas, meio_t + nE * h), _tem_comodo(pl.comodos, caixas, meio_t - nE * h))
+			_indice = _reg.parede(id_c, cota_mundo, Vector2(nm.x, nm.z), _tem_comodo(pl.comodos, caixas, meio_t + nE * h), _tem_comodo(pl.comodos, caixas, meio_t - nE * h),
+				_no_mundo(origem, giro, ini), _no_mundo(origem, giro, pl.nos[String(t.para)]))
 		indices[id] = _indice
 		for v in vaos.get(id, []):
 			v["parede"] = _indice
@@ -199,6 +209,11 @@ static func _paredes(pac: Pacote, pl: Dictionary, lim: Limites, vaos: Dictionary
 
 
 ## Há cômodo (de verdade: pátio descoberto é rua) no ponto p?
+static func _no_mundo(origem: Vector2, giro: Basis, p: Vector2) -> Vector2:
+	var w := giro * Vector3(p.x, 0, p.y)
+	return origem + Vector2(w.x, w.z)
+
+
 static func _tem_comodo(comodos: Array, caixas: Array, p: Vector2) -> bool:
 	for i in comodos.size():
 		var q: Dictionary = comodos[i]
