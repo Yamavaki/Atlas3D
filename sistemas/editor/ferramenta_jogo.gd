@@ -67,7 +67,8 @@ func andar_ate(casa: Vector2i, cota := NAN) -> bool:
 	var r := _achar(casa, cota)
 	if r.get("casas", []).size() < 2:
 		return false
-	editor.estado.por_token(escolhido, casa, r.casas, float(r.cotas[-1]), r.cotas)
+	# o fim pode ser outra casa: clicar no chão embaixo da escada leva ao degrau de cima dela
+	editor.estado.por_token(escolhido, r.casas[-1], r.casas, float(r.cotas[-1]), r.cotas)
 	_caminho_para = Vector2i(1 << 30, 0)
 	caminho = []
 	cotas = []

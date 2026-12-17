@@ -154,6 +154,15 @@ func teste_escada_degrau_por_degrau() -> void:
 	# do degrau não se sai pelo lado da escada
 	var lado := Caminho.achar_andares(b, g, r.casas[meio], float(r.cotas[meio]), r.casas[meio] + Vector2i(2, 0), float(r.cotas[meio]))
 	verdade(lado.is_empty(), "não para no ar ao lado da escada")
+	# clicar no chão embaixo da escada: não entra por baixo, vai ao degrau que fica em cima da casa
+	var baixo := Caminho.achar_andares(b, g, Vector2i(3, 6), 0.0, r.casas[meio], 0.0)
+	verdade(not baixo.is_empty(), "chão embaixo da escada leva ao degrau")
+	if not baixo.is_empty():
+		verdade(float(baixo.cotas[-1]) > 0.3, "termina num degrau, não no chão (%s)" % baixo.cotas[-1])
+		var por_baixo := false
+		for i in baixo.casas.size():
+			por_baixo = por_baixo or (float(baixo.cotas[i]) < 0.01 and b.na_escada(g.centro(baixo.casas[i]), 0.0))
+		verdade(not por_baixo, "nenhum passo no chão debaixo da escada")
 	perto(b.andar_de(float(r.cotas[meio])), 0.0 if float(r.cotas[meio]) <= 1.5 else 3.0, 1e-6, "conta como o andar mais perto")
 
 

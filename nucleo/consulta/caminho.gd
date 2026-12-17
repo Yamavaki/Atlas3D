@@ -75,6 +75,7 @@ static func achar_andares(bl: Bloqueios, grade: Grade, de: Vector2i, cota_de: fl
 	var pulos := {}
 	var alturas := {}  # z do degrau -> altura (m)
 	var degraus_em := {}  # casa -> [z dos degraus nela]
+	var casa_do := {}  # z do degrau -> casa
 	for lg in bl.ligacoes:
 		var np := _nivel(niveis, float(lg.cota_pe))
 		var nt := _nivel(niveis, float(lg.cota_topo))
@@ -89,6 +90,7 @@ static func achar_andares(bl: Bloqueios, grade: Grade, de: Vector2i, cota_de: fl
 			var z := -1 - alturas.size()
 			alturas[z] = float(d.cota)
 			var cs: Vector2i = d.casa
+			casa_do[z] = cs
 			if not degraus_em.has(cs):
 				degraus_em[cs] = []
 			degraus_em[cs].append(z)
@@ -108,9 +110,23 @@ static func achar_andares(bl: Bloqueios, grade: Grade, de: Vector2i, cota_de: fl
 			pulos[b].append([a, passo])
 	var ini := _no(niveis, degraus_em, alturas, de, cota_de)
 	var fim := _no(niveis, degraus_em, alturas, para, cota_para)
+	# casa do chão embaixo da escada: o alvo é o degrau que fica em cima dela (o mais perto)
+	if fim.z >= 0 and fim.z != 1 << 20 and _na_escada(bl, grade, para, float(niveis[fim.z]), tamanho):
+		var melhor := 1 << 20
+		var dist := INF
+		for z in casa_do:
+			var c: Vector2i = casa_do[z]
+			var dd := float(maxi(absi(c.x - para.x), absi(c.y - para.y))) + absf(float(alturas[z]) - cota_para) * 0.01
+			if dd < dist:
+				dist = dd
+				melhor = z
+		if melhor == 1 << 20 or dist > 1.5:
+			return {}
+		fim = Vector3i(casa_do[melhor].x, casa_do[melhor].y, melhor)
+		para = casa_do[melhor]
 	if ini.z == 1 << 20 or fim.z == 1 << 20:
 		return {}
-	if fim.z >= 0 and not _cabe(bl, grade, para, float(niveis[fim.z]), tamanho):
+	if fim.z >= 0 and (not _cabe(bl, grade, para, float(niveis[fim.z]), tamanho) or _na_escada(bl, grade, para, float(niveis[fim.z]), tamanho)):
 		return {}
 	var aberto := Heap.new()
 	var custo := {ini: 0.0}
@@ -150,7 +166,7 @@ static func achar_andares(bl: Bloqueios, grade: Grade, de: Vector2i, cota_de: fl
 			if v[2]:
 				var cota := float(niveis[atual.z])
 				var casa := Vector2i(prox.x, prox.y)
-				if not pode_passo(bl, grade, aqui, casa, tamanho, cota) or not _cabe(bl, grade, casa, cota, tamanho):
+				if not pode_passo(bl, grade, aqui, casa, tamanho, cota) or not _cabe(bl, grade, casa, cota, tamanho) or _na_escada(bl, grade, casa, cota, tamanho):
 					continue
 			custo[prox] = novo
 			veio[prox] = atual
@@ -223,6 +239,16 @@ static func saida_da_escada(bl: Bloqueios, grade: Grade, lg: Dictionary, topo: b
 		if not em_cima and bl.tem_piso(c, cota) and not bl.cruza_sem(dentro, c, String(lg.id), Bloqueios.MOV, cota):
 			return casa
 	return grade.casa_de(lista[0])
+
+
+## Alguma casa que o token ocuparia fica em cima/embaixo de uma escada desse andar (pelo chão não se entra)?
+static func _na_escada(bl: Bloqueios, grade: Grade, casa: Vector2i, cota: float, tamanho: int) -> bool:
+	if bl.ligacoes.is_empty():
+		return false
+	for o in grade.casas_ocupadas(casa, tamanho):
+		if bl.na_escada(grade.centro(o), cota):
+			return true
+	return false
 
 
 ## O token cabe na casa (todas as casas que ocupa têm piso nesse andar)?

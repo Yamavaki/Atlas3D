@@ -100,6 +100,18 @@ func andar_de(cota: float) -> float:
 	return melhor
 
 
+## O ponto p (mundo) está em cima ou embaixo de uma escada que sai do andar "cota"? Ali não se anda pelo
+## chão: quem está na casa está num degrau (Caminho.achar_andares).
+func na_escada(p: Vector2, cota := 0.0) -> bool:
+	for lg in ligacoes:
+		if absf(float(lg.cota_pe) - cota) > 0.5:
+			continue
+		for P: PackedVector2Array in lg.get("contornos", []):
+			if Geometry2D.is_point_in_polygon(p, P):
+				return true
+	return false
+
+
 ## Dá para ficar em pé no ponto p (mundo) no andar "cota"? Chão: sempre. Andar de cima: só em cima
 ## de um cômodo com piso (não no vazio do mezanino nem no buraco da escada).
 func tem_piso(p: Vector2, cota := 0.0) -> bool:
