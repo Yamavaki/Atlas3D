@@ -70,7 +70,8 @@ func _process(_d: float) -> void:
 	if not is_equal_approx(_plano.size.x, raio * 2.0):
 		_plano.size = Vector2.ONE * raio * 2.0
 	var alvo := camera.global_position
-	global_position = Vector3(alvo.x, altura, alvo.z)
+	var piso := editor.altura_ativa() if editor else 0.0  # a grade fica no piso do andar ativo
+	global_position = Vector3(alvo.x, piso + altura, alvo.z)
 	_mat.set_shader_parameter("centro", Vector2(alvo.x, alvo.z))
 	_mat.set_shader_parameter("raio", raio)
 

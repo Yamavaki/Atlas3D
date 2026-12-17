@@ -31,6 +31,16 @@ var _tochas: Array = []
 var _luz_pintada := false
 var _ja_montou := false
 
+## Corte de visão: altura (m, no mundo) do andar que se vê. Andares acima dela ficam escondidos,
+## com as portas e janelas deles. INF = tudo aparece. Esconder não refaz malha nenhuma.
+var corte_m := INF:
+	set(v):
+		if is_equal_approx(v, corte_m):
+			return
+		corte_m = v
+		for id in _construcoes:
+			_aplicar_corte(_construcoes[id])
+
 ## Estado da partida (portas abertas, onde os tokens estão). Sem ele vale a receita (estado inicial).
 var estado: EstadoMesa:
 	set(v):
@@ -150,10 +160,32 @@ func _montar_construcao(c: Dictionary) -> int:
 	var r := MalhaEstrutura.construir(c, _mats, pedaco_m, _material_padrao())
 	_raiz.add_child(r.no)
 	_construcoes[String(c.get("id", ""))] = r.no
+	_aplicar_corte(r.no)
 	for id in r.folhas:
 		_folhas[id] = r.folhas[id]
 		_por_folha(id, false)
 	return r.pecas
+
+
+func _aplicar_corte(no: Node3D) -> void:
+	if not is_instance_valid(no):
+		return
+	for filho in no.get_children():
+		var andar := filho as Node3D
+		if andar and andar.name.begins_with("Andar_"):
+			andar.visible = no.position.y + andar.position.y <= corte_m + 0.01
+
+
+## Andares que aparecem com o corte atual (para os testes e o painel): nomes dos nós.
+func andares_visiveis() -> Array:
+	var saida: Array = []
+	for id in _construcoes:
+		var no: Node3D = _construcoes[id]
+		if is_instance_valid(no):
+			for filho in no.get_children():
+				if filho.name.begins_with("Andar_") and (filho as Node3D).visible:
+					saida.append("%s/%s" % [id, filho.name])
+	return saida
 
 
 func _tirar_construcao(id: String) -> void:

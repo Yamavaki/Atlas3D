@@ -12,22 +12,32 @@ signal modo_mudou(modo: String)
 signal ferramenta_mudou  ## dica ou medida da ferramenta mudaram (o painel se atualiza)
 signal cancelar  ## Esc ou clique direito: a ferramenta ativa larga o que estava fazendo
 signal visao_mudou  ## porta, token ou "ver como" mudaram (a névoa se refaz)
+signal andar_mudou  ## o andar ativo (ou a altura dele) mudou: corte, grade e câmera acompanham
 
 ## [modo, rótulo do botão, tecla]. Cada ferramenta age nos modos que ela lista em modos().
 const MODOS := [
 	["parede", "Parede (P)", KEY_P], ["sala", "Sala (R)", KEY_R], ["mover", "Mover (V)", KEY_V],
 	["apagar", "Apagar (X)", KEY_X], ["porta", "Porta (O)", KEY_O], ["janela", "Janela (J)", KEY_J],
-	["vao", "Vão (B)", KEY_B], ["jogar", "Jogar (T)", KEY_T],
+	["vao", "Vão (B)", KEY_B], ["pilar", "Pilar (I)", KEY_I], ["vazio", "Sem piso (K)", KEY_K],
+	["jogar", "Jogar (T)", KEY_T],
 ]
 
 @export var construtor: ConstrutorMapa
+## Opcional: a câmera sobe e desce junto com o andar ativo.
+@export var camera: CameraMesa
 ## Opcional: a sala de rede. Com ela, cada mudança daqui vai para as outras cópias e as de lá chegam aqui.
 @export var sala: Sala
 ## Arquivo da cena editada. Rodando pelo editor do Godot grava em res://; no jogo exportado, em user://.
 @export_file("*.json") var arquivo := "res://mapas/editor_paredes.json"
 
 var historico: Historico
-var andar: Array = []  ## caminho do andar em que se desenha
+## Caminho do andar em que se desenha. Trocar de andar corta a vista (andares de cima somem).
+var andar: Array = []:
+	set(v):
+		if v == andar:
+			return
+		andar = v
+		_atualizar_andar()
 var sujo := false  ## há mudança ainda não gravada
 var caminho_atual := ""
 var modo := "parede"
@@ -37,6 +47,7 @@ var ver_como := ""  ## "" = mestre (vê tudo); id de token = vê só o que esse 
 
 var _bloqueios: Bloqueios
 var _de_fora := false  ## aplicando algo que veio da rede: não mandar de volta
+var _altura := 0.0  ## altura (m, no mundo) do piso do andar ativo
 
 
 func _ready() -> void:
@@ -86,6 +97,7 @@ func _comecar(d: Dictionary) -> void:
 	if construtor:
 		construtor.estado = estado
 		construtor.montar(d)
+	_atualizar_andar()
 
 
 ## Cena vazia com os materiais da sala de teste (as texturas aparecem se estiverem no PC).
@@ -135,6 +147,62 @@ func desfazer() -> void:
 func refazer() -> void:
 	if historico:
 		historico.refazer()
+
+
+# ------------------------------------------------------------------ andares
+## Altura (m, no mundo) do piso do andar ativo: a grade, o mouse e o corte usam esta.
+func altura_ativa() -> float:
+	return _altura
+
+
+## Vai para o andar de cima (1) ou de baixo (-1). Devolve false se não houver.
+func trocar_andar(passo: int) -> bool:
+	if historico == null or andar.is_empty():
+		return false
+	var v := EdicaoAndares.vizinho(dados, andar, passo)
+	if v.is_empty():
+		return false
+	cancelar.emit()
+	andar = v
+	mudou.emit()
+	return true
+
+
+## Andar novo em cima do mais alto, com as paredes de fora copiadas (copiar = false: vazio).
+func novo_andar(copiar := true) -> bool:
+	if historico == null or andar.is_empty():
+		return false
+	cancelar.emit()
+	return aplicar(EdicaoAndares.novo(dados, andar, copiar))
+
+
+func apagar_andar() -> bool:
+	if historico == null or andar.is_empty():
+		return false
+	cancelar.emit()
+	return aplicar(EdicaoAndares.apagar(dados, andar))
+
+
+## Pé-direito do andar ativo (os andares de cima sobem ou descem junto).
+func mudar_pe_direito(x: float) -> bool:
+	if historico == null or andar.is_empty() or x <= 0.5:
+		return false
+	return aplicar(EdicaoAndares.mudar(dados, andar, {"pe_direito_m": snappedf(x, 0.01)}))
+
+
+func _atualizar_andar() -> void:
+	var h := 0.0
+	if historico != null and andar.size() >= 4:
+		var c = Receita.resolver(dados, andar.slice(0, 2))
+		var a = Receita.resolver(dados, andar)
+		if typeof(c) == TYPE_DICTIONARY and typeof(a) == TYPE_DICTIONARY:
+			h = float(c.get("pos", [0, 0, 0])[1]) + float(a.get("cota_m", 0))
+	_altura = h
+	if construtor:
+		construtor.corte_m = h if historico != null and andar.size() >= 4 else INF
+	if camera:
+		camera.mudar_altura(h)
+	andar_mudou.emit()
 
 
 func mudar_grade(lado_m: float) -> void:
@@ -200,6 +268,7 @@ func _ao_mudar(lote: Dictionary, sentido: int) -> void:
 		construtor.atualizar(lote, sentido)
 	if andar.is_empty() or Receita.resolver(dados, andar) == null:
 		andar = EdicaoParedes.andar_ativo(dados)
+	_atualizar_andar()  # a cota do andar pode ter mudado (pé-direito de baixo)
 	sujo = true
 	mudou.emit()
 
@@ -304,6 +373,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	if k.physical_keycode == KEY_ESCAPE:
 		cancelar.emit()
 		ferramenta_mudou.emit()
+		get_viewport().set_input_as_handled()
+		return
+	if k.physical_keycode in [KEY_PAGEUP, KEY_PAGEDOWN]:
+		trocar_andar(1 if k.physical_keycode == KEY_PAGEUP else -1)
 		get_viewport().set_input_as_handled()
 		return
 	for m in MODOS:

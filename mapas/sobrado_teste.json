@@ -1,0 +1,365 @@
+{
+	"formato": "mesa3d-cena",
+	"versao": 2,
+	"id": "cena",
+	"nome": "Etapa 5 - sobrado com mezanino e varanda",
+	"construcoes": [
+		{
+			"id": "c1",
+			"nome": "Construção",
+			"pos": [0, 0, 0],
+			"andares": [
+				{
+					"id": "a1",
+					"aberturas": [
+						{
+							"id": "b1",
+							"tipo": "porta",
+							"altura_m": 2.1,
+							"d": 3,
+							"estado_inicial": "fechada",
+							"folhas": 1,
+							"largura_m": 1,
+							"peitoril_m": 0,
+							"trecho": "t1"
+						},
+						{
+							"id": "b2",
+							"tipo": "janela",
+							"altura_m": 1.1,
+							"d": 2.5,
+							"folhas": 1,
+							"largura_m": 1.2,
+							"peitoril_m": 0.9,
+							"trecho": "t4"
+						}
+					],
+					"comodos": [],
+					"cota_m": 0,
+					"escadas": [],
+					"nos": [
+						{ "id": "n1", "p": [0, 0] },
+						{ "id": "n2", "p": [10, 0] },
+						{ "id": "n3", "p": [10, 8] },
+						{ "id": "n4", "p": [0, 8] },
+						{ "id": "n5", "p": [6, 0] },
+						{ "id": "n6", "p": [6, 8] },
+						{ "id": "n7", "p": [6, 4] },
+						{ "id": "n8", "p": [10, 4] }
+					],
+					"pe_direito_m": 3,
+					"pilares": [
+						{
+							"id": "p1",
+							"p": [11.8, 0.2],
+							"forma": "redondo",
+							"material": "parede",
+							"tam_m": 0.3
+						},
+						{
+							"id": "p2",
+							"p": [11.8, 3.8],
+							"forma": "redondo",
+							"material": "parede",
+							"tam_m": 0.3
+						}
+					],
+					"trechos": [
+						{
+							"id": "t1",
+							"de": "n1",
+							"para": "n5",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t5",
+							"de": "n5",
+							"para": "n2",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t2",
+							"de": "n2",
+							"para": "n8",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t9",
+							"de": "n8",
+							"para": "n3",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t3",
+							"de": "n3",
+							"para": "n6",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t6",
+							"de": "n6",
+							"para": "n4",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t4",
+							"de": "n4",
+							"para": "n1",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t7",
+							"de": "n5",
+							"para": "n7",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t8",
+							"de": "n7",
+							"para": "n6",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t10",
+							"de": "n7",
+							"para": "n8",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						}
+					]
+				},
+				{
+					"id": "a2",
+					"aberturas": [
+						{
+							"id": "b3",
+							"tipo": "porta",
+							"altura_m": 2.1,
+							"d": 2,
+							"estado_inicial": "fechada",
+							"folhas": 1,
+							"largura_m": 1,
+							"peitoril_m": 0,
+							"trecho": "t13"
+						},
+						{
+							"id": "b4",
+							"tipo": "janela",
+							"altura_m": 1.1,
+							"d": 3,
+							"folhas": 1,
+							"largura_m": 1.2,
+							"peitoril_m": 0.9,
+							"trecho": "t16"
+						}
+					],
+					"comodos": [
+						{ "id": "q1", "ponto": [4, 6.3333], "vazio": true }
+					],
+					"cota_m": 3,
+					"escadas": [],
+					"nos": [
+						{ "id": "n9", "p": [0, 0] },
+						{ "id": "n10", "p": [6, 0] },
+						{ "id": "n11", "p": [10, 0] },
+						{ "id": "n12", "p": [10, 4] },
+						{ "id": "n13", "p": [10, 8] },
+						{ "id": "n14", "p": [6, 8] },
+						{ "id": "n15", "p": [0, 8] },
+						{ "id": "n16", "p": [0, 3] },
+						{ "id": "n17", "p": [6, 3] },
+						{ "id": "n18", "p": [12, 0] },
+						{ "id": "n19", "p": [12, 4] }
+					],
+					"pe_direito_m": 3,
+					"pilares": [],
+					"trechos": [
+						{
+							"id": "t11",
+							"de": "n9",
+							"para": "n10",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t12",
+							"de": "n10",
+							"para": "n11",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t13",
+							"de": "n11",
+							"para": "n12",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t14",
+							"de": "n12",
+							"para": "n13",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t15",
+							"de": "n13",
+							"para": "n14",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t16",
+							"de": "n14",
+							"para": "n15",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t17",
+							"de": "n15",
+							"para": "n16",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t19",
+							"de": "n16",
+							"para": "n9",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t18",
+							"de": "n10",
+							"para": "n17",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t20",
+							"de": "n17",
+							"para": "n14",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t21",
+							"de": "n16",
+							"para": "n17",
+							"espessura_m": 0.1,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "guarda_corpo"
+						},
+						{
+							"id": "t22",
+							"de": "n11",
+							"para": "n18",
+							"espessura_m": 0.1,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "guarda_corpo"
+						},
+						{
+							"id": "t23",
+							"de": "n18",
+							"para": "n19",
+							"espessura_m": 0.1,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "guarda_corpo"
+						},
+						{
+							"id": "t24",
+							"de": "n19",
+							"para": "n12",
+							"espessura_m": 0.1,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "guarda_corpo"
+						}
+					]
+				}
+			],
+			"giro": 0,
+			"modo": "completa"
+		}
+	],
+	"grade": { "tipo": "quadrada", "lado_m": 1, "origem": [0, 0] },
+	"luzes": [
+		{ "id": "l1", "tipo": "tocha", "pos": [8, 1.8, 2], "alcance_m": 7, "cor": "#ffad5c", "energia": 2.2 },
+		{
+			"id": "l2",
+			"tipo": "tocha",
+			"pos": [2, 4.8, 1.5],
+			"alcance_m": 7,
+			"cor": "#ffad5c",
+			"energia": 2.2
+		}
+	],
+	"materiais": {
+		"parede": {
+			"metros_por_repeticao": 3,
+			"textura": "res://assets/terceiros/texturas/parede_enxaimel",
+			"tinta": "#d8d0c4"
+		},
+		"piso": {
+			"metros_por_repeticao": 2.5,
+			"textura": "res://assets/terceiros/texturas/piso_lajota",
+			"tinta": "#e8e2d8"
+		}
+	},
+	"objetos": [],
+	"tokens_iniciais": []
+}

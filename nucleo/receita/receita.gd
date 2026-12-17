@@ -278,7 +278,7 @@ static func validar(dados: Dictionary) -> Dictionary:
 static func _itens_sem_id(v: Variant, caminho: Array, erros: Array[String]) -> void:
 	if typeof(v) == TYPE_DICTIONARY:
 		for k in v:
-			if k in LISTAS_RAIZ or k in ["andares", "nos", "trechos", "comodos", "aberturas", "escadas"]:
+			if k in LISTAS_RAIZ or k in ["andares", "nos", "trechos", "comodos", "aberturas", "escadas", "pilares", "telhados", "alas", "chamines"]:
 				if typeof(v[k]) == TYPE_ARRAY:
 					for item in v[k]:
 						if typeof(item) != TYPE_DICTIONARY or String(item.get("id", "")) == "":

@@ -17,6 +17,13 @@ personagens em pé sobre tokens (2.5D). Arquitetura: documento "Mesa 3D — arqu
   largura, altura, peitoril e folhas.
   Etapa 4: no modo Jogar, escolher um token mostra só o que ele vê (névoa; o explorado fica apagado), como no
   Foundry; Esc solta e o mestre volta a ver tudo. F liga ou desliga essa troca automática. L põe uma tocha. No nível baixo a luz das tochas é pintada e não passa parede.
+  Etapa 5 (andares): no painel, "+ Andar" cria um andar em cima com as paredes de fora do de baixo; Subir/Descer
+  (PageUp/PageDown) trocam o andar ativo e escondem os de cima (corte). Linhas azuis = paredes do andar de baixo.
+  K Sem piso: clique num cômodo tira o piso (mezanino, pé-direito duplo) e outro clique põe de volta.
+  I Pilar: clique põe, arraste move, Delete (ou X) apaga; forma e tamanho no painel. Tipo "Guarda-corpo" na
+  parede = parede baixa de varanda e mezanino (1 m; barra o movimento, não a visão). Pé-direito no painel
+  (os andares de cima sobem junto). Sobrado de exemplo: `mapas/sobrado_teste.json`
+  (refazer: `godot --headless --path . -s res://ferramentas/gerar_sobrado.gd`).
 - Rede (prova): no painel, uma cópia aperta Hospedar e a outra Entrar (127.0.0.1). No Godot: Depurar >
   Personalizar instâncias de execução, 2 instâncias, argumentos `--hospedar` numa e `--entrar 127.0.0.1` na outra.
   Sem tela: `godot --headless --path . -s res://ferramentas/prova_rede.gd -- mestre` (e `-- jogador` em outro terminal).
@@ -34,6 +41,7 @@ personagens em pé sobre tokens (2.5D). Arquitetura: documento "Mesa 3D — arqu
 - Print do editor desenhando uma casa com mouse simulado: `godot --path . -s res://ferramentas/foto_editor.gd -- baixo foto.png`
 - Print da Etapa 3 (portas, janelas, token e caminho): `godot --path . -s res://ferramentas/foto_mesa.gd -- medio foto.png`
 - Print da Etapa 4 (névoa ou mestre): `godot --path . -s res://ferramentas/foto_visao.gd -- baixo foto.png token`
+- Print da Etapa 5 (sobrado por fora, térreo cortado, andar de cima, varanda): `godot --path . -s res://ferramentas/foto_andares.gd -- medio /tmp/andares`
 
 ## Pastas
 

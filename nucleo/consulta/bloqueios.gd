@@ -5,13 +5,16 @@ extends RefCounted
 ## Todas as regras de colisão passam por aqui; ninguém mais calcula por conta própria.
 ##
 ## O segmento é a linha do meio da parede; uma abertura parte a parede e vira um segmento próprio:
-##   parede e porta fechada barram tudo; janela barra só o movimento; porta aberta e vão não barram.
+##   parede, pilar e porta fechada barram tudo; janela e guarda-corpo barram só o movimento;
+##   porta aberta e vão não barram.
 
 const MOV := 1
 const VISAO := 2
 const LUZ := 4
 const TUDO := MOV | VISAO | LUZ
-const POR_TIPO := {"parede": TUDO, "porta_fechada": TUDO, "janela": MOV, "porta_aberta": 0, "vao": 0}
+const POR_TIPO := {"parede": TUDO, "porta_fechada": TUDO, "janela": MOV, "porta_aberta": 0, "vao": 0, "guarda_corpo": MOV, "pilar": TUDO}
+## Perfis de parede baixa: barram o movimento, não a visão nem a luz.
+const PERFIL_BAIXO := {"guarda_corpo": "guarda_corpo", "ameia": "guarda_corpo"}
 const SOBRA := 0.002  ## a parede passa 2 mm do nó: fecha os cantos contra erro de arredondamento
 const CELULA := 4.0  ## tamanho do balde do índice espacial (m)
 
@@ -52,6 +55,7 @@ func _andar(a: Dictionary, xf: Transform2D, cota: float, portas_abertas: Diction
 			continue
 		var u := (p1 - p0) / comp
 		var id := String(t.get("id", ""))
+		var tipo_parede := String(PERFIL_BAIXO.get(String(t.get("perfil", "cheia")), "parede"))
 		var furos: Array = por_trecho.get(id, []).duplicate()
 		furos.sort_custom(func(x, y): return float(x.get("d", 0)) < float(y.get("d", 0)))
 		var cursor := -SOBRA
@@ -61,14 +65,18 @@ func _andar(a: Dictionary, xf: Transform2D, cota: float, portas_abertas: Diction
 			var s1 := float(ab.get("d", 0)) + meia
 			if s0 < 0.0 or s1 > comp or s0 < cursor:
 				continue
-			_poe(p0 + u * cursor, p0 + u * (s0 + SOBRA), "parede", id, cota)
+			_poe(p0 + u * cursor, p0 + u * (s0 + SOBRA), tipo_parede, id, cota)
 			var tipo := String(ab.get("tipo", "porta"))
 			if tipo == "porta":
 				var aberta: bool = portas_abertas.get(String(ab.id), String(ab.get("estado_inicial", "fechada")) == "aberta")
 				tipo = "porta_aberta" if aberta else "porta_fechada"
 			_poe(p0 + u * s0, p0 + u * s1, tipo, String(ab.get("id", "")), cota)
 			cursor = s1 - SOBRA
-		_poe(p0 + u * cursor, p0 + u * (comp + SOBRA), "parede", id, cota)
+		_poe(p0 + u * cursor, p0 + u * (comp + SOBRA), tipo_parede, id, cota)
+	for pil in a.get("pilares", []):
+		var P := EdicaoAndares.contorno_pilar(pil)
+		for i in P.size():
+			_poe(xf * P[i], xf * P[(i + 1) % P.size()], "pilar", String(pil.get("id", "")), cota)
 
 
 func _poe(a: Vector2, b: Vector2, tipo: String, id: String, cota: float) -> void:

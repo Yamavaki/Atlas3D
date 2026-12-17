@@ -18,6 +18,7 @@ var na_grade := true
 var subdiv := 1  ## 1 = casa inteira, 2 = meia casa, 4 = quarto de casa
 var material_a := "parede"
 var material_b := "parede"
+var perfil := "cheia"  ## "cheia" (parede do pé-direito) ou "guarda_corpo" (parede baixa: só barra o movimento)
 var selecionado := ""  ## parede escolhida no modo Mover (o painel muda a espessura dela)
 
 ## O modo é do editor; fica aqui também para quem lê a ferramenta (painel, testes).
@@ -58,10 +59,10 @@ func dica() -> String:
 			return "Aperte num canto e solte no canto oposto"
 		"mover":
 			if selecionado != "":
-				return "Parede escolhida: mude a espessura no painel, Delete apaga, Esc solta"
+				return "Parede escolhida: mude espessura e tipo no painel, Delete apaga, Esc solta"
 			return "Arraste um canto ou clique numa parede para escolher"
 		"apagar":
-			return "Clique na parede, porta ou janela para apagar"
+			return "Clique na parede, porta, janela ou pilar para apagar"
 	return ""
 
 
@@ -119,7 +120,10 @@ func _ao_mover() -> void:
 		"apagar":
 			_cursor = {}
 			var ab := EdicaoParedes.abertura_perto(A, p, raio)
-			if not ab.is_empty():
+			var pil := EdicaoAndares.pilar_perto(A, p, raio * 0.5)
+			if not pil.is_empty():
+				_sob = {"pilar": pil.id}
+			elif not ab.is_empty():
 				_sob = {"abertura": ab.id, "trecho": ab.trecho, "d": ab.d}
 			else:
 				var t := EdicaoParedes.trecho_perto(A, p, raio)
@@ -171,6 +175,10 @@ func _ao_soltar() -> void:
 
 
 func _apagar_sob_mouse() -> void:
+	if _sob.has("pilar"):
+		editor.aplicar(EdicaoAndares.apagar_pilar(editor.dados, editor.andar, String(_sob.pilar)))
+		_sob = {}
+		return
 	if _sob.has("abertura"):
 		editor.aplicar(EdicaoParedes.apagar_abertura(editor.dados, editor.andar, String(_sob.abertura)))
 		_sob = {}
@@ -191,6 +199,22 @@ func espessura_selecionada() -> float:
 		if String(t.id) == selecionado:
 			return float(t.get("espessura_m", EdicaoParedes.PADRAO.espessura_m))
 	return -1.0
+
+
+## Perfil da parede escolhida, ou "" se nenhuma.
+func perfil_selecionado() -> String:
+	for t in _andar().get("trechos", []):
+		if String(t.id) == selecionado:
+			return String(t.get("perfil", "cheia"))
+	return ""
+
+
+## Muda o perfil: da parede escolhida (um passo do histórico) e das próximas.
+func mudar_perfil(x: String) -> void:
+	perfil = x
+	var atual := perfil_selecionado()
+	if selecionado != "" and atual != "" and atual != x:
+		editor.aplicar(EdicaoParedes.mudar_trecho(editor.dados, editor.andar, selecionado, {"perfil": x}))
 
 
 ## Muda a espessura: da parede escolhida (vira um passo do histórico) e das próximas.
@@ -231,7 +255,7 @@ func _por_no(id: String, p: Vector2) -> void:
 
 # ------------------------------------------------------------------ pontos
 func _opcoes() -> Dictionary:
-	return {"espessura_m": espessura_m, "material_a": material_a, "material_b": material_b}
+	return {"espessura_m": espessura_m, "material_a": material_a, "material_b": material_b, "perfil": perfil}
 
 
 func _encaixar(p: Vector2, de: Variant, ignorar := "") -> Dictionary:
@@ -271,7 +295,11 @@ func _refazer_previa() -> void:
 			medida = "%s × %s m  ·  %s × %s casas" % [_num(w), _num(z), _num(w / lado), _num(z / lado)]
 			_rotular((a + c) * 0.5, medida)
 	var A := _andar()
-	if _sob.has("abertura"):
+	if _sob.has("pilar"):
+		for pil in A.get("pilares", []):
+			if String(pil.get("id", "")) == String(_sob.pilar):
+				_contorno(EdicaoAndares.contorno_pilar(pil), CORES.apagar)
+	elif _sob.has("abertura"):
 		_marcar_abertura(A, String(_sob.trecho), float(_sob.d), _largura_da(A, String(_sob.abertura)), CORES.apagar)
 	elif _sob.has("trecho"):
 		_marcar_trecho(A, String(_sob.trecho), CORES.apagar if modo == "apagar" else CORES.trecho)

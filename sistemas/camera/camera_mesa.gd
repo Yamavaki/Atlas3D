@@ -37,6 +37,11 @@ func _ready() -> void:
 	_atualizar(1.0)
 
 
+## Sobe ou desce o alvo (o andar que se vê), sem mexer no resto.
+func mudar_altura(y: float) -> void:
+	_alvo.y = y
+
+
 func centralizar(ponto: Vector3) -> void:
 	_alvo = ponto
 	global_position = ponto

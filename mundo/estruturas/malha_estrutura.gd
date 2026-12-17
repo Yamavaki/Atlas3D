@@ -26,6 +26,7 @@ static func construir(c: Dictionary, mats: Dictionary, pedaco_m: float, mat_padr
 	raiz.rotation_degrees.y = float(c.get("giro", 0))
 	var pecas := 0
 	var folhas := {}
+	var cotas: Array = c.get("andares", []).map(func(x): return float(x.get("cota_m", 0)))
 	for a in c.get("andares", []):
 		var no_andar := Node3D.new()
 		no_andar.name = "Andar_%s" % a.get("id", "?")
@@ -33,17 +34,30 @@ static func construir(c: Dictionary, mats: Dictionary, pedaco_m: float, mat_padr
 		raiz.add_child(no_andar)
 		var pl := Planta.do_andar(a)
 		var pe := float(a.get("pe_direito_m", 3.0))
+		var cota := float(a.get("cota_m", 0))
+		# Laje entre andares: o andar de cima começa LAJE abaixo do piso (as paredes dele cobrem a borda
+		# da laje) e as paredes de quem tem andar em cima param ali, sem duas faces no mesmo lugar.
+		var de_cima := cota > 0.01
+		var tem_cima := cotas.any(func(x): return x > cota + 0.01)
+		var lim := Limites.new(-LAJE if de_cima else 0.0, pe, pe - LAJE if tem_cima else pe)
 		var paredes := Pacote.new(pedaco_m)
-		var vaos := _vaos(a, pl, pe)
-		_paredes(paredes, pl, pe, vaos)
+		var vaos := _vaos(a, pl, lim)
+		_paredes(paredes, pl, lim, vaos)
+		_pilares(paredes, a, lim)
 		pecas += paredes.montar(no_andar, "Paredes", mats, mat_padrao)
 		var pisos := Pacote.new(pedaco_m)
 		var tetos := Pacote.new(pedaco_m)
 		for q in pl.comodos:
+			if q.vazio:
+				continue  # mezanino, pé-direito duplo, buraco de escada: sem piso nem teto
 			_plano(pisos, q.contorno, q.furos, PISO_Y, true, q.piso)
-			_plano(tetos, q.contorno, q.furos, pe, false, q.teto)
+			if de_cima:
+				_borda_laje(pisos, q.contorno, q.piso)
+			if not tem_cima:
+				_plano(tetos, q.contorno, q.furos, pe, false, q.teto)
 		pecas += pisos.montar(no_andar, "Piso", mats, mat_padrao, true, false)  # piso não faz sombra: está embaixo de tudo
-		# o teto só aparece com o corte de visão (Etapa 5); fica pronto e escondido
+		# teto só no andar mais alto (embaixo de outro andar, o fundo da laje faz o papel dele).
+		# Fica pronto e escondido: a vista de cima não precisa dele.
 		tetos.montar(no_andar, "Teto", mats, mat_padrao, false)
 		var no_folhas := Node3D.new()
 		no_folhas.name = "Aberturas"
@@ -59,7 +73,7 @@ static func construir(c: Dictionary, mats: Dictionary, pedaco_m: float, mat_padr
 
 ## Aberturas de cada trecho, já na medida ao longo da parede: {id_trecho: [{id, tipo, s0, s1, y0, y1, ...}]}.
 ## Abertura que não cabe mais na parede (por exemplo, depois de mover um canto) é ignorada.
-static func _vaos(a: Dictionary, pl: Dictionary, pe_direito: float) -> Dictionary:
+static func _vaos(a: Dictionary, pl: Dictionary, lim: Limites) -> Dictionary:
 	var saida := {}
 	for ab in a.get("aberturas", []):
 		var tid := String(ab.get("trecho", ""))
@@ -67,7 +81,7 @@ static func _vaos(a: Dictionary, pl: Dictionary, pe_direito: float) -> Dictionar
 			continue
 		var t: Dictionary = pl.trechos[tid]
 		var g: Dictionary = pl.emendas.trechos[tid]
-		var alt := float(t.get("altura_m", pe_direito))
+		var alt := lim.altura(t)
 		var meia := float(ab.get("largura_m", 1.0)) * 0.5
 		var d := float(ab.get("d", 0))
 		if d - meia < 0.0 or d + meia > g.comp:
@@ -87,13 +101,14 @@ static func _vaos(a: Dictionary, pl: Dictionary, pe_direito: float) -> Dictionar
 
 
 # ---------------------------------------------------------------- paredes
-static func _paredes(pac: Pacote, pl: Dictionary, pe_direito: float, vaos: Dictionary) -> void:
+static func _paredes(pac: Pacote, pl: Dictionary, lim: Limites, vaos: Dictionary) -> void:
 	var em: Dictionary = pl.emendas
 	var alturas := {}
+	var y0 := lim.base
 	for id in em.trechos:
 		var t: Dictionary = pl.trechos[id]
 		var g: Dictionary = em.trechos[id]
-		var alt := float(t.get("altura_m", pe_direito))
+		var alt := lim.altura(t)
 		alturas[id] = alt
 		var ini: Vector2 = pl.nos[String(t.de)]
 		var d: Vector2 = g.dir
@@ -121,18 +136,18 @@ static func _paredes(pac: Pacote, pl: Dictionary, pe_direito: float, vaos: Dicti
 				_tampa(pac.st(chave, mat_a), parte, alt, true)
 			# lados A e B
 			var furos: Array = vaos.get(id, [])
-			_lado(pac.st(chave, mat_a), g.a[0], g.a[1], ini, d, s0, s1, alt, Vector3(nE.x, 0, nE.y), furos)
-			_lado(pac.st(chave, mat_b), g.b[0], g.b[1], ini, d, s0, s1, alt, Vector3(-nE.x, 0, -nE.y), furos)
+			_lado(pac.st(chave, mat_a), g.a[0], g.a[1], ini, d, s0, s1, y0, alt, Vector3(nE.x, 0, nE.y), furos)
+			_lado(pac.st(chave, mat_b), g.b[0], g.b[1], ini, d, s0, s1, y0, alt, Vector3(-nE.x, 0, -nE.y), furos)
 			# tampas das pontas soltas
 			if k == 0 and g.ponta_de:
-				_parede(pac.st(chave, mat_a), g.a[0], g.b[0], 0.0, alt, Vector3(-d.x, 0, -d.y), 0.0)
+				_parede(pac.st(chave, mat_a), g.a[0], g.b[0], y0, alt, Vector3(-d.x, 0, -d.y), 0.0)
 			if k == n - 1 and g.ponta_para:
-				_parede(pac.st(chave, mat_a), g.b[1], g.a[1], 0.0, alt, Vector3(d.x, 0, d.y), 0.0)
+				_parede(pac.st(chave, mat_a), g.b[1], g.a[1], y0, alt, Vector3(d.x, 0, d.y), 0.0)
 	# a espessura dentro de cada buraco: batentes dos lados, peitoril embaixo e verga em cima
 	for id in vaos:
 		var t: Dictionary = pl.trechos[id]
 		var mat := String(t.get("material_a", ""))
-		var alt := float(t.get("altura_m", pe_direito))
+		var alt := lim.altura(t)
 		for v in vaos[id]:
 			_batentes(pac.st(pac.chave(v.ini + v.dir * (v.s0 + v.s1) * 0.5), mat), v, alt)
 	# miolos (onde 3 ou mais paredes se encontram): só o topo, os lados são as pontas das paredes
@@ -141,7 +156,7 @@ static func _paredes(pac: Pacote, pl: Dictionary, pe_direito: float, vaos: Dicti
 		var alt := 0.0
 		var mat := ""
 		for tid in m.trechos:
-			alt = maxf(alt, float(alturas.get(tid, pe_direito)))
+			alt = maxf(alt, float(alturas.get(tid, lim.topo)))
 			if mat == "":
 				mat = String(pl.trechos[tid].get("material_a", ""))
 		_tampa(pac.st(pac.chave(pl.nos[id_no]), mat), m.poli, alt, true)
@@ -149,7 +164,7 @@ static func _paredes(pac: Pacote, pl: Dictionary, pe_direito: float, vaos: Dicti
 
 ## Lado da parede entre p e q, recortado na faixa [s0, s1] (medida ao longo de d a partir de ini),
 ## com os buracos das aberturas (fica só o que está embaixo do peitoril e em cima da verga).
-static func _lado(st: SurfaceTool, p: Vector2, q: Vector2, ini: Vector2, d: Vector2, s0: float, s1: float, alt: float, normal: Vector3, furos: Array) -> void:
+static func _lado(st: SurfaceTool, p: Vector2, q: Vector2, ini: Vector2, d: Vector2, s0: float, s1: float, y0: float, alt: float, normal: Vector3, furos: Array) -> void:
 	var ap := (p - ini).dot(d)
 	var aq := (q - ini).dot(d)
 	if absf(aq - ap) < 1e-9:
@@ -166,14 +181,14 @@ static func _lado(st: SurfaceTool, p: Vector2, q: Vector2, ini: Vector2, d: Vect
 		if f1 <= f0:
 			continue
 		if f0 > cursor:
-			_parede(st, em.call(cursor), em.call(f0), 0.0, alt, normal, cursor)
-		if f.y0 > 1e-4:
-			_parede(st, em.call(f0), em.call(f1), 0.0, f.y0, normal, f0)
+			_parede(st, em.call(cursor), em.call(f0), y0, alt, normal, cursor)
+		if f.y0 > y0 + 1e-4:
+			_parede(st, em.call(f0), em.call(f1), y0, f.y0, normal, f0)
 		if f.y1 < alt - 1e-4:
 			_parede(st, em.call(f0), em.call(f1), f.y1, alt, normal, f0)
 		cursor = maxf(cursor, f1)
 	if x1 > cursor + 1e-6:
-		_parede(st, em.call(cursor), em.call(x1), 0.0, alt, normal, cursor)
+		_parede(st, em.call(cursor), em.call(x1), y0, alt, normal, cursor)
 
 
 ## Faces de dentro do buraco: batente em cada lado, peitoril (janela) e verga (quando não vai até o topo).
@@ -311,7 +326,45 @@ static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3
 	st.add_vertex(c)
 
 
+# ---------------------------------------------------------------- pilares
+## Pilares soltos do andar: quadrados ou redondos, do piso ao pé-direito (juntam com as paredes).
+static func _pilares(pac: Pacote, a: Dictionary, lim: Limites) -> void:
+	for pil in a.get("pilares", []):
+		var P := EdicaoAndares.contorno_pilar(pil)
+		var mat := String(pil.get("material", "parede"))
+		var st := pac.st(pac.chave(Vector2(float(pil.p[0]), float(pil.p[1]))), mat)
+		var u := 0.0
+		for i in P.size():
+			var p := P[i]
+			var q := P[(i + 1) % P.size()]
+			var d := (q - p).normalized()
+			_parede(st, p, q, lim.base, lim.topo, Vector3(d.y, 0, -d.x) * _sentido(P), u)
+			u += p.distance_to(q)
+		_tampa(st, P, lim.topo, true)
+
+
+## +1 se o polígono gira no sentido em que (d.y, -d.x) aponta para fora; -1 se não.
+static func _sentido(P: PackedVector2Array) -> float:
+	return -1.0 if Geometry2D.is_polygon_clockwise(P) else 1.0
+
+
 # ---------------------------------------------------------------- pisos e tetos
+const LAJE := 0.2  ## espessura da laje entre um andar e outro (m)
+
+
+## Borda e fundo da laje de um cômodo do andar de cima: aparece no mezanino, na varanda e no balanço.
+## Onde há parede embaixo, a borda fica escondida dentro dela (custa pouco e evita conta de vizinhança).
+static func _borda_laje(pac: Pacote, contorno: PackedVector2Array, mat: String) -> void:
+	var sentido := _sentido(contorno)
+	for i in contorno.size():
+		var p := contorno[i]
+		var q := contorno[(i + 1) % contorno.size()]
+		if p.distance_to(q) < 1e-4:
+			continue
+		var d := (q - p).normalized()
+		_parede(pac.st(pac.chave((p + q) * 0.5), mat), p, q, -LAJE, PISO_Y, Vector3(d.y, 0, -d.x) * sentido, 0.0)
+	var c := Vetor2D.caixa(contorno)
+	_tampa(pac.st(pac.chave(c.get_center()), mat), contorno, -LAJE, false)
 ## Piso (ou teto) de um cômodo, cortado nos pedaços do mapa, com furo onde há ilha de paredes dentro.
 static func _plano(pac: Pacote, contorno: PackedVector2Array, furos: Array, y: float, para_cima: bool, mat: String) -> void:
 	var cx := Vetor2D.caixa(contorno)
@@ -366,6 +419,23 @@ static func _sem_furos(P: PackedVector2Array, furos: Array, nivel: int) -> Array
 
 
 ## Junta triângulos por pedaço do mapa e por material, e vira MeshInstance3D no fim.
+## Alturas de um andar: onde as paredes começam (base), o pé-direito e onde a parede cheia para (topo).
+class Limites:
+	var base: float
+	var pe: float
+	var topo: float
+
+	func _init(b: float, p: float, t: float) -> void:
+		base = b
+		pe = p
+		topo = t
+
+	## Altura do trecho: parede cheia vai até o topo; baixa ou alta (altura própria) fica como é.
+	func altura(t: Dictionary) -> float:
+		var alt := EdicaoAndares.altura_trecho(t, pe)
+		return topo if absf(alt - pe) < 0.01 else alt
+
+
 class Pacote:
 	var pedaco: float
 	var _sts := {}  # Vector2i -> {material: SurfaceTool}

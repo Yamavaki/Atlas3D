@@ -30,6 +30,7 @@ static func do_andar(andar: Dictionary) -> Dictionary:
 			"registro": not reg.is_empty(),
 			"piso": String(reg.get("piso", andar.get("piso_padrao", PISO_PADRAO))),
 			"teto": String(reg.get("teto", andar.get("teto_padrao", TETO_PADRAO))),
+			"vazio": bool(reg.get("vazio", false)),
 			"contorno": f.pontos,
 			"furos": _furos(faces, i),
 			"nos": f.nos,

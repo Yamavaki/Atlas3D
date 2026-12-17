@@ -6,9 +6,12 @@ extends CanvasLayer
 @export var editor: EditorCena
 @export var ferramenta: FerramentaParedes
 @export var aberturas: FerramentaAberturas
+@export var ferr_andar: FerramentaAndar
 
 const GRADES := [["1 m", 1.0], ["1,5 m", 1.5], ["2 m", 2.0], ["Outra", 0.0]]
 const SUBDIVS := [["casa inteira", 1], ["meia casa", 2], ["quarto de casa", 4]]
+const PERFIS := [["Parede", "cheia"], ["Guarda-corpo (baixa)", "guarda_corpo"]]
+const FORMAS := [["Quadrado", "quadrado"], ["Redondo", "redondo"]]
 
 var _botoes_modo := {}
 var _grade: OptionButton
@@ -31,6 +34,15 @@ var _folhas: OptionButton
 var _ip: LineEdit
 var _rede: Label
 var _mudando := false
+var _andar_rotulo: Label
+var _descer: Button
+var _subir: Button
+var _apagar_andar: Button
+var _pe: SpinBox
+var _perfil: OptionButton
+var _linhas_pilar: Array[Control] = []
+var _forma: OptionButton
+var _tam: SpinBox
 var _contagem := ""
 
 
@@ -71,6 +83,29 @@ func _ready() -> void:
 		b.pressed.connect(func(): editor.trocar_modo(m))
 		_botoes_modo[m] = b
 
+	# andares: trocar (PageUp/PageDown), criar em cima (copia as paredes de fora), apagar, pé-direito
+	var ln := _linha(v, "Andar")
+	_andar_rotulo = Label.new()
+	_andar_rotulo.custom_minimum_size.x = 58
+	ln.add_child(_andar_rotulo)
+	_descer = _botao("Descer", ln)
+	_descer.tooltip_text = "Andar de baixo (PageDown)"
+	_descer.pressed.connect(func(): editor.trocar_andar(-1))
+	_subir = _botao("Subir", ln)
+	_subir.tooltip_text = "Andar de cima (PageUp)"
+	_subir.pressed.connect(func(): editor.trocar_andar(1))
+	var novo := _botao("+ Andar", ln)
+	novo.tooltip_text = "Andar novo em cima, com as paredes de fora do andar de baixo"
+	novo.pressed.connect(func(): editor.novo_andar())
+	_apagar_andar = _botao("Apagar", ln)
+	_apagar_andar.tooltip_text = "Apaga este andar (Ctrl+Z desfaz)"
+	_apagar_andar.pressed.connect(func(): editor.apagar_andar())
+	var lpe := _linha(v, "Pé-direito")
+	_pe = _numero(lpe, 1.0, 12.0, 0.1, 3.0, " m")
+	_pe.tooltip_text = "Altura do piso deste andar até o piso do de cima"
+	_pe.value_changed.connect(func(x): if not _mudando: editor.mudar_pe_direito(x))
+	_pe.get_line_edit().text_submitted.connect(func(_t): _pe.get_line_edit().release_focus())
+
 	var lg := _linha(v, "Grade")
 	_grade = OptionButton.new()
 	_grade.focus_mode = Control.FOCUS_NONE
@@ -89,6 +124,16 @@ func _ready() -> void:
 	_espessura.value_changed.connect(func(x): if not _mudando: ferramenta.mudar_espessura(x))
 	_espessura.get_line_edit().text_submitted.connect(func(_t): _espessura.get_line_edit().release_focus())
 
+	var lt := _linha(v, "Tipo")
+	_linhas_parede.append(lt)
+	_perfil = OptionButton.new()
+	_perfil.focus_mode = Control.FOCUS_NONE
+	for par in PERFIS:
+		_perfil.add_item(par[0])
+	_perfil.tooltip_text = "Guarda-corpo: parede baixa de varanda e mezanino (barra o movimento, não a visão)"
+	_perfil.item_selected.connect(func(i): if not _mudando: ferramenta.mudar_perfil(PERFIS[i][1]))
+	lt.add_child(_perfil)
+
 	var lc := _linha(v, "Encaixe")
 	_linhas_parede.append(lc)
 	_encaixe = CheckBox.new()
@@ -103,6 +148,19 @@ func _ready() -> void:
 		_subdiv.add_item(s[0])
 	_subdiv.item_selected.connect(func(i): ferramenta.subdiv = SUBDIVS[i][1])
 	lc.add_child(_subdiv)
+
+	# pilar: forma e tamanho (do escolhido ou do próximo)
+	var lpi := _linha(v, "Pilar")
+	_linhas_pilar.append(lpi)
+	_forma = OptionButton.new()
+	_forma.focus_mode = Control.FOCUS_NONE
+	for par in FORMAS:
+		_forma.add_item(par[0])
+	_forma.item_selected.connect(func(i): if not _mudando and ferr_andar: ferr_andar.mudar_pilar({"forma": FORMAS[i][1]}))
+	lpi.add_child(_forma)
+	_tam = _numero(lpi, 0.1, 3.0, 0.05, 0.4, " m")
+	_tam.value_changed.connect(func(x): if not _mudando and ferr_andar: ferr_andar.mudar_pilar({"tam_m": snappedf(x, 0.001)}))
+	_tam.get_line_edit().text_submitted.connect(func(_t): _tam.get_line_edit().release_focus())
 
 	# medidas da porta / janela / vão (a escolhida ou a próxima)
 	var lm := _linha(v, "Modelo")
@@ -182,6 +240,7 @@ func _ready() -> void:
 	editor.ferramenta_mudou.connect(_atualizar)
 	editor.modo_mudou.connect(func(_m): _atualizar())
 	editor.visao_mudou.connect(_atualizar)
+	editor.andar_mudou.connect(_ao_mudar_receita)
 	_ao_mudar_receita()
 
 
@@ -271,6 +330,21 @@ func _atualizar() -> void:
 		_mostrar_medidas()
 	var esp_sel := ferramenta.espessura_selecionada()
 	_espessura.set_value_no_signal(esp_sel if esp_sel >= 0.0 else ferramenta.espessura_m)
+	var perf := ferramenta.perfil_selecionado()
+	if perf == "":
+		perf = ferramenta.perfil
+	for i in PERFIS.size():
+		if PERFIS[i][1] == perf:
+			_perfil.select(i)
+	var de_pilar := ferr_andar != null and editor.modo == "pilar"
+	for c in _linhas_pilar:
+		c.visible = de_pilar
+	if de_pilar:
+		var pil := ferr_andar.pilar_selecionado()
+		var forma := String(pil.get("forma", ferr_andar.forma))
+		_forma.select(maxi(0, FORMAS.map(func(x): return x[1]).find(forma)))
+		_tam.set_value_no_signal(float(pil.get("tam_m", ferr_andar.tam_m)))
+	_atualizar_andar()
 	_mudando = false
 	if _rede:
 		var sa := editor.sala
@@ -298,8 +372,20 @@ func _atualizar() -> void:
 		linhas.append("Visão: %s (%s · F troca)" % [quem, segue])
 		linhas.append("Jogar: abrir porta e andar não entram no Desfazer nem no arquivo")
 	else:
-		linhas.append("Shift 15° · Alt livre · G grade · Ctrl+Z/Y · Ctrl+S")
+		linhas.append("Shift 15° · Alt livre · G grade · PageUp/PageDown andar · Ctrl+Z/Y · Ctrl+S")
 	_status.text = "\n".join(linhas)
+
+
+func _atualizar_andar() -> void:
+	var n := EdicaoAndares.numero(editor.dados, editor.andar) if editor.andar.size() >= 4 else [0, 0]
+	_andar_rotulo.text = "%d de %d" % n if n[1] > 0 else "—"
+	_descer.disabled = n[0] <= 1
+	_subir.disabled = n[0] >= n[1]
+	_apagar_andar.disabled = n[1] < 2
+	var a = Receita.resolver(editor.dados, editor.andar) if editor.andar.size() >= 4 else null
+	_pe.editable = typeof(a) == TYPE_DICTIONARY
+	if typeof(a) == TYPE_DICTIONARY:
+		_pe.set_value_no_signal(float(a.get("pe_direito_m", EdicaoAndares.PE_DIREITO)))
 
 
 func _mostrar_medidas() -> void:
