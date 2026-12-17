@@ -362,8 +362,8 @@ static func alas_automaticas(c: Dictionary, opc := {}) -> Array:
 ## Cumeeira na mesma altura (pedido do Gustavo, 17/12): no mesmo andar, a ala mais estreita fica mais
 ## inclinada para a cumeeira dela chegar na altura da mais larga (a mais larga fica com "inclinacao").
 ## Altura da cumeeira de uma água reta = distância da beirada à cumeeira × tan(inclinação).
-## Exceção: ala com um lado na mesma linha do lado de outra ala (parede reta que passa pelas duas) fica com a
-## mesma inclinação, senão aquele lado do telhado vira dois planos com um degrau no meio.
+## A cumeeira fica no centro da ala. Ala com um lado na mesma linha do lado de ponta de outra ala (parede reta
+## que passa pelas duas, L rente): aquele lado da outra ala recebe a mesma inclinação, senão vira degrau.
 static func _mesma_cumeeira(alas: Array, inclinacao: float) -> void:
 	if alas.size() < 2:
 		return
@@ -392,30 +392,26 @@ static func _mesma_cumeeira(alas: Array, inclinacao: float) -> void:
 	for i in alas.size():
 		if dist[i] <= 0.01 or dist[i] >= maior - 0.01:
 			continue
-		var alinhados := _lados_alinhados(linhas, i)
-		if alinhados.is_empty():
-			alas[i]["inclinacao_graus"] = snappedf(minf(rad_to_deg(atan(h / dist[i])), MAX_INCLINACAO), 0.01)
-			continue
-		# parede reta de um lado (L rente): esse lado segue o plano da ala vizinha (mesma inclinação) e o
-		# do outro lado fica mais em pé, para a cumeeira subir até a da ala maior (sai do meio da ala)
-		if alinhados.size() != 1:
-			continue
-		var i_reto: int = alinhados[0]
-		var oposto := _lado_oposto(linhas[i], i_reto)
-		if oposto < 0:
-			continue
-		var largura := float(linhas[i][oposto][1]) * -1.0 - float(linhas[i][i_reto][1])  # k = n·p com n para dentro
-		var corrida := maior  # do lado reto até a cumeeira, na inclinação da vizinha
-		if largura - corrida < 0.3:
-			continue  # estreita demais: fica como está (cumeeira mais baixa, plano único na parede reta)
-		var t_outro := h / (largura - corrida)
-		if rad_to_deg(atan(t_outro)) > MAX_INCLINACAO:
-			continue
-		alas[i]["inclinacoes"] = {str(oposto): snappedf(rad_to_deg(atan(t_outro)), 0.01)}
+		# cumeeira no centro da ala, na altura da maior: os dois lados com a mesma inclinação (mais em pé)
+		var t := minf(rad_to_deg(atan(h / dist[i])), MAX_INCLINACAO)
+		alas[i]["inclinacao_graus"] = snappedf(t, 0.01)
+		# parede reta (L rente): o lado da ala vizinha na mesma linha ganha a mesma inclinação, para aquele
+		# lado do telhado ser um plano só. Só em lado de ponta da vizinha (lado comprido tiraria a cumeeira
+		# dela do meio); se não der, a ala fica com a inclinação da vizinha (plano único, cumeeira mais baixa).
+		for par: Array in _pares_alinhados(linhas, i):
+			var j: int = par[1]
+			var lj: int = par[2]
+			if bool(linhas[j][lj][2]) and dist[j] > 0.01:
+				alas[i]["inclinacao_graus"] = snappedf(inclinacao if dist[j] >= maior - 0.01 else float(alas[j].get("inclinacao_graus", inclinacao)), 0.01)
+				break
+			var incl: Dictionary = alas[j].get("inclinacoes", {})
+			incl[str(lj)] = snappedf(t, 0.01)
+			alas[j]["inclinacoes"] = incl
 
 
-## Lados compridos da ala i alinhados (mesma reta, mesmo sentido) com lados de outras alas.
-static func _lados_alinhados(linhas: Array, i: int) -> Array:
+## Pares [lado da ala i, ala j, lado de j] de lados compridos da ala i na mesma reta (mesmo sentido) que um
+## lado de outra ala.
+static func _pares_alinhados(linhas: Array, i: int) -> Array:
 	var saida: Array = []
 	for li in linhas[i].size():
 		var L: Array = linhas[i][li]
@@ -424,18 +420,11 @@ static func _lados_alinhados(linhas: Array, i: int) -> Array:
 		for j in linhas.size():
 			if j == i:
 				continue
-			for lj: Array in linhas[j]:
-				if (L[0] as Vector2).dot(lj[0]) > 0.999 and absf(float(L[1]) - float(lj[1])) < 0.02 and not li in saida:
-					saida.append(li)
+			for lj in linhas[j].size():
+				var M: Array = linhas[j][lj]
+				if (L[0] as Vector2).dot(M[0]) > 0.999 and absf(float(L[1]) - float(M[1])) < 0.02:
+					saida.append([li, j, lj])
 	return saida
-
-
-## O lado da ala paralelo ao lado "i" e virado para o outro lado (normal oposta), ou -1.
-static func _lado_oposto(ls: Array, i: int) -> int:
-	for j in ls.size():
-		if j != i and (ls[j][0] as Vector2).dot(ls[i][0]) < -0.999:
-			return j
-	return -1
 
 
 ## Cômodos do andar que levam telhado (sem parede baixa por fora), espessura das paredes de fora e o

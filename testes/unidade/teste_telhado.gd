@@ -294,23 +294,37 @@ func teste_automatico_cumeeira_na_mesma_altura() -> void:
 
 
 func teste_automatico_L_rente_um_plano_so() -> void:
-	# L com a parede de fora reta (x = 0 nas duas alas): aquele lado do telhado é um plano só (mesma
-	# inclinação geral nas duas alas)
+	# L com a parede de fora reta (x = 0 nas duas alas): aquele lado do telhado é um plano só. Pedido do
+	# Gustavo (22:55): a cumeeira da ala fica no centro dela; o lado de ponta da ala grande na mesma linha
+	# ganha a inclinação da ala estreita.
 	var k := _auto([[0, 0, 10, 6], [0, 6, 4, 12]])
 	igual(k.alas.size(), 2, "duas alas")
 	if k.alas.size() < 2:
 		return
-	var incl: Array = k.alas.map(func(a): return float(a.get("inclinacao_graus", Telhado.INCLINACAO)))
-	perto(float(incl[0]), float(incl[1]), 0.01, "mesma inclinação")
+	verdade(not k.alas[1].has("inclinacoes"), "ala estreita igual dos dois lados (cumeeira no centro)")
+	var t_ala := float(k.alas[1].get("inclinacao_graus", Telhado.INCLINACAO))
+	var por_lado: Dictionary = k.alas[0].get("inclinacoes", {})
+	igual(por_lado.size(), 1, "só a ponta da ala grande muda")
+	if por_lado.size() == 1:
+		perto(float(por_lado.values()[0]), t_ala, 0.01, "ponta da ala grande com a inclinação da ala estreita")
 	# o lado de fora (x = 0.5) tem a mesma altura subindo a parede inteira
 	var vis := Telhado.visiveis(Telhado.alas_de(k.c.telhados[0]))
 	var h1 := Telhado.altura_em(vis, Vector2(0.5, 3.0))
 	var h2 := Telhado.altura_em(vis, Vector2(0.5, 9.0))
 	perto(h1, h2, 0.02, "mesmo plano do lado da parede reta")
-	# e as cumeeiras se encontram: o outro lado da ala estreita fica mais em pé (cumeeira fora do meio)
+	# e as cumeeiras se encontram
 	var alturas := _cumeeiras(k)
 	perto(alturas[0], alturas[1], 0.02, "cumeeiras na mesma altura")
-	verdade(k.alas[1].has("inclinacoes"), "lado de dentro com inclinação própria")
+	# cumeeira da ala estreita no centro dela (x = 2): ponto mais alto da seção em z = 10
+	var melhor := 0.0
+	var x_alto := 0.0
+	for i in 41:
+		var x := 0.1 * i
+		var hx := Telhado.altura_em(vis, Vector2(x, 10.0))
+		if hx > melhor + 0.001:
+			melhor = hx
+			x_alto = x
+	perto(x_alto, 2.0, 0.11, "cumeeira no centro da ala")
 	# sem degrau: subindo pela parede reta, o telhado é um plano só até a cumeeira
 	var h3 := Telhado.altura_em(vis, Vector2(1.5, 9.0))
 	var h4 := Telhado.altura_em(vis, Vector2(1.5, 3.0))
