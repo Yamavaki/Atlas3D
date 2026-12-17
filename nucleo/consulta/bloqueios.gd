@@ -23,7 +23,8 @@ const CELULA := 4.0  ## tamanho do balde do índice espacial (m)
 ## (parede em cima da porta, embaixo da janela): as perguntas 2D por andar não olham para ele.
 var segmentos: Array = []
 ## Escadas: [{id, pe: Vector2, cota_pe, topo: Vector2, cota_topo, comp (m), pes: [Vector2], topos: [Vector2],
-## dentro_pe, dentro_topo}] (mundo). O caminho pula do pé ao topo. "pes" e "topos" são as saídas possíveis
+## dentro_pe, dentro_topo, contornos, linha (linha do meio), pisadas: [{poli, y}] (um por degrau)}] (mundo).
+## O caminho anda degrau por degrau pela linha (Caminho.casas_da_escada). "pes" e "topos" são as saídas possíveis
 ## em ordem de preferência (reto, depois pelos lados): a escada que termina numa parede sai de lado.
 var ligacoes: Array = []
 var _baldes := {}
@@ -84,6 +85,19 @@ func niveis() -> Array:
 	var saida: Array = vistos.keys().map(func(k): return k / 10.0)
 	saida.sort()
 	return saida
+
+
+## O andar (cota de niveis()) mais perto de uma altura qualquer: o token num degrau da escada conta como
+## do andar mais perto (no meio exato, o de baixo). Serve para visão, névoa e paredes de quem está na escada.
+func andar_de(cota: float) -> float:
+	var melhor := 0.0
+	var dist := INF
+	for n in niveis():
+		var d := absf(float(n) - cota)
+		if d < dist - 1e-6:
+			dist = d
+			melhor = float(n)
+	return melhor
 
 
 ## Dá para ficar em pé no ponto p (mundo) no andar "cota"? Chão: sempre. Andar de cima: só em cima
@@ -153,6 +167,12 @@ func _escadas(c: Dictionary, a: Dictionary, xf: Transform2D, base_y: float) -> v
 		lg.dentro_pe = lg.pe
 		lg.dentro_topo = lg.topo
 		lg.contornos = EdicaoEscadas.contorno(esc).map(func(P: PackedVector2Array) -> PackedVector2Array: return xf * P)
+		# para andar degrau por degrau: a linha do meio e o piso de cada degrau (mundo, altura do topo)
+		lg.linha = xf * L
+		lg.pisadas = []
+		for dg in EdicaoEscadas.degraus(esc, alt):
+			var Pd: PackedVector2Array = dg.poligono if dg.has("poligono") else PackedVector2Array([dg.a, dg.b, dg.c, dg.d])
+			lg.pisadas.append({"poli": xf * Pd, "y": cota + float(dg.y1)})
 		if not caracol and L.size() >= 2:
 			var u1 := (L[-1] - L[-2]).normalized()
 			var w0 := Vector2(-u0.y, u0.x)

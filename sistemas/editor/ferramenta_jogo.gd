@@ -72,7 +72,7 @@ func andar_ate(casa: Vector2i, cota := NAN) -> bool:
 	caminho = []
 	cotas = []
 	if seguir_visao:
-		editor.ir_para_cota(float(r.cotas[-1]))  # subiu ou desceu: a vista acompanha
+		editor.ir_para_cota(editor.bloqueios().andar_de(float(r.cotas[-1])))  # subiu ou desceu: a vista acompanha
 	return true
 
 
@@ -166,7 +166,7 @@ func _ao_mover() -> void:
 	_porta = {}
 	var esc := alvo_escada(mouse_tela)
 	if not esc.is_empty():
-		# mouse em cima de um degrau: o alvo é a outra ponta da escada
+		# mouse em cima de um degrau: o alvo é aquele degrau
 		_casa = esc.casa
 		_cota = esc.cota
 		_escada = esc.id
@@ -191,8 +191,8 @@ func _ao_mover() -> void:
 
 
 ## A escada debaixo do mouse (o raio da câmera bate num degrau ou patamar de um andar que aparece):
-## {id, casa, cota} da ponta para onde o token escolhido iria (sobe se está embaixo, desce se está em
-## cima), ou {} se não há escada ou token.
+## {id, casa, cota} do degrau clicado (a casa da escada mais perto, na altura do degrau): o token anda
+## degrau por degrau só até ali. {} se não há escada ou token.
 func alvo_escada(tela: Vector2) -> Dictionary:
 	if escolhido == "" or not editor.estado.tokens.has(escolhido):
 		return {}
@@ -203,6 +203,7 @@ func alvo_escada(tela: Vector2) -> Dictionary:
 	var d := cam.project_ray_normal(tela)
 	var melhor := INF
 	var id := ""
+	var ponto := Vector2.ZERO  # onde o raio bateu no degrau (mundo)
 	for c in editor.dados.get("construcoes", []):
 		var pos: Array = c.get("pos", [0, 0, 0])
 		var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(float(c.get("giro", 0)))), Vector3(float(pos[0]), float(pos[1]), float(pos[2])))
@@ -226,15 +227,24 @@ func alvo_escada(tela: Vector2) -> Dictionary:
 					if Geometry2D.is_point_in_polygon(q, P):
 						melhor = t
 						id = String(e.get("id", ""))
+						var w := xf * Vector3(q.x, 0, q.y)
+						ponto = Vector2(w.x, w.z)
 	if id == "":
 		return {}
 	var bl := editor.bloqueios()
 	for lg in bl.ligacoes:
 		if String(lg.id) != id:
 			continue
-		var tk: Dictionary = editor.estado.tokens[escolhido]
-		var sobe := float(tk.cota) < float(lg.cota_topo) - 0.5
-		return {"id": id, "casa": Caminho.saida_da_escada(bl, editor.grade, lg, sobe), "cota": float(lg.cota_topo if sobe else lg.cota_pe)}
+		# o degrau clicado: a casa da escada mais perto de onde o raio bateu (anda só até ali)
+		var g := editor.grade
+		var alvo := {}
+		var dist := INF
+		for dg in Caminho.casas_da_escada(g, lg):
+			var dd := ponto.distance_to(g.centro(dg.casa))
+			if dd < dist:
+				dist = dd
+				alvo = {"id": id, "casa": dg.casa, "cota": float(dg.cota)}
+		return alvo
 	return {}
 
 
@@ -272,6 +282,8 @@ func _refazer_previa() -> void:
 			medida = "%d casas · %s m" % [n, _num(n * lado)]
 			if _escada != "":
 				medida += " · %s a escada" % ("sobe" if float(cotas[-1]) > float(cotas[0]) + 0.01 else "desce")
+			elif float(cotas[-1]) != editor.bloqueios().andar_de(float(cotas[-1])):
+				medida += " · para no degrau"
 			_rotular(_local_de_mundo(g.centro(caminho[-1]) + meio), medida)
 		elif _tem_casa and _casa != tk.casa and _porta.is_empty() and editor.estado.token_na_casa(g, _casa, _cota) == "":
 			var c := _local_de_mundo(g.centro(_casa))

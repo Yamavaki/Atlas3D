@@ -97,6 +97,66 @@ func teste_piso_e_ligacoes_nos_bloqueios() -> void:
 	verdade(not b.cruza(Vector2(0.65, 7.9), Vector2(0.65, 7.0), Bloqueios.MOV, 0.0), "entra pelo pé")
 
 
+## Quantas vezes o caminho troca de andar (os degraus no meio não contam).
+func _trocas_de_andar(b: Bloqueios, r: Dictionary) -> int:
+	var niveis := b.niveis()
+	var ultimo := NAN
+	var n := 0
+	for c in r.cotas:
+		if not niveis.any(func(x): return absf(float(x) - float(c)) < 0.01):
+			continue
+		if not is_nan(ultimo) and absf(float(c) - ultimo) > 0.01:
+			n += 1
+		ultimo = float(c)
+	return n
+
+
+func teste_escada_degrau_por_degrau() -> void:
+	var s: Dictionary = Sobrado.montar()
+	var b := Bloqueios.da_receita(s.dados)
+	var g := Grade.de_receita(s.dados)
+	var r := Caminho.achar_andares(b, g, Vector2i(3, 6), 0.0, Vector2i(3, 1), 3.0)
+	verdade(not r.is_empty(), "há caminho")
+	if r.is_empty():
+		return
+	# na escada: cada passo vai para uma casa vizinha e a altura sobe aos poucos (nunca um pulo de andar)
+	var no_meio := 0
+	var ok_viz := true
+	var ok_sobe := true
+	for i in range(1, r.casas.size()):
+		var d: Vector2i = r.casas[i] - r.casas[i - 1]
+		ok_viz = ok_viz and maxi(absi(d.x), absi(d.y)) <= 1
+		var dc := float(r.cotas[i]) - float(r.cotas[i - 1])
+		ok_sobe = ok_sobe and dc > -0.01 and dc < 1.5
+		if float(r.cotas[i]) > 0.01 and float(r.cotas[i]) < 2.99:
+			no_meio += 1
+	verdade(ok_viz, "cada passo é uma casa vizinha")
+	verdade(ok_sobe, "a altura sobe degrau por degrau")
+	verdade(no_meio >= 2, "passa por casas no meio da escada (%d)" % no_meio)
+	# parar num degrau no meio e continuar dali
+	var meio := -1
+	for i in r.cotas.size():
+		if float(r.cotas[i]) > 0.5 and float(r.cotas[i]) < 2.5:
+			meio = i
+			break
+	verdade(meio > 0, "achou um degrau no meio")
+	if meio <= 0:
+		return
+	var r1 := Caminho.achar_andares(b, g, Vector2i(3, 6), 0.0, r.casas[meio], float(r.cotas[meio]))
+	verdade(not r1.is_empty(), "pode parar num degrau")
+	if not r1.is_empty():
+		perto(float(r1.cotas[-1]), float(r.cotas[meio]), 1e-6, "fica na altura do degrau")
+		igual(r1.casas[-1], r.casas[meio], "na casa do degrau")
+	var r2 := Caminho.achar_andares(b, g, r.casas[meio], float(r.cotas[meio]), Vector2i(3, 1), 3.0)
+	verdade(not r2.is_empty(), "do degrau continua até em cima")
+	var r3 := Caminho.achar_andares(b, g, r.casas[meio], float(r.cotas[meio]), Vector2i(3, 6), 0.0)
+	verdade(not r3.is_empty(), "do degrau volta para baixo")
+	# do degrau não se sai pelo lado da escada
+	var lado := Caminho.achar_andares(b, g, r.casas[meio], float(r.cotas[meio]), r.casas[meio] + Vector2i(2, 0), float(r.cotas[meio]))
+	verdade(lado.is_empty(), "não para no ar ao lado da escada")
+	perto(b.andar_de(float(r.cotas[meio])), 0.0 if float(r.cotas[meio]) <= 1.5 else 3.0, 1e-6, "conta como o andar mais perto")
+
+
 func teste_caminho_sobe_e_desce_escadas() -> void:
 	var s: Dictionary = Sobrado.montar()
 	var b := Bloqueios.da_receita(s.dados)
@@ -108,11 +168,7 @@ func teste_caminho_sobe_e_desce_escadas() -> void:
 		return
 	perto(float(r.cotas[0]), 0.0, 1e-6)
 	perto(float(r.cotas[-1]), 3.0, 1e-6, "chega no andar de cima")
-	var trocas := 0
-	for i in range(1, r.cotas.size()):
-		if absf(float(r.cotas[i]) - float(r.cotas[i - 1])) > 0.01:
-			trocas += 1
-	igual(trocas, 1, "uma escada")
+	igual(_trocas_de_andar(b, r), 1, "uma escada")
 	# todo passo no mesmo andar tem piso e não cruza parede
 	var ok := true
 	for i in range(1, r.casas.size()):
@@ -131,11 +187,7 @@ func teste_caminho_sobe_e_desce_escadas() -> void:
 	var r2 := Caminho.achar_andares(b, g, Vector2i(3, 1), 3.0, Vector2i(8, 2), 3.0)
 	verdade(not r2.is_empty(), "há caminho do mezanino ao quarto (por baixo)")
 	if not r2.is_empty():
-		var t2 := 0
-		for i in range(1, r2.cotas.size()):
-			if absf(float(r2.cotas[i]) - float(r2.cotas[i - 1])) > 0.01:
-				t2 += 1
-		igual(t2, 2, "desce uma escada e sobe a outra")
+		igual(_trocas_de_andar(b, r2), 2, "desce uma escada e sobe a outra")
 	# no vazio não se para; fora da casa no alto também não
 	verdade(Caminho.achar_andares(b, g, Vector2i(3, 6), 0.0, Vector2i(3, 5), 3.0).is_empty(), "não para no ar (vazio)")
 

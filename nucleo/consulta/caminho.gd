@@ -64,22 +64,17 @@ static func achar(bl: Bloqueios, grade: Grade, de: Vector2i, para: Vector2i, tam
 
 
 ## Caminho entre andares (A* em casa + andar). Anda na grade de cada andar sem sair do piso e troca de
-## andar pelas escadas (Bloqueios.ligacoes): do pé, no andar de baixo, ao topo, no de cima, e de volta.
+## andar pelas escadas (Bloqueios.ligacoes), degrau por degrau: cada casa da escada é um passo, com a
+## altura do degrau (casas_da_escada). O token pode parar no meio da escada (cota_de/cota_para = altura
+## do degrau) quando o deslocamento acaba ali.
 ## Devolve {casas: Array[Vector2i], cotas: Array[float], custo: float} ou {} se não há caminho.
-## A escada custa as casas que ela atravessa (do pé ao topo, contadas em linha reta na grade).
 static func achar_andares(bl: Bloqueios, grade: Grade, de: Vector2i, cota_de: float, para: Vector2i, cota_para: float, tamanho := 1, limite := 40000) -> Dictionary:
 	var niveis := bl.niveis()
-	var n_de := _nivel(niveis, cota_de)
-	var n_para := _nivel(niveis, cota_para)
-	if n_de < 0 or n_para < 0:
-		return {}
-	var ini := Vector3i(de.x, de.y, n_de)
-	var fim := Vector3i(para.x, para.y, n_para)
-	if not _cabe(bl, grade, para, float(niveis[n_para]), tamanho):
-		return {}
 	var diag := 1.5 if grade.regra_diagonal == "1-2-1" else 1.001
-	# escadas: casa do pé <-> casa do topo
+	# escadas: pé (andar de baixo) -> degraus -> topo (andar de cima). Nó de degrau: z = -1 - k.
 	var pulos := {}
+	var alturas := {}  # z do degrau -> altura (m)
+	var degraus_em := {}  # casa -> [z dos degraus nela]
 	for lg in bl.ligacoes:
 		var np := _nivel(niveis, float(lg.cota_pe))
 		var nt := _nivel(niveis, float(lg.cota_topo))
@@ -87,15 +82,36 @@ static func achar_andares(bl: Bloqueios, grade: Grade, de: Vector2i, cota_de: fl
 			continue
 		var cp := saida_da_escada(bl, grade, lg, false)
 		var ct := saida_da_escada(bl, grade, lg, true)
-		var custo_escada := float(_pulo(cp, ct))
-		var a := Vector3i(cp.x, cp.y, np)
-		var b := Vector3i(ct.x, ct.y, nt)
-		if not pulos.has(a):
-			pulos[a] = []
-		if not pulos.has(b):
-			pulos[b] = []
-		pulos[a].append([b, custo_escada])
-		pulos[b].append([a, custo_escada])
+		var cadeia: Array = [Vector3i(cp.x, cp.y, np)]
+		for d in casas_da_escada(grade, lg):
+			if d.casa == cp or d.casa == ct:
+				continue
+			var z := -1 - alturas.size()
+			alturas[z] = float(d.cota)
+			var cs: Vector2i = d.casa
+			if not degraus_em.has(cs):
+				degraus_em[cs] = []
+			degraus_em[cs].append(z)
+			cadeia.append(Vector3i(cs.x, cs.y, z))
+		cadeia.append(Vector3i(ct.x, ct.y, nt))
+		for k in range(1, cadeia.size()):
+			var a: Vector3i = cadeia[k - 1]
+			var b: Vector3i = cadeia[k]
+			var dx := absi(b.x - a.x)
+			var dz := absi(b.y - a.y)
+			var passo := float(maxi(1, maxi(dx, dz))) if (dx > 1 or dz > 1) else (diag if dx == 1 and dz == 1 else 1.0)
+			if not pulos.has(a):
+				pulos[a] = []
+			if not pulos.has(b):
+				pulos[b] = []
+			pulos[a].append([b, passo])
+			pulos[b].append([a, passo])
+	var ini := _no(niveis, degraus_em, alturas, de, cota_de)
+	var fim := _no(niveis, degraus_em, alturas, para, cota_para)
+	if ini.z == 1 << 20 or fim.z == 1 << 20:
+		return {}
+	if fim.z >= 0 and not _cabe(bl, grade, para, float(niveis[fim.z]), tamanho):
+		return {}
 	var aberto := Heap.new()
 	var custo := {ini: 0.0}
 	var veio := {}
@@ -109,7 +125,7 @@ static func achar_andares(bl: Bloqueios, grade: Grade, de: Vector2i, cota_de: fl
 			var x := atual
 			while true:
 				lista.push_front(Vector2i(x.x, x.y))
-				cotas.push_front(float(niveis[x.z]))
+				cotas.push_front(float(niveis[x.z]) if x.z >= 0 else float(alturas[x.z]))
 				if not veio.has(x):
 					break
 				x = veio[x]
@@ -117,13 +133,13 @@ static func achar_andares(bl: Bloqueios, grade: Grade, de: Vector2i, cota_de: fl
 		visitadas += 1
 		if visitadas > limite:
 			break
-		var cota := float(niveis[atual.z])
 		var aqui := Vector2i(atual.x, atual.y)
 		var vizinhos: Array = []
-		for dv in VIZINHAS:
-			var prox: Vector2i = aqui + dv
-			var passo := diag if dv.x != 0 and dv.y != 0 else 1.0
-			vizinhos.append([Vector3i(prox.x, prox.y, atual.z), passo, true])
+		if atual.z >= 0:  # no degrau só se vai para o degrau de cima ou de baixo
+			for dv in VIZINHAS:
+				var prox: Vector2i = aqui + dv
+				var passo := diag if dv.x != 0 and dv.y != 0 else 1.0
+				vizinhos.append([Vector3i(prox.x, prox.y, atual.z), passo, true])
 		for pl in pulos.get(atual, []):
 			vizinhos.append([pl[0], pl[1], false])
 		for v in vizinhos:
@@ -132,6 +148,7 @@ static func achar_andares(bl: Bloqueios, grade: Grade, de: Vector2i, cota_de: fl
 			if custo.has(prox) and custo[prox] <= novo:
 				continue
 			if v[2]:
+				var cota := float(niveis[atual.z])
 				var casa := Vector2i(prox.x, prox.y)
 				if not pode_passo(bl, grade, aqui, casa, tamanho, cota) or not _cabe(bl, grade, casa, cota, tamanho):
 					continue
@@ -139,6 +156,56 @@ static func achar_andares(bl: Bloqueios, grade: Grade, de: Vector2i, cota_de: fl
 			veio[prox] = atual
 			aberto.poe(novo + _h(Vector2i(prox.x, prox.y), para, diag), prox)
 	return {}
+
+
+## Nó do A* para uma casa numa altura: o degrau que está nessa casa e altura, senão o andar.
+## z = 1 << 20: não há andar nem degrau ali.
+static func _no(niveis: Array, degraus_em: Dictionary, alturas: Dictionary, casa: Vector2i, cota: float) -> Vector3i:
+	var melhor := 1 << 20
+	var dist := 0.3
+	for z in degraus_em.get(casa, []):
+		var d := absf(float(alturas[z]) - cota)
+		if d < dist:
+			dist = d
+			melhor = z
+	if melhor == 1 << 20:
+		var n := _nivel(niveis, cota)
+		if n >= 0:
+			melhor = n
+	return Vector3i(casa.x, casa.y, melhor)
+
+
+## Casas da escada, do pé ao topo, cada uma com a altura do degrau em que se pisa nela: [{casa, cota}].
+## Segue a linha do meio; a altura é a do degrau debaixo do ponto da linha mais perto do centro da casa.
+static func casas_da_escada(grade: Grade, lg: Dictionary) -> Array:
+	var saida: Array = []
+	var L: PackedVector2Array = lg.get("linha", PackedVector2Array())
+	if L.size() < 2:
+		return saida
+	var total := Vetor2D.comprimento(L)
+	var passo := maxf(grade.lado_m * 0.2, 0.05)
+	var perto := INF
+	var s := passo * 0.5
+	while s < total:
+		var p: Vector2 = Vetor2D.ponto_em(L, s).p
+		var casa := grade.casa_de(p)
+		var d := p.distance_to(grade.centro(casa))
+		if saida.is_empty() or saida[-1].casa != casa:
+			saida.append({"casa": casa, "cota": _altura_degrau(lg, p, s / total)})
+			perto = d
+		elif d < perto:
+			perto = d
+			saida[-1].cota = _altura_degrau(lg, p, s / total)
+		s += passo
+	return saida
+
+
+## Altura (mundo) do degrau debaixo de p; fora de todos, a altura em linha reta pela fração t da subida.
+static func _altura_degrau(lg: Dictionary, p: Vector2, t: float) -> float:
+	for pz in lg.get("pisadas", []):
+		if Geometry2D.is_point_in_polygon(p, pz.poli):
+			return float(pz.y)
+	return lerpf(float(lg.cota_pe), float(lg.cota_topo), t)
 
 
 ## A casa por onde se entra na escada (topo = false) ou se sai dela em cima (topo = true): a primeira

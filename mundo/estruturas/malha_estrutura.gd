@@ -13,15 +13,18 @@ extends RefCounted
 const PISO_Y := 0.0
 const FOLHA_ESPESSURA := 0.05
 
-## Cor de vértice dos triângulos que saem agora: r = 1 pode ser cortado pelo recorte do foco, r = 0 não
-## (escadas: o token anda nelas; cortar o degrau na frente dele confunde).
-static var _cor := Color.WHITE
+## Índice da parede dos triângulos que saem agora (vai no UV2.x; 0 = nunca é cortado pelo recorte das
+## paredes: piso, pilar, escada, telhado). Quem dá os índices é o RecorteParedes passado em construir.
+static var _indice := 0
+static var _reg: RecorteParedes
 static var _mat_porta: StandardMaterial3D
 static var _mat_vidro: StandardMaterial3D
 const SOBRA := 0.6
 
 
-static func construir(c: Dictionary, mats: Dictionary, pedaco_m: float, mat_padrao: Material = null, faixas_telhado := Telhado.FAIXAS) -> Dictionary:
+static func construir(c: Dictionary, mats: Dictionary, pedaco_m: float, mat_padrao: Material = null, faixas_telhado := Telhado.FAIXAS, recorte: RecorteParedes = null) -> Dictionary:
+	_reg = recorte
+	_indice = 0
 	var raiz := Node3D.new()
 	raiz.name = String(c.get("id", "construcao"))
 	var pos: Array = c.get("pos", [0, 0, 0])
@@ -45,7 +48,7 @@ static func construir(c: Dictionary, mats: Dictionary, pedaco_m: float, mat_padr
 		var lim := Limites.new(-LAJE if de_cima else 0.0, pe, pe - LAJE if tem_cima else pe)
 		var paredes := Pacote.new(pedaco_m)
 		var vaos := _vaos(a, pl, lim)
-		_paredes(paredes, pl, lim, vaos)
+		_paredes(paredes, pl, lim, vaos, c, raiz.position.y + cota)
 		_pilares(paredes, a, lim)
 		_escadas(paredes, c, a)
 		pecas += paredes.montar(no_andar, "Paredes", mats, mat_padrao)
@@ -77,10 +80,12 @@ static func construir(c: Dictionary, mats: Dictionary, pedaco_m: float, mat_padr
 			for v in vaos[tid]:
 				var f := _folha(v, mats)
 				if f:
+					f.set_meta("parede", int(v.get("parede", 0)))
 					no_folhas.add_child(f)
 					folhas[v.id] = f
 	for t in c.get("telhados", []):
 		pecas += _telhado(raiz, c, t, mats, pedaco_m, mat_padrao, faixas_telhado)
+	_reg = null
 	return {"no": raiz, "pecas": pecas, "folhas": folhas}
 
 
@@ -114,10 +119,14 @@ static func _vaos(a: Dictionary, pl: Dictionary, lim: Limites) -> Dictionary:
 
 
 # ---------------------------------------------------------------- paredes
-static func _paredes(pac: Pacote, pl: Dictionary, lim: Limites, vaos: Dictionary) -> void:
+static func _paredes(pac: Pacote, pl: Dictionary, lim: Limites, vaos: Dictionary, c := {}, cota_mundo := 0.0) -> void:
 	var em: Dictionary = pl.emendas
 	var alturas := {}
+	var indices := {}
 	var y0 := lim.base
+	var giro := Basis(Vector3.UP, deg_to_rad(float(c.get("giro", 0))))
+	var id_c := String(c.get("id", ""))
+	var caixas: Array = pl.comodos.map(func(q): return Vetor2D.caixa(q.contorno).grow(0.01))
 	for id in em.trechos:
 		var t: Dictionary = pl.trechos[id]
 		var g: Dictionary = em.trechos[id]
@@ -126,6 +135,15 @@ static func _paredes(pac: Pacote, pl: Dictionary, lim: Limites, vaos: Dictionary
 		var ini: Vector2 = pl.nos[String(t.de)]
 		var d: Vector2 = g.dir
 		var nE := Vector2(-d.y, d.x)
+		_indice = 0
+		if _reg:
+			var meio_t: Vector2 = (ini + pl.nos[String(t.para)]) * 0.5
+			var h := float(t.get("espessura_m", 0.3)) * 0.5 + 0.08
+			var nm := giro * Vector3(nE.x, 0, nE.y)
+			_indice = _reg.parede(id_c, cota_mundo, Vector2(nm.x, nm.z), _tem_comodo(pl.comodos, caixas, meio_t + nE * h), _tem_comodo(pl.comodos, caixas, meio_t - nE * h))
+		indices[id] = _indice
+		for v in vaos.get(id, []):
+			v["parede"] = _indice
 		var mat_a := String(t.get("material_a", ""))
 		var mat_b := String(t.get("material_b", mat_a))
 		var poli: PackedVector2Array = g.poli
@@ -161,6 +179,7 @@ static func _paredes(pac: Pacote, pl: Dictionary, lim: Limites, vaos: Dictionary
 		var t: Dictionary = pl.trechos[id]
 		var mat := String(t.get("material_a", ""))
 		var alt := lim.altura(t)
+		_indice = int(indices.get(id, 0))
 		for v in vaos[id]:
 			_batentes(pac.st(pac.chave(v.ini + v.dir * (v.s0 + v.s1) * 0.5), mat), v, alt)
 	# miolos (onde 3 ou mais paredes se encontram): só o topo, os lados são as pontas das paredes
@@ -172,7 +191,22 @@ static func _paredes(pac: Pacote, pl: Dictionary, lim: Limites, vaos: Dictionary
 			alt = maxf(alt, float(alturas.get(tid, lim.topo)))
 			if mat == "":
 				mat = String(pl.trechos[tid].get("material_a", ""))
+		_indice = 0
+		if _reg:
+			_indice = _reg.miolo(id_c, cota_mundo, m.trechos.map(func(tid): return int(indices.get(tid, 0))))
 		_tampa(pac.st(pac.chave(pl.nos[id_no]), mat), m.poli, alt, true)
+	_indice = 0
+
+
+## Há cômodo (de verdade: pátio descoberto é rua) no ponto p?
+static func _tem_comodo(comodos: Array, caixas: Array, p: Vector2) -> bool:
+	for i in comodos.size():
+		var q: Dictionary = comodos[i]
+		if bool(q.get("descoberto", false)) or not (caixas[i] as Rect2).has_point(p):
+			continue
+		if Geometry2D.is_point_in_polygon(p, q.contorno):
+			return true
+	return false
 
 
 ## Lado da parede entre p e q, recortado na faixa [s0, s1] (medida ao longo de d a partir de ini),
@@ -234,6 +268,7 @@ static func _folha(v: Dictionary, mats: Dictionary) -> Node3D:
 	no.position = Vector3(c0.x, float(v.y0), c0.y)
 	no.rotation.y = atan2(-d.y, d.x)
 	no.set_meta("tipo", v.tipo)
+	no.set_meta("altura", alt)
 	no.set_meta("folhas", n)
 	var cada := larg / n
 	if v.tipo == "porta":
@@ -328,15 +363,16 @@ static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3
 		var tu := ub
 		ub = uc
 		uc = tu
-	st.set_color(_cor)
+	var u2 := Vector2(_indice, 0)
+	st.set_uv2(u2)
 	st.set_normal(n)
 	st.set_uv(ua)
 	st.add_vertex(a)
-	st.set_color(_cor)
+	st.set_uv2(u2)
 	st.set_normal(n)
 	st.set_uv(ub)
 	st.add_vertex(b)
-	st.set_color(_cor)
+	st.set_uv2(u2)
 	st.set_normal(n)
 	st.set_uv(uc)
 	st.add_vertex(c)
@@ -407,12 +443,6 @@ static func _borda_buraco(pac: Pacote, B: PackedVector2Array, contorno: PackedVe
 ## Degraus das escadas que saem deste andar: blocos maciços do chão até o degrau (linha) ou
 ## degraus soltos com um mastro no meio (caracol). Entram no pacote das paredes (fazem sombra).
 static func _escadas(pac: Pacote, c: Dictionary, a: Dictionary) -> void:
-	_cor = Color(0, 1, 1, 1)  # escada não é cortada pelo recorte do foco
-	_escadas_malha(pac, c, a)
-	_cor = Color.WHITE
-
-
-static func _escadas_malha(pac: Pacote, c: Dictionary, a: Dictionary) -> void:
 	for esc in a.get("escadas", []):
 		var alt := EdicaoEscadas.altura(c, a, esc)
 		if alt <= 0.01:

@@ -104,7 +104,8 @@ func montar(receita_v2: Dictionary) -> void:
 
 	_aplicar_qualidade()
 	_mats = _criar_materiais(dados.get("materiais", {}))
-	focar(_foco_ponto, foco_ligado)  # materiais novos: o recorte continua como estava
+	recorte.limpar()
+	_cortes_sujos = true
 	var n_pecas := 0
 	for c in dados.get("construcoes", []):
 		n_pecas += _montar_construcao(c)
@@ -167,10 +168,11 @@ func caixa_construcoes() -> AABB:
 
 
 func _montar_construcao(c: Dictionary) -> int:
-	var r := MalhaEstrutura.construir(c, _mats, pedaco_m, _material_padrao(), int(ajustes().get("faixas_telhado", Telhado.FAIXAS)))
+	var r := MalhaEstrutura.construir(c, _mats, pedaco_m, _material_padrao(), int(ajustes().get("faixas_telhado", Telhado.FAIXAS)), recorte)
 	_raiz.add_child(r.no)
 	_construcoes[String(c.get("id", ""))] = r.no
 	_aplicar_corte(r.no)
+	_cortes_sujos = true
 	for id in r.folhas:
 		_folhas[id] = r.folhas[id]
 		_por_folha(id, false)
@@ -236,6 +238,7 @@ func andares_visiveis() -> Array:
 
 
 func _tirar_construcao(id: String) -> void:
+	recorte.tirar(id)
 	if _construcoes.has(id):
 		var no: Node = _construcoes[id]
 		if is_instance_valid(no):
@@ -305,18 +308,59 @@ func _criar_materiais(receita_defs: Dictionary) -> Dictionary:
 	return saida
 
 
-## Recorte do foco (como no Baldur's Gate 3): o que está entre a câmera e "ponto" (mundo, no peito do
-## token) some em pontinhos perto dele na tela. ligado = false desliga. Muda só uniformes: não refaz nada.
-func focar(ponto: Vector3, ligado: bool) -> void:
-	for nome in _mats:
-		MaterialMesa.focar(_mats[nome], ponto, ligado)
-	MaterialMesa.focar(_material_padrao(), ponto, ligado)
+## Recorte das paredes (como no The Sims, ver RecorteParedes): a parede virada para a câmera com cômodo
+## atrás fica um toco, inteira. olhar = direção horizontal em que a câmera olha (x, z do mundo).
+## Corta só o andar mais alto que aparece de cada construção, e só se o telhado dela não aparece (de fora,
+## com o telhado, a casa fica inteira). Muda só a textura dos cortes: não refaz malha.
+func recortar(olhar: Vector2, ligado: bool) -> void:
+	var pode := {}
+	if ligado:
+		for id in _construcoes:
+			var no: Node3D = _construcoes[id]
+			if not is_instance_valid(no):
+				continue
+			var topo := -INF
+			var com_telhado := false
+			for filho in no.get_children():
+				if filho.name.begins_with("Andar_") and not bool(filho.get_meta("cortado", false)):
+					topo = maxf(topo, no.position.y + (filho as Node3D).position.y)
+				elif filho.name.begins_with("Telhado_") and not bool(filho.get_meta("cortado", false)):
+					com_telhado = true
+			if topo > -INF and not com_telhado:
+				pode[id] = topo
 	foco_ligado = ligado
-	_foco_ponto = ponto
+	if recorte.decidir(olhar, pode, ligado) or _cortes_sujos:
+		_cortes_sujos = false
+		_subir_cortes()
 
 
-var foco_ligado := false  ## o recorte do foco está ligado (para testes e painel)
-var _foco_ponto := Vector3.ZERO
+var recorte := RecorteParedes.new()
+var foco_ligado := false  ## o recorte das paredes está ligado (para testes e painel)
+var _cortes_sujos := true
+
+
+## Leva a textura dos cortes aos materiais e baixa as folhas de porta das paredes cortadas.
+func _subir_cortes() -> void:
+	var todos: Array = _mats.values()
+	todos.append(_material_padrao())
+	for m in todos:
+		MaterialMesa.cortes(m, recorte.textura)
+	for id in _folhas:
+		var f: Node3D = _folhas[id]
+		if not is_instance_valid(f):
+			continue
+		var i := int(f.get_meta("parede", 0))
+		var corte := recorte.altura(i) if i > 0 else RecorteParedes.SEM_CORTE
+		var base := f.global_position.y
+		var alt := float(f.get_meta("altura", 2.0))
+		if corte >= RecorteParedes.SEM_CORTE or base + alt <= corte:
+			f.scale = Vector3.ONE
+			f.visible = true
+		elif base >= corte - 0.05:
+			f.visible = false  # janela inteira acima do toco
+		else:
+			f.visible = true
+			f.scale = Vector3(1, (corte - base) / alt, 1)  # porta: fica da altura do toco
 
 
 static func _vec3(a: Variant, padrao := Vector3.ZERO) -> Vector3:
@@ -453,7 +497,19 @@ func token_no_corte(id: String) -> bool:
 	var e: Dictionary = estado.tokens[id]
 	var casa := EdicaoAndares.construcao_em(dados, grade.centro(e.casa, int(e.tamanho)))
 	var corte := corte_de(casa) if casa != "" else corte_m
-	return float(e.cota) <= corte + 0.01
+	var cota := float(e.cota)
+	if cota <= corte + 0.01:
+		return true
+	# num degrau da escada (fora da altura de um andar): aparece até a metade do caminho para o de cima
+	if casa == "" or cota - corte > 1.6:
+		return false
+	for c in dados.get("construcoes", []):
+		if String(c.get("id", "")) == casa:
+			var y := float(c.get("pos", [0, 0, 0])[1])
+			for a in c.get("andares", []):
+				if absf(y + float(a.get("cota_m", 0)) - cota) < 0.05:
+					return false
+	return true
 
 
 ## A cota (m) do token no estado, ou 0.

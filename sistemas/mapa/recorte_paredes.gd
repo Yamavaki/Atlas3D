@@ -1,0 +1,135 @@
+class_name RecorteParedes
+extends RefCounted
+## Recorte das paredes como no The Sims: a parede que está virada para a câmera e tem um cômodo atrás dela
+## (do ponto de vista da câmera) fica baixa, um toco, na parede INTEIRA, de ponta a ponta. A parede do
+## fundo (atrás dela é a rua) fica de pé. Não depende de foco nem do zoom: a sala aparece inteira.
+##
+## Cada parede tem um índice (UV2.x da malha; 0 = nunca corta: piso, pilar, escada, telhado). Aqui fica,
+## por índice, a altura do corte no mundo, numa textura que o material_mesa.gdshader lê no vértice.
+## Entrada: registro das paredes (MalhaEstrutura chama "parede" e "miolo" ao montar) e, a cada quadro, a
+## direção em que a câmera olha e quais construções/andares podem ser cortados. Saída: a textura.
+
+const TOCO := 0.6        ## altura (m, acima do piso do andar) da parede cortada
+const LIMIAR := 0.12     ## parede quase de lado para a câmera (|seno| menor que isto) não corta
+const LARGURA := 256     ## largura da textura de índices
+const SEM_CORTE := 1.0e6
+
+## Por índice: {construcao, cota (piso do andar, mundo), n (Vector2 no mundo, para o lado A),
+## dentro_a, dentro_b} para parede; {construcao, cota, miolo: [índices]} para o encontro de paredes.
+var _itens: Dictionary = {}
+var _livres: Array[int] = []
+var _proximo := 1
+var _cortadas: Dictionary = {}   # índice -> altura do corte no mundo
+var _imagem: Image
+var textura: ImageTexture
+var _sujo := true
+
+
+func limpar() -> void:
+	_itens.clear()
+	_livres.clear()
+	_proximo = 1
+	_cortadas.clear()
+	_sujo = true
+
+
+func _novo_indice() -> int:
+	if not _livres.is_empty():
+		return _livres.pop_back()
+	_proximo += 1
+	return _proximo - 1
+
+
+## Registra um trecho de parede. n = normal do lado A (no mundo, horizontal); dentro_a/dentro_b = há
+## cômodo daquele lado. cota = altura do piso do andar no mundo. Devolve o índice (vai no UV2.x).
+func parede(construcao: String, cota: float, n: Vector2, dentro_a: bool, dentro_b: bool) -> int:
+	var i := _novo_indice()
+	_itens[i] = {"construcao": construcao, "cota": cota, "n": n.normalized(), "dentro_a": dentro_a, "dentro_b": dentro_b}
+	_sujo = true
+	return i
+
+
+## Registra o topo de um encontro de 3 ou mais paredes: corta junto quando alguma delas corta.
+func miolo(construcao: String, cota: float, paredes: Array) -> int:
+	var i := _novo_indice()
+	_itens[i] = {"construcao": construcao, "cota": cota, "miolo": paredes.duplicate()}
+	_sujo = true
+	return i
+
+
+## Esquece as paredes de uma construção (ela vai ser refeita ou apagada).
+func tirar(construcao: String) -> void:
+	for i in _itens.keys():
+		if _itens[i].construcao == construcao:
+			_itens.erase(i)
+			_cortadas.erase(i)
+			_livres.append(i)
+	_sujo = true
+
+
+func quantas() -> int:
+	return _itens.size()
+
+
+## A regra (pura, para os testes): a câmera olha na direção "olhar" (horizontal, da câmera para a cena).
+## Corta quando a parede está de frente para a câmera e do lado de trás dela há um cômodo.
+static func corta(n: Vector2, dentro_a: bool, dentro_b: bool, olhar: Vector2) -> bool:
+	var s := n.dot(-olhar)  # > 0: a câmera está do lado A
+	if s > LIMIAR:
+		return dentro_b
+	if s < -LIMIAR:
+		return dentro_a
+	return false
+
+
+## Decide de novo quais paredes cortam. pode = {id da construção: cota (mundo) do andar que pode ser
+## cortado}: só esse andar (o mais alto que aparece) corta; quem não está ali fica inteiro.
+## ligado = false: nada corta. Só mexe na textura quando alguma coisa muda.
+func decidir(olhar: Vector2, pode: Dictionary, ligado: bool) -> bool:
+	if olhar.length_squared() < 1e-6:
+		olhar = Vector2(0, -1)
+	olhar = olhar.normalized()
+	var novas := {}
+	if ligado:
+		for i in _itens:
+			var it: Dictionary = _itens[i]
+			if it.has("miolo") or not pode.has(it.construcao) or absf(float(pode[it.construcao]) - float(it.cota)) > 0.01:
+				continue
+			if corta(it.n, it.dentro_a, it.dentro_b, olhar):
+				novas[i] = float(it.cota) + TOCO
+		for i in _itens:
+			var it: Dictionary = _itens[i]
+			if it.has("miolo") and it.miolo.any(func(j): return novas.has(j)):
+				novas[i] = float(it.cota) + TOCO
+	if not _sujo and novas == _cortadas:
+		return false
+	_cortadas = novas
+	_sujo = false
+	_montar_textura()
+	return true
+
+
+func cortada(i: int) -> bool:
+	return _cortadas.has(i)
+
+
+func cortadas() -> Dictionary:
+	return _cortadas
+
+
+## Altura (mundo) do corte da parede i, ou SEM_CORTE.
+func altura(i: int) -> float:
+	return float(_cortadas.get(i, SEM_CORTE))
+
+
+func _montar_textura() -> void:
+	var alt := maxi(1, ceili(float(_proximo) / LARGURA))
+	if _imagem == null or _imagem.get_height() != alt:
+		_imagem = Image.create(LARGURA, alt, false, Image.FORMAT_RF)
+	_imagem.fill(Color(SEM_CORTE, 0, 0))
+	for i in _cortadas:
+		_imagem.set_pixel(i % LARGURA, floori(float(i) / LARGURA), Color(float(_cortadas[i]), 0, 0))
+	if textura == null or textura.get_height() != alt:
+		textura = ImageTexture.create_from_image(_imagem)
+	else:
+		textura.update(_imagem)

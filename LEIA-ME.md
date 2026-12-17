@@ -32,11 +32,13 @@ personagens em pé sobre tokens (2.5D). Arquitetura: documento "Mesa 3D — arqu
   ele vê a casa inteira (todos os andares). O andar escondido pelo corte continua fazendo sombra (o sol não
   entra no térreo pela laje de cima). A linha de visão entre andares é em 3D (Visao.ve_entre): quem está na
   varanda vê e ataca quem está no pátio, mas a laje barra quem está embaixo dela.
-  Recorte: a parede entre a câmera e o foco fica baixa (um toco) numa área grande em volta dele, com borda
-  limpa. Foco = o token que se vê, no Jogar; sem token (o mestre montando o mapa), o centro da câmera.
-  C liga e desliga. Escadas não são cortadas. Shader: sistemas/mapa/material_mesa.gdshader (a sombra não muda).
-  Escada: clique num degrau para subir (ou descer, se o token está em cima). Escada que termina numa parede
-  sai pelo lado.
+  Recorte (como no The Sims): toda parede virada para a câmera com cômodo atrás fica um toco de 0,6 m, de
+  ponta a ponta; a parede do fundo fica de pé. Vale para o mestre (no andar ativo) e para quem joga, em
+  qualquer zoom, e muda ao girar a câmera. Casa com o telhado à vista (vista de fora) fica inteira. Pilares,
+  escadas, pisos e telhados não são cortados; porta de parede cortada fica da altura do toco. C liga e
+  desliga. Código: sistemas/mapa/recorte_paredes.gd + material_mesa.gdshader (a sombra não muda).
+  Escada: o token anda degrau por degrau (cada casa da escada é um passo, na altura do degrau) e pode parar
+  no meio. Clique num degrau para ir só até ele. Escada que termina numa parede sai pelo lado.
   Telhado (Etapa 5, parte 3): no painel, Telhado > Automático lê a planta e põe o telhado (L, T, U, cruz e
   pátio viram alas que se cruzam; a parte de um andar que não tem andar em cima ganha telhado na altura
   dele; varanda com guarda-corpo fica sem). "Ver tudo" (U) mostra as casas inteiras com o telhado; olhando
@@ -65,6 +67,7 @@ personagens em pé sobre tokens (2.5D). Arquitetura: documento "Mesa 3D — arqu
 - Print da Etapa 5 (sobrado por fora, térreo cortado, andar de cima, varanda): `godot --path . -s res://ferramentas/foto_andares.gd -- medio /tmp/andares`
 - Print dos telhados (vitrine e sobrado): `godot --path . -s res://ferramentas/foto_telhado.gd -- medio /tmp/telhado`
 - Print do recorte e do corte por casa: `godot --path . -s res://ferramentas/foto_recorte.gd -- medio /tmp/recorte`
+- Print do recorte visto pelo mestre (dois lados da casa): `godot --path . -s res://ferramentas/foto_recorte_sims.gd -- medio /tmp/sims`
 
 ## Pastas
 

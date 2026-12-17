@@ -22,7 +22,6 @@ var _sujo := true
 var _luz_suja := true
 var _explorados := {}  ## cota*10 -> explorado guardado de cada andar
 var _andar_nevoa := 0
-var _foco_visto := Vector3.INF
 
 
 func _ready() -> void:
@@ -59,28 +58,19 @@ func _process(_d: float) -> void:
 	_acertar_foco()
 
 
-## Recorte do foco: a parede entre a câmera e o foco fica baixa (um toco) numa área grande em volta dele.
-## Foco = os pés do token que se vê (segue o nó, anda junto na animação); sem token (o mestre montando o
-## mapa), o centro da câmera no andar ativo. A tecla C (EditorCena.recorte) liga e desliga.
+## Recorte das paredes (como no The Sims): a parede virada para a câmera, com cômodo atrás, fica um toco
+## inteira, para o mestre e para quem joga. Segue a direção da câmera; a tecla C (EditorCena.recorte) liga
+## e desliga. Quem decide é o ConstrutorMapa/RecorteParedes; aqui só se passa para onde a câmera olha.
 func _acertar_foco() -> void:
 	if construtor == null:
 		return
-	var p := Vector3.INF
-	if editor and editor.recorte:
-		var no: Node3D = null
-		if editor.modo == "jogar" and editor.ver_como != "":
-			no = construtor.token_no(editor.ver_como)
-		if no and no.is_visible_in_tree():
-			p = no.global_position
-		elif editor.camera:
-			p = editor.camera.global_position
-			p.y = editor.altura_ativa()
-	if p != Vector3.INF:
-		if not construtor.foco_ligado or not p.is_equal_approx(_foco_visto):
-			construtor.focar(p, true)
-			_foco_visto = p
-	elif construtor.foco_ligado:
-		construtor.focar(Vector3.ZERO, false)
+	var cam := get_viewport().get_camera_3d()
+	var ligado := editor != null and editor.recorte and cam != null
+	var olhar := Vector2(0, -1)
+	if ligado:
+		var f := -cam.global_basis.z
+		olhar = Vector2(f.x, f.z)
+	construtor.recortar(olhar, ligado)
 
 
 ## Refaz névoa e luz agora (os testes chamam direto).
@@ -105,8 +95,9 @@ func refazer() -> void:
 		var tk: Dictionary = editor.estado.tokens[quem]
 		var g := construtor.grade
 		var centro := g.centro(tk.casa, int(tk.tamanho))
-		poligono_visao = Visao.poligono(bl, centro, _visao_m(quem), Bloqueios.VISAO, float(tk.cota))
-		_trocar_andar_nevoa(float(tk.cota))
+		var andar := bl.andar_de(float(tk.cota))  # num degrau da escada: o andar mais perto
+		poligono_visao = Visao.poligono(bl, centro, _visao_m(quem), Bloqueios.VISAO, andar)
+		_trocar_andar_nevoa(andar)
 		nevoa.ver([poligono_visao])
 		_subir("visivel", nevoa.imagem_visivel())
 		_subir("explorado", nevoa.imagem_explorado())

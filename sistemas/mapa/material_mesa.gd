@@ -2,7 +2,7 @@ class_name MaterialMesa
 extends RefCounted
 ## Materiais de parede, piso e escada da Mesa 3D (ShaderMaterial com material_mesa.gdshader).
 ## Entrada: textura de cor, tinta, metros por repetição e normal (opcional). Saída: o material.
-## O mesmo shader faz o recorte do foco (o que está na frente do token some em volta dele).
+## O mesmo shader faz o recorte das paredes (RecorteParedes: a parede da frente vira um toco).
 
 const SHADER := preload("res://sistemas/mapa/material_mesa.gdshader")
 
@@ -23,8 +23,9 @@ static func novo(cor: Texture2D, tinta: Color, metros_por_repeticao: float, norm
 	return m
 
 
-## Liga o recorte em volta de "ponto" (mundo), ou desliga (ligado = false).
-static func focar(m: Material, ponto: Vector3, ligado: bool) -> void:
+## Textura dos cortes das paredes (RecorteParedes): por índice de parede, a altura do corte no mundo.
+static func cortes(m: Material, textura: Texture2D) -> void:
 	var sm := m as ShaderMaterial
 	if sm and sm.shader == SHADER:
-		sm.set_shader_parameter("foco", Vector4(ponto.x, ponto.y, ponto.z, 1.0 if ligado else 0.0))
+		sm.set_shader_parameter("cortes", textura)
+		sm.set_shader_parameter("com_cortes", textura != null)
