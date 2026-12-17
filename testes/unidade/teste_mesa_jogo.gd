@@ -1,0 +1,153 @@
+extends TesteBase
+## Etapa 3, pelo lado de quem usa: pôr porta e janela pelo mouse, abrir a porta e andar com o token.
+## Critério de pronto: o token não atravessa parede nem janela, passa pela porta aberta e para na fechada.
+
+const ARQ := "user://teste_mesa_jogo.json"
+
+
+func _abrir_cena() -> Node:
+	if FileAccess.file_exists(ARQ):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(ARQ))
+	var cena: Node = load("res://cenas/editor_paredes.tscn").instantiate()
+	var ed: EditorCena = cena.get_node("Editor")
+	ed.arquivo = ARQ
+	arvore.root.add_child(cena)
+	ed.abrir()
+	var cam: CameraMesa = cena.get_node("Camera")
+	cam.centralizar(Vector3(3, 0, 2))
+	cam.giro = 0.0
+	cam.inclinacao = 70.0
+	cam.distancia = 16.0
+	cam._atualizar(1.0)
+	return cena
+
+
+func _fechar(cena: Node) -> void:
+	arvore.root.remove_child(cena)
+	cena.free()
+
+
+func _aberturas(ed: EditorCena) -> Array:
+	return Receita.resolver(ed.dados, ed.andar).get("aberturas", [])
+
+
+## Duas salas (0..6 × 0..4, parede no meio em x = 3) desenhadas pelo mouse.
+func _duas_salas(ed: EditorCena, m: MouseSimulado) -> void:
+	m.tecla(KEY_R)
+	m.arrastar(Vector3(0, 0, 0), Vector3(6, 0, 4))
+	m.tecla(KEY_P)
+	m.clicar(Vector3(3, 0, 0))
+	m.clicar(Vector3(3, 0, 4))
+	m.tecla(KEY_ESCAPE)
+	igual(Planta.do_andar(Receita.resolver(ed.dados, ed.andar)).comodos.size(), 2, "duas salas")
+
+
+func teste_porta_janela_e_token_pelo_mouse() -> void:
+	var cena := _abrir_cena()
+	var ed: EditorCena = cena.get_node("Editor")
+	var fj: FerramentaJogo = cena.get_node("Jogo")
+	var co: ConstrutorMapa = cena.get_node("Construtor")
+	var m := MouseSimulado.new(arvore.root)
+	ed.mudar_grade(1.0)
+	_duas_salas(ed, m)
+
+	# porta na parede do meio: o mouse em z = 1,7 encaixa no meio da casa (z = 1,5)
+	m.tecla(KEY_O)
+	igual(ed.modo, "porta", "tecla O escolhe a porta")
+	m.clicar(Vector3(3.05, 0, 1.7))
+	var abs_ := _aberturas(ed)
+	igual(abs_.size(), 1, "uma porta")
+	var porta: Dictionary = abs_[0] if abs_.size() > 0 else {}
+	igual(String(porta.get("tipo", "")), "porta")
+	var centro := EdicaoParedes.abertura_perto(Receita.resolver(ed.dados, ed.andar), Vector2(3, 1.5), 0.05)
+	verdade(not centro.is_empty(), "porta centrada na casa (3; 1,5)")
+	verdade(co._folhas.has(String(porta.get("id", ""))), "a porta tem folha na cena")
+
+	# janela na parede de cima da sala da esquerda
+	m.tecla(KEY_J)
+	m.clicar(Vector3(1.3, 0, 0.05))
+	igual(_aberturas(ed).size(), 2, "porta e janela")
+	# não cabe outra janela em cima da primeira
+	m.clicar(Vector3(1.5, 0, 0))
+	igual(_aberturas(ed).size(), 2, "clicar numa abertura não cria outra")
+
+	# arrasta a porta para z = 2,5
+	m.tecla(KEY_O)
+	m.arrastar(Vector3(3, 0, 1.5), Vector3(3.02, 0, 2.6))
+	var A: Dictionary = Receita.resolver(ed.dados, ed.andar)
+	verdade(not EdicaoParedes.abertura_perto(A, Vector2(3, 2.5), 0.05).is_empty(), "porta arrastada para (3; 2,5)")
+	m.tecla(KEY_Z, true)
+	A = Receita.resolver(ed.dados, ed.andar)
+	verdade(not EdicaoParedes.abertura_perto(A, Vector2(3, 1.5), 0.05).is_empty(), "Ctrl+Z devolve a porta")
+
+	# modo Jogar: N põe um token na casa (1, 1)
+	m.tecla(KEY_T)
+	igual(ed.modo, "jogar")
+	m.mover(Vector3(1.5, 0, 1.5))
+	m.tecla(KEY_N)
+	igual(ed.estado.tokens.size(), 1, "token posto")
+	var tk := fj.escolhido
+	verdade(tk != "", "o token novo fica escolhido")
+	igual(ed.estado.casa_do_token(tk), Vector2i(1, 1))
+	verdade(co._tokens.has(tk), "o token aparece na cena")
+
+	# porta fechada: não passa para a outra sala
+	m.clicar(Vector3(4.5, 0, 1.5))
+	igual(ed.estado.casa_do_token(tk), Vector2i(1, 1), "porta fechada barra")
+	# pela janela também não sai
+	m.clicar(Vector3(1.5, 0, -0.5))
+	igual(ed.estado.casa_do_token(tk), Vector2i(1, 1), "janela barra o movimento")
+	# abre a porta clicando nela
+	var id_porta := String(porta.get("id", ""))
+	m.clicar(Vector3(3, 0, 1.5))
+	verdade(ed.estado.porta_aberta(id_porta), "clique abre a porta")
+	verdade(not ed.bloqueios().cruza(Vector2(2.5, 1.5), Vector2(3.5, 1.5)), "porta aberta não barra")
+	m.clicar(Vector3(4.5, 0, 1.5))
+	igual(ed.estado.casa_do_token(tk), Vector2i(4, 1), "com a porta aberta o token passa")
+	var cam: Array = ed.estado.tokens[tk].get("caminho", [])
+	verdade(cam.size() >= 2 and Vector2i(2, 1) in cam and Vector2i(3, 1) in cam, "passou pela porta: %s" % [cam])
+	# volta e fecha: agora fica preso do lado de cá
+	m.clicar(Vector3(3, 0, 1.5))
+	verdade(not ed.estado.porta_aberta(id_porta), "clique fecha a porta")
+	m.clicar(Vector3(1.5, 0, 1.5))
+	igual(ed.estado.casa_do_token(tk), Vector2i(4, 1), "porta fechada de novo barra")
+
+	# abrir porta e andar não entram no histórico: Ctrl+Z desfaz o token posto
+	m.tecla(KEY_Z, true)
+	igual(ed.estado.tokens.size(), 0, "Ctrl+Z tira o token (pôr token é edição)")
+	verdade(not ed.estado.porta_aberta(id_porta), "o estado da porta não mudou com o Ctrl+Z")
+	m.tecla(KEY_Y, true)
+	igual(ed.estado.tokens.size(), 1, "Ctrl+Y põe de novo (na casa do mapa)")
+
+	# apagar: a porta sai antes da parede
+	m.tecla(KEY_X)
+	m.clicar(Vector3(3, 0, 1.5))
+	igual(_aberturas(ed).size(), 1, "X apagou a porta, não a parede")
+	igual(Planta.do_andar(Receita.resolver(ed.dados, ed.andar)).comodos.size(), 2, "a parede continua")
+	verdade(ed.estado.portas.is_empty(), "o estado esqueceu a porta apagada")
+	_fechar(cena)
+
+
+func teste_porta_na_grade_de_1_5_e_2_m() -> void:
+	for lado in [1.5, 2.0]:
+		var cena := _abrir_cena()
+		var ed: EditorCena = cena.get_node("Editor")
+		var m := MouseSimulado.new(arvore.root)
+		ed.mudar_grade(lado)
+		m.tecla(KEY_R)
+		m.arrastar(Vector3(0, 0, 0), Vector3(lado * 4, 0, lado * 3))
+		m.tecla(KEY_O)
+		# mouse um pouco fora do meio da 2ª casa da parede de cima
+		m.clicar(Vector3(lado * 1.5 + 0.2, 0, 0.05))
+		var A: Dictionary = Receita.resolver(ed.dados, ed.andar)
+		verdade(not EdicaoParedes.abertura_perto(A, Vector2(lado * 1.5, 0), 0.02).is_empty(), "grade %s m: porta no meio da casa" % lado)
+		# token dentro, porta fechada: sair pela porta não dá; aberta dá
+		m.tecla(KEY_T)
+		m.mover(Vector3(lado * 1.5, 0, lado * 0.5))
+		m.tecla(KEY_N)
+		var fj: FerramentaJogo = cena.get_node("Jogo")
+		verdade(not fj.andar_ate(Vector2i(1, -1)), "grade %s m: porta fechada barra" % lado)
+		ed.estado.abrir_porta(String(A.aberturas[0].id), true)
+		verdade(fj.andar_ate(Vector2i(1, -1)), "grade %s m: porta aberta deixa sair" % lado)
+		igual(Caminho.casas(ed.grade, ed.estado.tokens[fj.escolhido].caminho), 1, "grade %s m: 1 casa até lá fora" % lado)
+		_fechar(cena)

@@ -8,6 +8,7 @@ extends Node3D
 @export var altura_m := 1.8
 @export var raio_base_m := 0.6
 @export var cor_base := Color(0.12, 0.11, 0.1)
+@export var cor_peao := Color(0.75, 0.62, 0.38)  ## token sem imagem vira um peão desta cor
 
 var figura: Sprite3D
 
@@ -29,6 +30,7 @@ func _ready() -> void:
 	add_child(base)
 
 	if imagem == null:
+		_peao()
 		return
 	figura = Sprite3D.new()
 	figura.texture = imagem
@@ -41,3 +43,21 @@ func _ready() -> void:
 	figura.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	figura.position.y = 0.05 + altura_m * 0.5
 	add_child(figura)
+
+
+## Sem imagem: um peão simples, para o token aparecer no editor e nos testes.
+func _peao() -> void:
+	var mi := MeshInstance3D.new()
+	mi.name = "Peao"
+	var cap := CapsuleMesh.new()
+	cap.radius = raio_base_m * 0.45
+	cap.height = maxf(altura_m * 0.75, cap.radius * 2.0)
+	cap.radial_segments = 12
+	cap.rings = 4
+	mi.mesh = cap
+	var m := StandardMaterial3D.new()
+	m.albedo_color = cor_peao
+	m.roughness = 0.7
+	mi.material_override = m
+	mi.position.y = 0.05 + cap.height * 0.5
+	add_child(mi)

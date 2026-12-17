@@ -9,6 +9,9 @@ personagens em pé sobre tokens (2.5D). Arquitetura: documento "Mesa 3D — arqu
   P parede, R sala, V mover canto, X apagar; Shift = ângulo de 15°, Alt = sem encaixe, G mostra a grade;
   Ctrl+Z / Ctrl+Y desfazem e refazem, Ctrl+S grava em `mapas/editor_paredes.json`, Ctrl+O reabre.
   Botão direito gira a câmera; clique direito sem arrastar (ou Esc) termina a linha de paredes.
+  Etapa 3: O porta, J janela, B vão (clique na parede; arraste uma que já existe; Delete apaga).
+  T Jogar: N põe um token na casa do mouse, clique no token escolhe, clique numa casa anda (mostra o caminho
+  e quantas casas custa), clique na porta abre e fecha. Abrir porta e andar não entram no Desfazer nem no arquivo.
 - Sala de teste: abrir `res://cenas/prova1_sala.tscn` e apertar F6. Teclas 1, 2, 3 trocam o nível de qualidade
   (o 3 liga MSAA e oclusão de ambiente SSAO).
 - Testes (sem tela): `godot --headless --path . -s res://testes/rodar_testes.gd`
@@ -16,6 +19,7 @@ personagens em pé sobre tokens (2.5D). Arquitetura: documento "Mesa 3D — arqu
 - Converter receita antiga: `godot --headless --path . -s res://ferramentas/migrar_receita.gd -- entrada.json [saida.json]`
 - Print de uma cena (precisa de tela): `godot --path . -s res://ferramentas/foto_cena.gd -- res://cenas/prova1_sala.tscn alto foto.png`
 - Print do editor desenhando uma casa com mouse simulado: `godot --path . -s res://ferramentas/foto_editor.gd -- baixo foto.png`
+- Print da Etapa 3 (portas, janelas, token e caminho): `godot --path . -s res://ferramentas/foto_mesa.gd -- medio foto.png`
 
 ## Pastas
 
@@ -26,9 +30,11 @@ personagens em pé sobre tokens (2.5D). Arquitetura: documento "Mesa 3D — arqu
 | `nucleo/geometria` | Geometria 2D da planta (porte do `vetor.js` do Atlas), faces de cômodos e emendas das paredes |
 | `nucleo/estruturas` | Planta lógica de um andar, edição do grafo de paredes (desenhar, partir, apagar, mover) e encaixe |
 | `nucleo/grade` | Grade do jogo: 1 m, 1,5 m ou personalizada; casas ↔ metros, encaixe, distância |
+| `nucleo/consulta` | O que barra movimento, visão e luz (paredes, portas, janelas) e o caminho do token na grade |
+| `nucleo/jogo` | Estado da partida, separado da receita: portas abertas e onde cada token está |
 | `mundo/estruturas` | Construção da receita → paredes, pisos e tetos em 3D, juntados por pedaço e material |
 | `sistemas/` | Construtor da cena, câmera, token em pé, tocha, painel de desempenho |
-| `sistemas/editor` | Modo de construção: editor (histórico e arquivo), ferramenta de paredes, grade visível, painel |
+| `sistemas/editor` | Modo de construção: editor (modos, histórico, arquivo, estado), ferramentas de paredes, aberturas e jogo, grade visível, painel |
 | `mapas/` | Receitas (`sala_teste.json` é a sala da Prova 1; `casa_teste.json` é a casa da Etapa 2) |
 | `testes/` | Executor e testes; `testes/dados/` tem a v1 original e os resultados do Atlas para comparar |
 | `ferramentas/` | Scripts de linha de comando |

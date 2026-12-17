@@ -2,7 +2,8 @@ class_name MalhaEstrutura
 extends RefCounted
 ## Transforma uma construção da receita (andares com nós e trechos de parede) em malhas 3D.
 ## Entrada: dicionário da construção, materiais por nome, tamanho do pedaço (m) e material padrão.
-## Saída: {no: Node3D, pecas: número de superfícies (= chamadas de desenho)}.
+## Saída: {no: Node3D, pecas: número de superfícies (= chamadas de desenho), folhas: {id da abertura: Node3D}}.
+## As folhas de porta e janela são nós à parte, com o pivô na dobradiça: quem abre e fecha é o estado do jogo.
 ##
 ## Cada andar vira poucas malhas: paredes, pisos e tetos são juntados por pedaço do mapa e por material
 ## (uma superfície por material em cada pedaço). Pedaço pequeno = cada malha recebe só as luzes perto
@@ -10,6 +11,10 @@ extends RefCounted
 ## sem CSG: as emendas vêm de Emendas e o piso de cada cômodo vem da Planta.
 
 const PISO_Y := 0.0
+const FOLHA_ESPESSURA := 0.05
+
+static var _mat_porta: StandardMaterial3D
+static var _mat_vidro: StandardMaterial3D
 const SOBRA := 0.6
 
 
@@ -20,6 +25,7 @@ static func construir(c: Dictionary, mats: Dictionary, pedaco_m: float, mat_padr
 	raiz.position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))
 	raiz.rotation_degrees.y = float(c.get("giro", 0))
 	var pecas := 0
+	var folhas := {}
 	for a in c.get("andares", []):
 		var no_andar := Node3D.new()
 		no_andar.name = "Andar_%s" % a.get("id", "?")
@@ -28,7 +34,8 @@ static func construir(c: Dictionary, mats: Dictionary, pedaco_m: float, mat_padr
 		var pl := Planta.do_andar(a)
 		var pe := float(a.get("pe_direito_m", 3.0))
 		var paredes := Pacote.new(pedaco_m)
-		_paredes(paredes, pl, pe)
+		var vaos := _vaos(a, pl, pe)
+		_paredes(paredes, pl, pe, vaos)
 		pecas += paredes.montar(no_andar, "Paredes", mats, mat_padrao)
 		var pisos := Pacote.new(pedaco_m)
 		var tetos := Pacote.new(pedaco_m)
@@ -38,11 +45,49 @@ static func construir(c: Dictionary, mats: Dictionary, pedaco_m: float, mat_padr
 		pecas += pisos.montar(no_andar, "Piso", mats, mat_padrao)
 		# o teto só aparece com o corte de visão (Etapa 5); fica pronto e escondido
 		tetos.montar(no_andar, "Teto", mats, mat_padrao, false)
-	return {"no": raiz, "pecas": pecas}
+		var no_folhas := Node3D.new()
+		no_folhas.name = "Aberturas"
+		no_andar.add_child(no_folhas)
+		for tid in vaos:
+			for v in vaos[tid]:
+				var f := _folha(v, mats)
+				if f:
+					no_folhas.add_child(f)
+					folhas[v.id] = f
+	return {"no": raiz, "pecas": pecas, "folhas": folhas}
+
+
+## Aberturas de cada trecho, já na medida ao longo da parede: {id_trecho: [{id, tipo, s0, s1, y0, y1, ...}]}.
+## Abertura que não cabe mais na parede (por exemplo, depois de mover um canto) é ignorada.
+static func _vaos(a: Dictionary, pl: Dictionary, pe_direito: float) -> Dictionary:
+	var saida := {}
+	for ab in a.get("aberturas", []):
+		var tid := String(ab.get("trecho", ""))
+		if not pl.emendas.trechos.has(tid):
+			continue
+		var t: Dictionary = pl.trechos[tid]
+		var g: Dictionary = pl.emendas.trechos[tid]
+		var alt := float(t.get("altura_m", pe_direito))
+		var meia := float(ab.get("largura_m", 1.0)) * 0.5
+		var d := float(ab.get("d", 0))
+		if d - meia < 0.0 or d + meia > g.comp:
+			continue
+		var y0 := clampf(float(ab.get("peitoril_m", 0.0)), 0.0, alt)
+		var y1 := clampf(y0 + float(ab.get("altura_m", 2.1)), y0, alt)
+		if not saida.has(tid):
+			saida[tid] = []
+		saida[tid].append({
+			"id": String(ab.get("id", "")), "tipo": String(ab.get("tipo", "porta")),
+			"s0": d - meia, "s1": d + meia, "y0": y0, "y1": y1,
+			"ini": pl.nos[String(t.de)], "dir": g.dir, "h": float(t.get("espessura_m", 0.3)) * 0.5,
+		})
+	for tid in saida:
+		saida[tid].sort_custom(func(p, q): return p.s0 < q.s0)
+	return saida
 
 
 # ---------------------------------------------------------------- paredes
-static func _paredes(pac: Pacote, pl: Dictionary, pe_direito: float) -> void:
+static func _paredes(pac: Pacote, pl: Dictionary, pe_direito: float, vaos: Dictionary) -> void:
 	var em: Dictionary = pl.emendas
 	var alturas := {}
 	for id in em.trechos:
@@ -75,13 +120,21 @@ static func _paredes(pac: Pacote, pl: Dictionary, pe_direito: float) -> void:
 			for parte in Geometry2D.intersect_polygons(poli, faixa):
 				_tampa(pac.st(chave, mat_a), parte, alt, true)
 			# lados A e B
-			_lado(pac.st(chave, mat_a), g.a[0], g.a[1], ini, d, s0, s1, alt, Vector3(nE.x, 0, nE.y))
-			_lado(pac.st(chave, mat_b), g.b[0], g.b[1], ini, d, s0, s1, alt, Vector3(-nE.x, 0, -nE.y))
+			var furos: Array = vaos.get(id, [])
+			_lado(pac.st(chave, mat_a), g.a[0], g.a[1], ini, d, s0, s1, alt, Vector3(nE.x, 0, nE.y), furos)
+			_lado(pac.st(chave, mat_b), g.b[0], g.b[1], ini, d, s0, s1, alt, Vector3(-nE.x, 0, -nE.y), furos)
 			# tampas das pontas soltas
 			if k == 0 and g.ponta_de:
 				_parede(pac.st(chave, mat_a), g.a[0], g.b[0], 0.0, alt, Vector3(-d.x, 0, -d.y), 0.0)
 			if k == n - 1 and g.ponta_para:
 				_parede(pac.st(chave, mat_a), g.b[1], g.a[1], 0.0, alt, Vector3(d.x, 0, d.y), 0.0)
+	# a espessura dentro de cada buraco: batentes dos lados, peitoril embaixo e verga em cima
+	for id in vaos:
+		var t: Dictionary = pl.trechos[id]
+		var mat := String(t.get("material_a", ""))
+		var alt := float(t.get("altura_m", pe_direito))
+		for v in vaos[id]:
+			_batentes(pac.st(pac.chave(v.ini + v.dir * (v.s0 + v.s1) * 0.5), mat), v, alt)
 	# miolos (onde 3 ou mais paredes se encontram): só o topo, os lados são as pontas das paredes
 	for id_no in em.miolos:
 		var m: Dictionary = em.miolos[id_no]
@@ -94,19 +147,95 @@ static func _paredes(pac: Pacote, pl: Dictionary, pe_direito: float) -> void:
 		_tampa(pac.st(pac.chave(pl.nos[id_no]), mat), m.poli, alt, true)
 
 
-## Lado da parede entre p e q, recortado na faixa [s0, s1] (medida ao longo de d a partir de ini).
-static func _lado(st: SurfaceTool, p: Vector2, q: Vector2, ini: Vector2, d: Vector2, s0: float, s1: float, alt: float, normal: Vector3) -> void:
+## Lado da parede entre p e q, recortado na faixa [s0, s1] (medida ao longo de d a partir de ini),
+## com os buracos das aberturas (fica só o que está embaixo do peitoril e em cima da verga).
+static func _lado(st: SurfaceTool, p: Vector2, q: Vector2, ini: Vector2, d: Vector2, s0: float, s1: float, alt: float, normal: Vector3, furos: Array) -> void:
 	var ap := (p - ini).dot(d)
 	var aq := (q - ini).dot(d)
 	if absf(aq - ap) < 1e-9:
 		return
-	var u0 := clampf((s0 - ap) / (aq - ap), 0.0, 1.0)
-	var u1 := clampf((s1 - ap) / (aq - ap), 0.0, 1.0)
-	if absf(u1 - u0) < 1e-6:
+	var x0 := maxf(minf(ap, aq), s0)
+	var x1 := minf(maxf(ap, aq), s1)
+	if x1 - x0 < 1e-6:
 		return
-	var a := p.lerp(q, minf(u0, u1))
-	var b := p.lerp(q, maxf(u0, u1))
-	_parede(st, a, b, 0.0, alt, normal, (a - ini).dot(d))
+	var em := func(x: float) -> Vector2: return p.lerp(q, (x - ap) / (aq - ap))
+	var cursor := x0
+	for f in furos:
+		var f0 := maxf(float(f.s0), x0)
+		var f1 := minf(float(f.s1), x1)
+		if f1 <= f0:
+			continue
+		if f0 > cursor:
+			_parede(st, em.call(cursor), em.call(f0), 0.0, alt, normal, cursor)
+		if f.y0 > 1e-4:
+			_parede(st, em.call(f0), em.call(f1), 0.0, f.y0, normal, f0)
+		if f.y1 < alt - 1e-4:
+			_parede(st, em.call(f0), em.call(f1), f.y1, alt, normal, f0)
+		cursor = maxf(cursor, f1)
+	if x1 > cursor + 1e-6:
+		_parede(st, em.call(cursor), em.call(x1), 0.0, alt, normal, cursor)
+
+
+## Faces de dentro do buraco: batente em cada lado, peitoril (janela) e verga (quando não vai até o topo).
+static func _batentes(st: SurfaceTool, v: Dictionary, alt: float) -> void:
+	var d: Vector2 = v.dir
+	var nE := Vector2(-d.y, d.x) * float(v.h)
+	var c0: Vector2 = v.ini + d * float(v.s0)
+	var c1: Vector2 = v.ini + d * float(v.s1)
+	_parede(st, c0 + nE, c0 - nE, v.y0, v.y1, Vector3(d.x, 0, d.y), 0.0)
+	_parede(st, c1 - nE, c1 + nE, v.y0, v.y1, Vector3(-d.x, 0, -d.y), 0.0)
+	if v.y0 > 1e-4:
+		_tampa(st, PackedVector2Array([c0 + nE, c1 + nE, c1 - nE, c0 - nE]), v.y0, true)
+	if v.y1 < alt - 1e-4:
+		_tampa(st, PackedVector2Array([c0 + nE, c1 + nE, c1 - nE, c0 - nE]), v.y1, false)
+
+
+## Folha da porta (com o pivô na dobradiça, no começo do vão) ou vidro da janela. Vão livre não tem folha.
+static func _folha(v: Dictionary, mats: Dictionary) -> Node3D:
+	if v.tipo != "porta" and v.tipo != "janela":
+		return null
+	var d: Vector2 = v.dir
+	var larg := float(v.s1) - float(v.s0)
+	var alt := float(v.y1) - float(v.y0)
+	var piv := Node3D.new()
+	piv.name = "Folha_%s" % v.id
+	var c0: Vector2 = v.ini + d * float(v.s0)
+	piv.position = Vector3(c0.x, float(v.y0), c0.y)
+	piv.rotation.y = atan2(-d.y, d.x)
+	piv.set_meta("giro_fechada", piv.rotation.y)
+	piv.set_meta("tipo", v.tipo)
+	var mi := MeshInstance3D.new()
+	mi.name = "Malha"
+	var bm := BoxMesh.new()
+	if v.tipo == "porta":
+		bm.size = Vector3(larg - 0.02, alt - 0.01, FOLHA_ESPESSURA)
+		mi.material_override = mats.get("porta", _material_porta())
+	else:
+		bm.size = Vector3(larg, alt, 0.02)
+		mi.material_override = mats.get("vidro", _material_vidro())
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.mesh = bm
+	mi.position = Vector3(bm.size.x * 0.5 + (0.01 if v.tipo == "porta" else 0.0), bm.size.y * 0.5, 0)
+	piv.add_child(mi)
+	return piv
+
+
+static func _material_porta() -> StandardMaterial3D:
+	if _mat_porta == null:
+		_mat_porta = StandardMaterial3D.new()
+		_mat_porta.albedo_color = Color(0.42, 0.27, 0.16)
+		_mat_porta.roughness = 0.85
+	return _mat_porta
+
+
+static func _material_vidro() -> StandardMaterial3D:
+	if _mat_vidro == null:
+		_mat_vidro = StandardMaterial3D.new()
+		_mat_vidro.albedo_color = Color(0.65, 0.8, 0.9, 0.3)
+		_mat_vidro.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_mat_vidro.roughness = 0.1
+		_mat_vidro.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return _mat_vidro
 
 
 ## Retângulo vertical de a até b, de y0 a y1, virado para "normal".

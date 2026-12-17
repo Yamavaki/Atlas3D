@@ -8,6 +8,9 @@ signal mapa_construido(info: Dictionary)
 
 const NIVEIS := ["baixo", "medio", "alto"]
 const PEDACO_CASAS := 3  # paredes e pisos em pedaços de 3 x 3 casas (limite de luzes por malha)
+const GIRO_PORTA_ABERTA := -PI * 0.5  # a folha gira 90° em volta da dobradiça
+const TEMPO_PORTA := 0.35
+const TEMPO_CASA := 0.12  # o token leva isso para passar de uma casa à outra
 
 @export_file("*.json") var receita: String = "res://mapas/sala_teste.json"
 @export_enum("baixo", "medio", "alto") var nivel: String = "medio"
@@ -20,7 +23,18 @@ var _raiz: Node3D
 var _mats: Dictionary = {}
 var _mat_padrao: StandardMaterial3D
 var _construcoes: Dictionary = {}  # id -> Node3D
+var _folhas: Dictionary = {}  # id da abertura -> Node3D (pivô na dobradiça)
+var _tokens: Dictionary = {}  # id do token -> TokenEmPe
 var _ja_montou := false
+
+## Estado da partida (portas abertas, onde os tokens estão). Sem ele vale a receita (estado inicial).
+var estado: EstadoMesa:
+	set(v):
+		if estado and estado.mudou.is_connected(_ao_mudar_estado):
+			estado.mudou.disconnect(_ao_mudar_estado)
+		estado = v
+		if estado:
+			estado.mudou.connect(_ao_mudar_estado)
 
 
 func _ready() -> void:
@@ -61,6 +75,8 @@ func montar(receita_v2: Dictionary) -> void:
 	_raiz.name = "Mapa"
 	add_child(_raiz)
 	_construcoes.clear()
+	_folhas.clear()
+	_tokens.clear()
 
 	_aplicar_qualidade()
 	_mats = _criar_materiais(dados.get("materiais", {}))
@@ -73,8 +89,7 @@ func montar(receita_v2: Dictionary) -> void:
 			n_obj += 1
 	for l in dados.get("luzes", []):
 		_criar_luz(l)
-	for t in dados.get("tokens_iniciais", []):
-		_criar_token(t)
+	_criar_tokens()
 	var caixa := caixa_construcoes()
 	mapa_construido.emit({
 		"nivel": nivel,
@@ -89,8 +104,12 @@ func montar(receita_v2: Dictionary) -> void:
 ## Refaz só o que um lote do Histórico mexeu. Construções: só as tocadas; o resto: tudo.
 func atualizar(lote: Dictionary, _sentido := 1) -> void:
 	var al := Historico.alcance(lote)
-	if al.tudo or al.secoes.any(func(s): return s != "construcoes"):
+	if al.tudo or al.secoes.any(func(x): return x != "construcoes" and x != "tokens_iniciais"):
 		montar(dados)
+		return
+	if "tokens_iniciais" in al.secoes:
+		_criar_tokens()
+	if not "construcoes" in al.secoes:
 		return
 	var ids := {}
 	for i in al.ids:
@@ -126,6 +145,9 @@ func _montar_construcao(c: Dictionary) -> int:
 	var r := MalhaEstrutura.construir(c, _mats, PEDACO_CASAS * grade.lado_m, _material_padrao())
 	_raiz.add_child(r.no)
 	_construcoes[String(c.get("id", ""))] = r.no
+	for id in r.folhas:
+		_folhas[id] = r.folhas[id]
+		_por_folha(id, false)
 	return r.pecas
 
 
@@ -230,7 +252,71 @@ func _criar_luz(l: Dictionary) -> void:
 	_raiz.add_child(t)
 
 
+# ---------- estado da partida ----------
+func _ao_mudar_estado(o_que: String, id: String) -> void:
+	if o_que == "porta":
+		_por_folha(id, true)
+	elif o_que == "token":
+		_andar_token(id)
+
+
+## Gira a folha da porta conforme o estado (com animação ou na hora).
+func _por_folha(id: String, animar: bool) -> void:
+	var f: Node3D = _folhas.get(id)
+	if not is_instance_valid(f) or String(f.get_meta("tipo", "")) != "porta":
+		return
+	var aberta := estado.porta_aberta(id) if estado else false
+	var alvo: float = float(f.get_meta("giro_fechada", 0.0)) + (GIRO_PORTA_ABERTA if aberta else 0.0)
+	if animar and is_inside_tree():
+		_trocar_tween(f).tween_property(f, "rotation:y", alvo, TEMPO_PORTA).set_trans(Tween.TRANS_SINE)
+	else:
+		f.rotation.y = alvo
+
+
+## Leva o token à casa do estado, passando pelas casas do caminho.
+func _andar_token(id: String) -> void:
+	var tk: TokenEmPe = _tokens.get(id)
+	if not is_instance_valid(tk) or estado == null or not estado.tokens.has(id):
+		return
+	var e: Dictionary = estado.tokens[id]
+	var tam := int(e.tamanho)
+	var cam: Array = e.get("caminho", [])
+	if cam.is_empty() or not is_inside_tree():
+		tk.position = _pos_token(e.casa, tam)
+		return
+	var tw := _trocar_tween(tk)
+	for i in range(1, cam.size()):
+		tw.tween_property(tk, "position", _pos_token(cam[i], tam), TEMPO_CASA)
+
+
+## Tween preso ao próprio nó (morre junto se o nó for refeito); o anterior é parado.
+static func _trocar_tween(no: Node) -> Tween:
+	if no.has_meta("tween"):
+		var velho: Tween = no.get_meta("tween")
+		if velho and velho.is_valid():
+			velho.kill()
+	var tw := no.create_tween()
+	no.set_meta("tween", tw)
+	return tw
+
+
+func _pos_token(casa: Vector2i, tamanho: int) -> Vector3:
+	var c := grade.centro(casa, tamanho)
+	return Vector3(c.x, 0.0, c.y)
+
+
 # ---------- tokens ----------
+func _criar_tokens() -> void:
+	for id in _tokens:
+		var velho: Node = _tokens[id]
+		if is_instance_valid(velho):
+			velho.get_parent().remove_child(velho)
+			velho.queue_free()
+	_tokens.clear()
+	for t in dados.get("tokens_iniciais", []):
+		_criar_token(t)
+
+
 func _criar_token(t: Dictionary) -> void:
 	var tk := TokenEmPe.new()
 	tk.name = String(t.get("nome", "Token"))
@@ -240,6 +326,10 @@ func _criar_token(t: Dictionary) -> void:
 	var tamanho := int(t.get("tamanho", 1))
 	tk.raio_base_m = grade.lado_m * tamanho * 0.4
 	var casa: Array = t.get("casa", [0, 0])
-	var c := grade.centro(Vector2i(int(casa[0]), int(casa[1])), tamanho)
-	tk.position = Vector3(c.x, 0.0, c.y)
+	var id := String(t.get("id", tk.name))
+	var onde := Vector2i(int(casa[0]), int(casa[1]))
+	if estado and estado.tokens.has(id):
+		onde = estado.tokens[id].casa
+	tk.position = _pos_token(onde, tamanho)
 	_raiz.add_child(tk)
+	_tokens[id] = tk

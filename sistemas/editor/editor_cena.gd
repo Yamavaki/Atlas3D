@@ -3,9 +3,21 @@ extends Node
 ## Modo de construção: liga a receita, o histórico, o construtor e o arquivo.
 ## Entrada: lotes de operações (das ferramentas e do painel). Saída: receita mudada, mapa refeito, arquivo gravado.
 ## Não sabe desenhar parede nem calcular cômodo: isso é de EdicaoParedes. Aqui só se aplica, desfaz e grava.
+## Também guarda o modo (qual ferramenta age) e o estado da partida (portas abertas, tokens),
+## que fica fora da receita e fora do histórico: abrir porta e andar com token não é editar o mapa.
 
 signal mudou  ## a receita mudou (o painel e a grade se atualizam)
 signal gravado(caminho: String)
+signal modo_mudou(modo: String)
+signal ferramenta_mudou  ## dica ou medida da ferramenta mudaram (o painel se atualiza)
+signal cancelar  ## Esc ou clique direito: a ferramenta ativa larga o que estava fazendo
+
+## [modo, rótulo do botão, tecla]. Cada ferramenta age nos modos que ela lista em modos().
+const MODOS := [
+	["parede", "Parede (P)", KEY_P], ["sala", "Sala (R)", KEY_R], ["mover", "Mover (V)", KEY_V],
+	["apagar", "Apagar (X)", KEY_X], ["porta", "Porta (O)", KEY_O], ["janela", "Janela (J)", KEY_J],
+	["vao", "Vão (B)", KEY_B], ["jogar", "Jogar (T)", KEY_T],
+]
 
 @export var construtor: ConstrutorMapa
 ## Arquivo da cena editada. Rodando pelo editor do Godot grava em res://; no jogo exportado, em user://.
@@ -15,6 +27,11 @@ var historico: Historico
 var andar: Array = []  ## caminho do andar em que se desenha
 var sujo := false  ## há mudança ainda não gravada
 var caminho_atual := ""
+var modo := "parede"
+var ferramentas: Array = []  ## as ferramentas se registram aqui (FerramentaBase._ready)
+var estado: EstadoMesa  ## a partida: portas abertas e onde cada token está
+
+var _bloqueios: Bloqueios
 
 
 func _ready() -> void:
@@ -46,7 +63,11 @@ func abrir() -> void:
 	historico = Historico.new(d)
 	historico.mudou.connect(_ao_mudar)
 	andar = EdicaoParedes.andar_ativo(d)
+	estado = EstadoMesa.da_receita(d)
+	estado.mudou.connect(_ao_mudar_estado)
+	_bloqueios = null
 	if construtor:
+		construtor.estado = estado
 		construtor.montar(d)
 	sujo = false
 	mudou.emit()
@@ -102,13 +123,53 @@ func gravar() -> void:
 	mudou.emit()
 
 
+## O que barra movimento, visão e luz agora (paredes + portas fechadas). Refeito só quando algo muda.
+func bloqueios() -> Bloqueios:
+	if _bloqueios == null and historico != null:
+		_bloqueios = Bloqueios.da_receita(dados, estado.portas if estado else {})
+	return _bloqueios
+
+
+func trocar_modo(novo: String) -> void:
+	if novo == modo or not MODOS.any(func(m): return m[0] == novo):
+		return
+	cancelar.emit()
+	modo = novo
+	modo_mudou.emit(modo)
+	ferramenta_mudou.emit()
+
+
+func ferramenta_ativa() -> FerramentaBase:
+	for f in ferramentas:
+		if is_instance_valid(f) and f.ativa():
+			return f
+	return null
+
+
+func dica() -> String:
+	var f := ferramenta_ativa()
+	return f.dica() if f else ""
+
+
+func medida() -> String:
+	var f := ferramenta_ativa()
+	return f.medida if f else ""
+
+
 func _ao_mudar(lote: Dictionary, sentido: int) -> void:
+	estado.sincronizar(dados)  # porta ou token novo entra no estado; o que sumiu sai
+	_bloqueios = null
 	if construtor:
 		construtor.atualizar(lote, sentido)
 	if andar.is_empty() or Receita.resolver(dados, andar) == null:
 		andar = EdicaoParedes.andar_ativo(dados)
 	sujo = true
 	mudou.emit()
+
+
+func _ao_mudar_estado(o_que: String, _id: String) -> void:
+	if o_que == "porta":
+		_bloqueios = null
 
 
 func _caminho_leitura() -> String:
@@ -146,3 +207,20 @@ func _input(e: InputEvent) -> void:
 		_:
 			return
 	get_viewport().set_input_as_handled()
+
+
+## Letras escolhem o modo; Esc cancela. Só quando nenhum campo de texto está com o teclado.
+func _unhandled_input(e: InputEvent) -> void:
+	var k := e as InputEventKey
+	if k == null or not k.pressed or k.echo or k.ctrl_pressed or k.meta_pressed or k.alt_pressed:
+		return
+	if k.physical_keycode == KEY_ESCAPE:
+		cancelar.emit()
+		ferramenta_mudou.emit()
+		get_viewport().set_input_as_handled()
+		return
+	for m in MODOS:
+		if k.physical_keycode == m[2]:
+			trocar_modo(m[0])
+			get_viewport().set_input_as_handled()
+			return

@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://sistemas/editor/ferramenta_paredes.gd" id="5_ferr"]
 [ext_resource type="Script" path="res://sistemas/editor/grade_visivel.gd" id="6_grade"]
 [ext_resource type="Script" path="res://sistemas/editor/painel_editor.gd" id="7_painel_ed"]
+[ext_resource type="Script" path="res://sistemas/editor/ferramenta_aberturas.gd" id="8_aberturas"]
+[ext_resource type="Script" path="res://sistemas/editor/ferramenta_jogo.gd" id="9_jogo"]
 
 [sub_resource type="Environment" id="Environment_editor"]
 background_mode = 1
@@ -44,6 +46,16 @@ camera = NodePath("../Camera")
 
 [node name="Ferramenta" type="Node3D" parent="." node_paths=PackedStringArray("editor", "camera")]
 script = ExtResource("5_ferr")
+editor = NodePath("../Editor")
+camera = NodePath("../Camera")
+
+[node name="Aberturas" type="Node3D" parent="." node_paths=PackedStringArray("editor", "camera")]
+script = ExtResource("8_aberturas")
+editor = NodePath("../Editor")
+camera = NodePath("../Camera")
+
+[node name="Jogo" type="Node3D" parent="." node_paths=PackedStringArray("editor", "camera")]
+script = ExtResource("9_jogo")
 editor = NodePath("../Editor")
 camera = NodePath("../Camera")
 

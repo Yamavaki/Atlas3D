@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Painel do modo de construção: ferramentas, grade, espessura, desfazer, gravar.
 ## Entrada: cliques nos botões. Saída: chama o EditorCena e a FerramentaParedes. Não tem regra.
+## Os botões de modo vêm de EditorCena.MODOS (construir em cima; aberturas e jogo embaixo).
 
 @export var editor: EditorCena
 @export var ferramenta: FerramentaParedes
@@ -44,15 +45,19 @@ func _ready() -> void:
 	titulo.add_theme_font_size_override("font_size", 18)
 	v.add_child(titulo)
 
-	var modos := HBoxContainer.new()
-	v.add_child(modos)
 	var grupo := ButtonGroup.new()
-	for par in [["parede", "Parede (P)"], ["sala", "Sala (R)"], ["mover", "Mover (V)"], ["apagar", "Apagar (X)"]]:
-		var b := _botao(par[1], modos)
+	var fileira: HBoxContainer = null
+	for i in EditorCena.MODOS.size():
+		if i % 4 == 0:
+			fileira = HBoxContainer.new()
+			v.add_child(fileira)
+		var par: Array = EditorCena.MODOS[i]
+		var b := _botao(par[1], fileira)
 		b.toggle_mode = true
 		b.button_group = grupo
+		b.custom_minimum_size.x = 92
 		var m: String = par[0]
-		b.pressed.connect(func(): ferramenta.trocar_modo(m); _atualizar())
+		b.pressed.connect(func(): editor.trocar_modo(m))
 		_botoes_modo[m] = b
 
 	var lg := _linha(v, "Grade")
@@ -107,7 +112,8 @@ func _ready() -> void:
 
 	get_viewport().gui_release_focus.call_deferred()  # nada da interface começa com o teclado
 	editor.mudou.connect(_ao_mudar_receita)
-	ferramenta.mudou_estado.connect(_atualizar)
+	editor.ferramenta_mudou.connect(_atualizar)
+	editor.modo_mudou.connect(func(_m): _atualizar())
 	_ao_mudar_receita()
 
 
@@ -117,12 +123,14 @@ func _ao_mudar_receita() -> void:
 		return
 	var n_paredes := 0
 	var n_comodos := 0
+	var n_aberturas := 0
 	if not editor.andar.is_empty():
 		var a = Receita.resolver(editor.dados, editor.andar)
 		if typeof(a) == TYPE_DICTIONARY:
 			n_paredes = a.get("trechos", []).size()
 			n_comodos = Planta.faces_do_andar(a).size()
-	_contagem = "%d paredes · %d cômodos" % [n_paredes, n_comodos]
+			n_aberturas = a.get("aberturas", []).size()
+	_contagem = "%d paredes · %d cômodos · %d aberturas" % [n_paredes, n_comodos, n_aberturas]
 	_atualizar()
 
 
@@ -173,7 +181,7 @@ func _atualizar() -> void:
 		return
 	_mudando = true
 	for m in _botoes_modo:
-		_botoes_modo[m].set_pressed_no_signal(m == ferramenta.modo)
+		_botoes_modo[m].set_pressed_no_signal(m == editor.modo)
 	var lado := editor.grade.lado_m
 	var achou := -1
 	for i in GRADES.size():
@@ -194,9 +202,12 @@ func _atualizar() -> void:
 	_desfazer.tooltip_text = "Desfazer: %s (Ctrl+Z)" % h.nome_desfazer() if h.pode_desfazer() else "Nada a desfazer"
 	_refazer.tooltip_text = "Refazer: %s (Ctrl+Y)" % h.nome_refazer() if h.pode_refazer() else "Nada a refazer"
 	_gravar.text = "Gravar*" if editor.sujo else "Gravar"
-	var linhas := [ferramenta.dica()]
-	if ferramenta.medida != "":
-		linhas.append(ferramenta.medida)
+	var linhas := [editor.dica()]
+	if editor.medida() != "":
+		linhas.append(editor.medida())
 	linhas.append("%s · %s" % [_contagem, editor.caminho_atual.get_file() + (" (não gravado)" if editor.sujo else "")])
-	linhas.append("Shift 15° · Alt livre · G grade · Ctrl+Z/Y · Ctrl+S")
+	if editor.modo == "jogar":
+		linhas.append("Jogar: abrir porta e andar não entram no Desfazer nem no arquivo")
+	else:
+		linhas.append("Shift 15° · Alt livre · G grade · Ctrl+Z/Y · Ctrl+S")
 	_status.text = "\n".join(linhas)

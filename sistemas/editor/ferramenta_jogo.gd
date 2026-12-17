@@ -1,0 +1,187 @@
+class_name FerramentaJogo
+extends FerramentaBase
+## Modo Jogar (T): mexe no estado da partida, não na receita. Escolher token, ver o caminho, andar,
+## abrir e fechar porta. O caminho e o bloqueio vêm de Caminho e Bloqueios; aqui só se pede e se mostra.
+## Entrada: mouse e teclas. Saída: EstadoMesa mudado (e a receita só para pôr ou tirar token).
+##
+##   Clique no token: escolhe. Com um token escolhido, o mouse mostra o caminho e quantas casas custa;
+##   clique na casa para andar. Clique numa porta: abre ou fecha.
+##   N: põe um token na casa do mouse.  Delete: tira o token escolhido.  Esc: solta o token.
+
+var escolhido := ""  ## token escolhido
+var caminho: Array[Vector2i] = []  ## caminho até a casa do mouse
+
+var _casa := Vector2i.ZERO  ## casa do mouse (grade do mundo)
+var _tem_casa := false
+var _porta := {}  ## porta debaixo do mouse: {id, trecho, d}
+var _caminho_para := Vector2i(1 << 30, 0)  ## para não refazer o A* a cada movimento dentro da mesma casa
+
+
+func modos() -> Array:
+	return ["jogar"]
+
+
+func cancelar() -> void:
+	escolhido = ""
+	caminho = []
+	_porta = {}
+	_caminho_para = Vector2i(1 << 30, 0)
+
+
+func dica() -> String:
+	if not _porta.is_empty():
+		return "Clique para %s a porta" % ("fechar" if editor.estado.porta_aberta(String(_porta.id)) else "abrir")
+	if escolhido == "":
+		if editor.estado.tokens.is_empty():
+			return "N põe um token na casa do mouse"
+		return "Clique num token para escolher (N põe outro)"
+	return "Clique numa casa para andar · Delete tira o token · Esc solta"
+
+
+# ------------------------------------------------------------------ pedidos (também usados pelos testes)
+## Anda com o token escolhido até a casa, se houver caminho. Devolve true se andou.
+func andar_ate(casa: Vector2i) -> bool:
+	if escolhido == "" or not editor.estado.tokens.has(escolhido):
+		return false
+	var outro := editor.estado.token_na_casa(editor.grade, casa)
+	if outro != "" and outro != escolhido:
+		return false  # casa ocupada
+	var tk: Dictionary = editor.estado.tokens[escolhido]
+	var cam := Caminho.achar(editor.bloqueios(), editor.grade, tk.casa, casa, int(tk.tamanho), float(tk.cota))
+	if cam.size() < 2:
+		return false
+	editor.estado.por_token(escolhido, casa, cam)
+	_caminho_para = Vector2i(1 << 30, 0)
+	caminho = []
+	return true
+
+
+## Põe um token novo na receita (entra no histórico) e já escolhe.
+func por_token(casa: Vector2i) -> String:
+	if editor.estado.token_na_casa(editor.grade, casa) != "":
+		return ""
+	var id := Receita.novo_id(editor.dados, "k")
+	var n: int = editor.dados.get("tokens_iniciais", []).size() + 1
+	var item := {"id": id, "nome": "Token %d" % n, "casa": [casa.x, casa.y], "tamanho": 1}
+	if editor.aplicar({"ops": [Operacoes.cria(["tokens_iniciais"], item)], "nome": "Pôr token"}):
+		escolhido = id
+		return id
+	return ""
+
+
+func tirar_token(id: String) -> void:
+	var op := Operacoes.apaga(editor.dados, ["tokens_iniciais"], id)
+	if not op.is_empty():
+		editor.aplicar({"ops": [op], "nome": "Tirar token"})
+	if escolhido == id:
+		escolhido = ""
+	caminho = []
+
+
+# ------------------------------------------------------------------ entrada
+func _unhandled_input(e: InputEvent) -> void:
+	if not ativa() or editor.historico == null:
+		return
+	if e is InputEventMouseMotion:
+		mouse_tela = e.position
+		_ao_mover()
+	elif e is InputEventMouseButton:
+		mouse_tela = e.position
+		if e.pressed:
+			get_viewport().gui_release_focus()
+		if e.button_index == MOUSE_BUTTON_LEFT:
+			if e.pressed:
+				_ao_clicar()
+			get_viewport().set_input_as_handled()
+		else:
+			_clique_direito(e)
+	elif e is InputEventKey and e.pressed and not e.echo and not (e.ctrl_pressed or e.meta_pressed):
+		match e.physical_keycode:
+			KEY_N:
+				if _tem_casa:
+					por_token(_casa)
+			KEY_DELETE, KEY_BACKSPACE:
+				if escolhido != "":
+					tirar_token(escolhido)
+			_:
+				return
+		_ao_mover()
+		get_viewport().set_input_as_handled()
+
+
+func _ao_mover() -> void:
+	var w = _ponto_mundo(mouse_tela)
+	if w == null:
+		return
+	_casa = editor.grade.casa_de(w)
+	_tem_casa = true
+	var p = _ponto_local(mouse_tela)
+	_porta = {}
+	if p != null:
+		# raio curto: clicar no meio da casa ao lado da porta tem que andar, não abrir a porta
+		var ab := EdicaoParedes.abertura_perto(_andar(), p, minf(_raio(), editor.grade.lado_m * 0.3))
+		if not ab.is_empty() and editor.estado.portas.has(String(ab.id)):
+			_porta = ab
+	if escolhido != "" and not editor.estado.tokens.has(escolhido):
+		escolhido = ""
+	if escolhido == "" or not _porta.is_empty():
+		caminho = []
+	elif _casa != _caminho_para:
+		var tk: Dictionary = editor.estado.tokens[escolhido]
+		caminho = Caminho.achar(editor.bloqueios(), editor.grade, tk.casa, _casa, int(tk.tamanho), float(tk.cota))
+		_caminho_para = _casa
+	_refazer_previa()
+
+
+func _ao_clicar() -> void:
+	_ao_mover()
+	if not _porta.is_empty():
+		editor.estado.alternar_porta(String(_porta.id))
+		_caminho_para = Vector2i(1 << 30, 0)  # a porta mudou: o caminho pode mudar
+	elif _tem_casa:
+		var t := editor.estado.token_na_casa(editor.grade, _casa)
+		if t != "":
+			escolhido = "" if t == escolhido else t
+			_caminho_para = Vector2i(1 << 30, 0)
+		elif escolhido != "":
+			andar_ate(_casa)
+	_ao_mover()
+
+
+# ------------------------------------------------------------------ prévia (desenhada no mundo, convertida para a construção)
+func _refazer_previa() -> void:
+	if not _comecar_previa():
+		return
+	var g := editor.grade
+	var lado := g.lado_m
+	if _tem_casa and _porta.is_empty():
+		_casa_contorno(_casa, 1, Color(1, 1, 1, 0.5))
+	if escolhido != "" and editor.estado.tokens.has(escolhido):
+		var tk: Dictionary = editor.estado.tokens[escolhido]
+		_casa_contorno(tk.casa, int(tk.tamanho), CORES.angulo)
+		if caminho.size() >= 2:
+			var meio := Vector2.ONE * lado * (int(tk.tamanho) - 1) * 0.5
+			for i in range(1, caminho.size()):
+				_linha(_local_de_mundo(g.centro(caminho[i - 1]) + meio), _local_de_mundo(g.centro(caminho[i]) + meio), CORES.ok)
+			var n := Caminho.casas(g, caminho)
+			medida = "%d casas · %s m" % [n, _num(n * lado)]
+			_rotular(_local_de_mundo(g.centro(caminho[-1]) + meio), medida)
+		elif _tem_casa and _casa != tk.casa and _porta.is_empty() and editor.estado.token_na_casa(g, _casa) == "":
+			var c := _local_de_mundo(g.centro(_casa))
+			var r := lado * 0.3
+			_linha(c + Vector2(-r, -r), c + Vector2(r, r), CORES.nao)
+			_linha(c + Vector2(-r, r), c + Vector2(r, -r), CORES.nao)
+			medida = "Sem caminho até aqui"
+	if not _porta.is_empty():
+		_marcar_abertura(_andar(), String(_porta.trecho), float(_porta.d), _largura_da(_andar(), String(_porta.id)), CORES.trecho)
+	_fechar_previa()
+
+
+func _casa_contorno(casa: Vector2i, tamanho: int, cor: Color) -> void:
+	var g := editor.grade
+	var a := g.canto(casa)
+	var t := g.lado_m * tamanho
+	var P := PackedVector2Array()
+	for q in [a, a + Vector2(t, 0), a + Vector2(t, t), a + Vector2(0, t)]:
+		P.append(_local_de_mundo(q))
+	_contorno(P, cor)

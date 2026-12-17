@@ -83,6 +83,106 @@ static func mudar_trecho(dados: Dictionary, andar: Array, id_trecho: String, cam
 	return w.resultado("Mudar parede")
 
 
+# ------------------------------------------------------------------ portas e janelas
+## Medidas padrão de cada tipo de abertura (m). O mestre muda depois em cada uma.
+const ABERTURAS := {
+	"porta": {"largura_m": 1.0, "altura_m": 2.1, "peitoril_m": 0.0},
+	"janela": {"largura_m": 1.0, "altura_m": 1.1, "peitoril_m": 0.9},
+	"vao": {"largura_m": 1.2, "altura_m": 2.3, "peitoril_m": 0.0},
+}
+const FOLGA_PONTA := 0.05  ## distância mínima da abertura até a ponta da parede
+
+
+## Onde cabe uma abertura de largura "larg" no trecho, perto de d (distância desde o nó "de").
+## Devolve o d ajustado para dentro da parede, ou -1 se não cabe (parede curta ou outra abertura no caminho).
+static func lugar_da_abertura(andar_d: Dictionary, id_trecho: String, d: float, larg: float, ignorar := "") -> float:
+	var t := _trecho(andar_d, id_trecho)
+	if t.is_empty():
+		return -1.0
+	var nos := Planta.pontos(andar_d)
+	var comp: float = nos[String(t.de)].distance_to(nos[String(t.para)])
+	var meia := larg * 0.5
+	var ini := meia + FOLGA_PONTA + float(t.get("espessura_m", 0.2)) * 0.5
+	if comp - 2.0 * ini < -1e-6:
+		return -1.0
+	d = clampf(d, ini, comp - ini)
+	for ab in andar_d.get("aberturas", []):
+		if String(ab.get("trecho", "")) != id_trecho or String(ab.get("id", "")) == ignorar:
+			continue
+		var outra_meia := float(ab.get("largura_m", 1.0)) * 0.5
+		if absf(float(ab.get("d", 0)) - d) < meia + outra_meia + 0.02:
+			return -1.0
+	return snappedf(d, PASSO)
+
+
+## Põe porta, janela ou vão na parede. tipo: "porta", "janela" ou "vao". campos muda as medidas padrão.
+static func por_abertura(dados: Dictionary, andar: Array, id_trecho: String, d: float, tipo := "porta", campos := {}) -> Dictionary:
+	var w := Trabalho.new(dados, andar)
+	var A := w.do_andar()
+	if A.is_empty() or not ABERTURAS.has(tipo):
+		return _vazio()
+	var ab: Dictionary = ABERTURAS[tipo].duplicate()
+	ab.merge(campos, true)
+	var lugar := lugar_da_abertura(A, id_trecho, d, float(ab.largura_m))
+	if lugar < 0.0:
+		return _vazio()
+	ab["id"] = Receita.novo_id(w.dados, "b")
+	ab["tipo"] = tipo
+	ab["trecho"] = id_trecho
+	ab["d"] = lugar
+	if tipo == "porta" and not ab.has("estado_inicial"):
+		ab["estado_inicial"] = "fechada"
+	if not A.has("aberturas"):
+		return _vazio()
+	w.faz(Operacoes.cria(andar + ["aberturas"], ab))
+	return w.resultado("Pôr " + ("vão" if tipo == "vao" else tipo))
+
+
+## Arrasta a abertura ao longo da parede (ou para outra parede).
+static func mover_abertura(dados: Dictionary, andar: Array, id_ab: String, id_trecho: String, d: float) -> Dictionary:
+	var w := Trabalho.new(dados, andar)
+	var A := w.do_andar()
+	var i := Receita.indice_do_id(A.get("aberturas", []), id_ab)
+	if i < 0:
+		return _vazio()
+	var ab: Dictionary = A.aberturas[i]
+	var lugar := lugar_da_abertura(A, id_trecho, d, float(ab.get("largura_m", 1.0)), id_ab)
+	if lugar < 0.0:
+		return _vazio()
+	w.faz(Operacoes.muda(w.dados, andar + ["aberturas", id_ab], {"trecho": id_trecho, "d": lugar}))
+	return w.resultado("Mover abertura")
+
+
+static func apagar_abertura(dados: Dictionary, andar: Array, id_ab: String) -> Dictionary:
+	var w := Trabalho.new(dados, andar)
+	if Receita.indice_do_id(w.do_andar().get("aberturas", []), id_ab) < 0:
+		return _vazio()
+	w.faz(Operacoes.apaga(w.dados, andar + ["aberturas"], id_ab))
+	return w.resultado("Apagar abertura")
+
+
+## Abertura mais perto de p dentro do raio: {id, trecho, d, p} ou {}.
+static func abertura_perto(andar_d: Dictionary, p: Vector2, raio: float) -> Dictionary:
+	var nos := Planta.pontos(andar_d)
+	var melhor := {}
+	var dmin := raio
+	for ab in andar_d.get("aberturas", []):
+		var t := _trecho(andar_d, String(ab.get("trecho", "")))
+		if t.is_empty() or not nos.has(String(t.de)) or not nos.has(String(t.para)):
+			continue
+		var a: Vector2 = nos[String(t.de)]
+		var b: Vector2 = nos[String(t.para)]
+		var u := (b - a).normalized()
+		var meia := float(ab.get("largura_m", 1.0)) * 0.5
+		var c := a + u * float(ab.get("d", 0))
+		var q := Geometry2D.get_closest_point_to_segment(p, c - u * meia, c + u * meia)
+		var dist := q.distance_to(p)
+		if dist <= dmin:
+			dmin = dist
+			melhor = {"id": String(ab.id), "trecho": String(t.id), "d": float(ab.d), "p": c}
+	return melhor
+
+
 # ------------------------------------------------------------------ consultas para a ferramenta
 ## Nó mais perto de p dentro do raio: {id, p} ou {}.
 static func no_perto(andar_d: Dictionary, p: Vector2, raio: float) -> Dictionary:

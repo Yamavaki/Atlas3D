@@ -59,3 +59,23 @@ Diferença conhecida: arcos de exatamente 90° podem sair com um segmento a meno
 ângulo qualquer, espessuras diferentes) e o miolo dos nós com três ou mais paredes. Sem sobreposição nem
 fresta: os testes conferem que a soma das áreas é a área ocupada. Ângulo muito fechado (ponta maior que 8
 espessuras) vira chanfro. Lado A da parede = à esquerda de quem anda de `de` para `para` (normal (-dz, dx)).
+
+## Portas e janelas (`estruturas/edicao_paredes.gd`)
+
+- Aberturas ficam no andar: `{id, tipo: porta|janela|vao, trecho, d, largura_m, altura_m, peitoril_m, estado_inicial}`.
+  `d` é a distância do nó `de` até o meio da abertura. Parede partida ou apagada leva as aberturas junto.
+- `EdicaoParedes.por_abertura`, `mover_abertura`, `apagar_abertura`; `lugar_da_abertura` diz onde cabe (-1 = não cabe).
+
+## Consulta (`consulta/`)
+
+- `Bloqueios.da_receita(dados, portas_abertas)`: segmentos no mundo com máscara `MOV`, `VISAO`, `LUZ`.
+  Parede e porta fechada barram tudo; janela barra só o movimento; porta aberta e vão não barram.
+  `o_que_barra(a, b, mascara, cota)` e `cruza(...)`. Índice espacial em baldes de 4 m (mapa grande fica rápido).
+- `Caminho.achar(bloqueios, grade, de, para, tamanho, cota)`: A* nas 8 vizinhas; diagonal não espreme entre
+  duas paredes; token grande confere todas as casas que ocupa. `Caminho.casas(grade, caminho)` segue a regra
+  de diagonal da grade ("1" ou "1-2-1").
+
+## Jogo (`jogo/`)
+
+- `EstadoMesa`: portas abertas e casa de cada token. Começa da receita (`estado_inicial`, `tokens_iniciais`) e
+  acompanha a receita com `sincronizar`. Mudar o estado não mexe na receita nem no histórico.
