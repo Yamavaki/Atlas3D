@@ -186,7 +186,10 @@ func _ao_apertar() -> void:
 				var fecha: bool = _cursor.tipo == "no"
 				var r := EdicaoParedes.desenhar(editor.dados, editor.andar, _inicio, p, _opcoes())
 				editor.aplicar(r)
-				_inicio = null if fecha else p
+				if fecha:
+					_inicio = null
+				else:
+					_inicio = p
 		"sala":
 			if not _cursor.is_empty():
 				_inicio = _cursor.p
@@ -279,14 +282,18 @@ func _andar() -> Dictionary:
 	if editor.andar.is_empty():
 		return {}
 	var a = Receita.resolver(editor.dados, editor.andar)
-	return a if typeof(a) == TYPE_DICTIONARY else {}
+	if typeof(a) == TYPE_DICTIONARY:
+		return a
+	return {}
 
 
 func _construcao() -> Dictionary:
 	if editor.andar.size() < 2:
 		return {}
 	var c = Receita.resolver(editor.dados, editor.andar.slice(0, 2))
-	return c if typeof(c) == TYPE_DICTIONARY else {}
+	if typeof(c) == TYPE_DICTIONARY:
+		return c
+	return {}
 
 
 ## Do espaço da construção para o mundo (a construção pode estar deslocada e girada).

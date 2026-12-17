@@ -40,7 +40,6 @@ func _initialize() -> void:
 	m.tecla(KEY_ESCAPE)
 	m.clicar(Vector3(0, 0, 1.5))
 	m.mover(Vector3(4.4, 0, 1.6))
-	var lista := []
 	for i in 20:
 		await process_frame
 	await RenderingServer.frame_post_draw

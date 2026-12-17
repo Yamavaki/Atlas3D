@@ -44,7 +44,7 @@ static func sala(dados: Dictionary, andar: Array, a: Vector2, b: Vector2, opc :=
 
 static func apagar(dados: Dictionary, andar: Array, id_trecho: String) -> Dictionary:
 	var w := Trabalho.new(dados, andar)
-	var A := w.andar()
+	var A := w.do_andar()
 	if A.is_empty():
 		return _vazio()
 	var t := _trecho(A, id_trecho)
@@ -64,7 +64,7 @@ static func apagar(dados: Dictionary, andar: Array, id_trecho: String) -> Dictio
 ## Muda um nó de lugar (as paredes presas a ele vão junto).
 static func mover_no(dados: Dictionary, andar: Array, id_no: String, p: Vector2) -> Dictionary:
 	var w := Trabalho.new(dados, andar)
-	var A := w.andar()
+	var A := w.do_andar()
 	if A.is_empty() or Receita.indice_do_id(A.get("nos", []), id_no) < 0:
 		return _vazio()
 	var faces_antes := Planta.faces_do_andar(A)
@@ -77,7 +77,7 @@ static func mover_no(dados: Dictionary, andar: Array, id_no: String, p: Vector2)
 ## Muda campos de uma parede (espessura, materiais, perfil...).
 static func mudar_trecho(dados: Dictionary, andar: Array, id_trecho: String, campos: Dictionary) -> Dictionary:
 	var w := Trabalho.new(dados, andar)
-	if _trecho(w.andar(), id_trecho).is_empty():
+	if _trecho(w.do_andar(), id_trecho).is_empty():
 		return _vazio()
 	w.faz(Operacoes.muda(w.dados, andar + ["trechos", id_trecho], campos))
 	return w.resultado("Mudar parede")
@@ -120,7 +120,7 @@ static func _linha(dados: Dictionary, andar: Array, pontos: Array, fechar: bool,
 	var w := Trabalho.new(dados, andar)
 	if andar.is_empty():
 		w.cam = _cria_construcao(w)
-	var faces_antes := Planta.faces_do_andar(w.andar())
+	var faces_antes := Planta.faces_do_andar(w.do_andar())
 	var n := pontos.size()
 	var fim := n if fechar else n - 1
 	for i in fim:
@@ -140,7 +140,7 @@ static func _segmento(w: Trabalho, a: Vector2, b: Vector2, opc: Dictionary) -> v
 	var nb := _no_em(w, b, opc)
 	if na == nb:
 		return
-	var A := w.andar()
+	var A := w.do_andar()
 	var nos := Planta.pontos(A)
 	var pa: Vector2 = nos[na]
 	var pb: Vector2 = nos[nb]
@@ -169,25 +169,25 @@ static func _segmento(w: Trabalho, a: Vector2, b: Vector2, opc: Dictionary) -> v
 		if x.distance_to(p0) < TOL or x.distance_to(p1) < TOL or x.distance_to(pa) < TOL or x.distance_to(pb) < TOL:
 			continue
 		var m := _parte_trecho(w, String(t.id), x)
-		var pm: Vector2 = Planta.pontos(w.andar())[m]
+		var pm: Vector2 = Planta.pontos(w.do_andar())[m]
 		paradas.append([(pm - pa).dot(dir) / L2, m])
 	paradas.sort_custom(func(p, q): return p[0] < q[0])
 	for i in paradas.size() - 1:
 		var u := String(paradas[i][1])
 		var v := String(paradas[i + 1][1])
-		if u != v and _ligacao(w.andar(), u, v).is_empty():
+		if u != v and _ligacao(w.do_andar(), u, v).is_empty():
 			_cria_trecho(w, u, v, opc)
 
 
 ## Nó no ponto: reaproveita um que já existe, ou parte a parede que passa ali, ou cria um solto.
 static func _no_em(w: Trabalho, p: Vector2, _opc: Dictionary) -> String:
-	var A := w.andar()
+	var A := w.do_andar()
 	var perto := no_perto(A, p, TOL)
 	if not perto.is_empty():
 		return perto.id
-	var tr := trecho_perto(A, p, TOL)
-	if not tr.is_empty():
-		return _parte_trecho(w, tr.id, p)
+	var perto_t := trecho_perto(A, p, TOL)
+	if not perto_t.is_empty():
+		return _parte_trecho(w, perto_t.id, p)
 	return _cria_no(w, p)
 
 
@@ -213,7 +213,7 @@ static func _cria_trecho(w: Trabalho, de: String, para: String, opc: Dictionary)
 ## Portas e janelas depois do corte passam para o trecho novo.
 static func _parte_trecho(w: Trabalho, id_trecho: String, p: Vector2) -> String:
 	var m := _cria_no(w, p)
-	var A := w.andar()
+	var A := w.do_andar()
 	var lista: Array = A.get("trechos", [])
 	var i := Receita.indice_do_id(lista, id_trecho)
 	var t: Dictionary = lista[i]
@@ -234,7 +234,7 @@ static func _parte_trecho(w: Trabalho, id_trecho: String, p: Vector2) -> String:
 
 ## Depois de apagar: nó sem parede some; nó entre duas paredes iguais e em linha é dissolvido.
 static func _arruma_no(w: Trabalho, id_no: String) -> void:
-	var A := w.andar()
+	var A := w.do_andar()
 	var ligados: Array = []
 	for t in A.get("trechos", []):
 		if String(t.de) == id_no or String(t.para) == id_no:
@@ -272,11 +272,11 @@ static func _arruma_no(w: Trabalho, id_no: String) -> void:
 	var muda_t1 := {"para": Y} if String(t1.de) == X else {"de": Y}
 	var desloca_t1 := 0.0 if String(t1.de) == X else L2
 	for ab in A.get("aberturas", []).duplicate():
-		var tr := String(ab.get("trecho", ""))
+		var do_trecho := String(ab.get("trecho", ""))
 		var d := float(ab.get("d", 0))
-		if tr == String(t1.id) and desloca_t1 != 0.0:
+		if do_trecho == String(t1.id) and desloca_t1 != 0.0:
 			w.faz(Operacoes.muda(w.dados, w.cam + ["aberturas", String(ab.id)], {"d": snappedf(d + desloca_t1, PASSO)}))
-		elif tr == String(t2.id):
+		elif do_trecho == String(t2.id):
 			var de_Y := L2 - d if String(t2.de) == id_no else d  # distância a partir de Y
 			var novo_d := (L1 + L2 - de_Y) if String(t1.de) == X else de_Y
 			w.faz(Operacoes.muda(w.dados, w.cam + ["aberturas", String(ab.id)], {"trecho": String(t1.id), "d": snappedf(novo_d, PASSO)}))
@@ -296,7 +296,7 @@ static func _lados(t: Dictionary, no_sentido: bool) -> Array:
 ## - ponto do registro em cima de parede nova: vai para dentro do cômodo;
 ## - dois registros no mesmo cômodo (parede apagada): fica o primeiro.
 static func _acerta_comodos(w: Trabalho, faces_antes: Array) -> void:
-	var A := w.andar()
+	var A := w.do_andar()
 	var depois := Planta.faces_do_andar(A)
 	var registros: Array = A.get("comodos", []).duplicate()
 	var dono_antes := {}  # índice da face antiga -> registro
@@ -394,11 +394,13 @@ class Trabalho:
 		dados["construcoes"] = d.get("construcoes", []).duplicate(true)
 		cam = andar
 
-	func andar() -> Dictionary:
+	func do_andar() -> Dictionary:
 		if cam.is_empty():
 			return {}
 		var a = Receita.resolver(dados, cam)
-		return a if typeof(a) == TYPE_DICTIONARY else {}
+		if typeof(a) == TYPE_DICTIONARY:
+			return a
+		return {}
 
 	func faz(op: Dictionary) -> void:
 		if op.is_empty():

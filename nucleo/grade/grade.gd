@@ -80,12 +80,12 @@ func distancia_casas(a: Vector2i, b: Vector2i) -> int:
 	var diag := mini(dx, dz)
 	var reto := maxi(dx, dz) - diag
 	if regra_diagonal == "1-2-1":
-		return reto + diag + diag / 2
+		return reto + diag + floori(diag / 2.0)
 	return reto + diag
 
 
-func metros(casas: float) -> float:
-	return casas * lado_m
+func metros(n_casas: float) -> float:
+	return n_casas * lado_m
 
 
 func casas(metros_: float) -> float:

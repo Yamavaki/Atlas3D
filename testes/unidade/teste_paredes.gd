@@ -25,11 +25,11 @@ func _sem_erros(dados: Dictionary, msg: String) -> void:
 # ---------------------------------------------------------------- emendas
 func teste_emenda_em_L_e_ponta_solta() -> void:
 	var nos := {"n1": Vector2(0, 0), "n2": Vector2(4, 0), "n3": Vector2(4, 3)}
-	var tr := [
+	var lista_t := [
 		{"id": "t1", "de": "n1", "para": "n2", "espessura_m": 0.2},
 		{"id": "t2", "de": "n2", "para": "n3", "espessura_m": 0.2},
 	]
-	var e := Emendas.calcular(nos, tr)
+	var e := Emendas.calcular(nos, lista_t)
 	var t1: Dictionary = e.trechos.t1
 	var t2: Dictionary = e.trechos.t2
 	perto_v2(t1.a[1], Vector2(3.9, 0.1), 1e-5, "canto de dentro do L")
@@ -44,7 +44,7 @@ func teste_emenda_em_L_e_ponta_solta() -> void:
 func teste_emendas_casa_de_4_comodos_sem_sobra_nem_fresta() -> void:
 	# casa 10 x 8 com uma parede em cada sentido cruzando no meio (cruz em 5,4 e quatro T)
 	var nos := {}
-	var tr: Array = []
+	var lista_t: Array = []
 	var P := {"a": Vector2(0, 0), "b": Vector2(5, 0), "c": Vector2(10, 0), "d": Vector2(10, 4), "e": Vector2(10, 8),
 		"f": Vector2(5, 8), "g": Vector2(0, 8), "h": Vector2(0, 4), "m": Vector2(5, 4)}
 	for k in P:
@@ -52,8 +52,8 @@ func teste_emendas_casa_de_4_comodos_sem_sobra_nem_fresta() -> void:
 	var lig := [["a", "b"], ["b", "c"], ["c", "d"], ["d", "e"], ["e", "f"], ["f", "g"], ["g", "h"], ["h", "a"],
 		["b", "m"], ["m", "f"], ["h", "m"], ["m", "d"]]
 	for i in lig.size():
-		tr.append({"id": "t%d" % i, "de": lig[i][0], "para": lig[i][1], "espessura_m": 0.2})
-	var e := Emendas.calcular(nos, tr)
+		lista_t.append({"id": "t%d" % i, "de": lig[i][0], "para": lig[i][1], "espessura_m": 0.2})
+	var e := Emendas.calcular(nos, lista_t)
 	var soma := 0.0
 	for id in e.trechos:
 		var ar := absf(Vetor2D.area(e.trechos[id].poli))
@@ -69,12 +69,12 @@ func teste_emendas_casa_de_4_comodos_sem_sobra_nem_fresta() -> void:
 func teste_emenda_diagonal_e_y() -> void:
 	# três paredes saindo do mesmo ponto a 0°, 45° e 180°: os cantos ficam nas linhas das faces
 	var nos := {"o": Vector2.ZERO, "x": Vector2(3, 0), "d": Vector2(3, 3), "w": Vector2(-3, 0)}
-	var tr := [
+	var lista_t := [
 		{"id": "t1", "de": "o", "para": "x", "espessura_m": 0.2},
 		{"id": "t2", "de": "o", "para": "d", "espessura_m": 0.2},
 		{"id": "t3", "de": "w", "para": "o", "espessura_m": 0.2},
 	]
-	var e := Emendas.calcular(nos, tr)
+	var e := Emendas.calcular(nos, lista_t)
 	var c: Vector2 = e.trechos.t1.a[0]  # canto entre 0° e 45°
 	perto(c.y, 0.1, 1e-5, "canto na face de cima da parede de 0°")
 	var n45 := Vector2(1, -1).normalized()
@@ -273,7 +273,7 @@ func teste_cinquenta_paredes_poucas_malhas() -> void:
 	var m := MalhaEstrutura.construir(dados.construcoes[0], {}, 4.5)
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0
 	print("    84 paredes e 36 cômodos montados em %.1f ms, %d superfícies" % [ms, m.pecas])
-	verdade(m.pecas < 84 / 2, "menos de uma chamada de desenho para cada duas paredes (%d)" % m.pecas)
+	verdade(m.pecas < 42, "menos de uma chamada de desenho para cada duas paredes (%d)" % m.pecas)
 	m.no.free()
 
 

@@ -33,17 +33,17 @@ static func calcular(p: Vector2, andar: Dictionary, grade: Grade, opc := {}) -> 
 	var no := EdicaoParedes.no_perto(A, p, raio)
 	if not no.is_empty():
 		return {"p": no.p, "tipo": "no", "id": no.id}
-	var tr := EdicaoParedes.trecho_perto(A, p, raio * 0.5)
+	var perto_t := EdicaoParedes.trecho_perto(A, p, raio * 0.5)
 	if na_grade:
 		var g := grade.encaixar(p, subdiv)
-		if not tr.is_empty():
+		if not perto_t.is_empty():
 			var na_linha := EdicaoParedes.trecho_perto(A, g, EdicaoParedes.TOL)
-			if na_linha.is_empty() or na_linha.id != tr.id:
-				return {"p": tr.p, "tipo": "trecho", "id": tr.id}
-			return {"p": g, "tipo": "trecho", "id": tr.id}
+			if na_linha.is_empty() or na_linha.id != perto_t.id:
+				return {"p": perto_t.p, "tipo": "trecho", "id": perto_t.id}
+			return {"p": g, "tipo": "trecho", "id": perto_t.id}
 		return {"p": g, "tipo": "grade", "id": ""}
-	if not tr.is_empty():
-		return {"p": tr.p, "tipo": "trecho", "id": tr.id}
+	if not perto_t.is_empty():
+		return {"p": perto_t.p, "tipo": "trecho", "id": perto_t.id}
 	return {"p": p, "tipo": "livre", "id": ""}
 
 
