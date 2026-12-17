@@ -4,13 +4,20 @@ extends FerramentaBase
 ## abrir e fechar porta. O caminho e o bloqueio vêm de Caminho e Bloqueios; aqui só se pede e se mostra.
 ## Entrada: mouse e teclas. Saída: EstadoMesa mudado (e a receita só para pôr ou tirar token).
 ##
-##   Clique no token: escolhe. Com um token escolhido, o mouse mostra o caminho e quantas casas custa;
+##   Clique no token: escolhe, e a tela passa a mostrar só o que ele vê (como no Foundry: o mestre vê
+##   tudo sem token escolhido). Com um token escolhido, o mouse mostra o caminho e quantas casas custa;
 ##   clique na casa para andar. Clique numa porta: abre ou fecha.
 ##   N: põe um token na casa do mouse.  Delete: tira o token escolhido.  Esc: solta o token.
 ##   L: põe uma tocha na casa do mouse (a luz não passa parede nem porta fechada).
-##   F: ver como o token escolhido (névoa: só o que ele vê) ou voltar para a visão do mestre.
+##   F: liga ou desliga "a visão segue o token escolhido" (desligado, o mestre vê tudo mesmo com token escolhido).
 
-var escolhido := ""  ## token escolhido
+## Token escolhido. Com seguir_visao, a névoa passa a ser a dele (EditorCena.ver_como).
+var escolhido := "":
+	set(v):
+		escolhido = v
+		if seguir_visao and editor and editor.historico:
+			editor.ver_como_token(v)
+var seguir_visao := true
 var caminho: Array[Vector2i] = []  ## caminho até a casa do mouse
 
 var _casa := Vector2i.ZERO  ## casa do mouse (grade do mundo)
@@ -37,7 +44,7 @@ func dica() -> String:
 		if editor.estado.tokens.is_empty():
 			return "N põe um token na casa do mouse"
 		return "Clique num token para escolher (N põe outro)"
-	return "Clique numa casa para andar · F vê como ele · Delete tira o token · Esc solta"
+	return "Clique numa casa para andar · Esc solta (volta a ver tudo) · F %s · Delete tira o token" % ("para de seguir a visão dele" if seguir_visao else "segue a visão dele")
 
 
 # ------------------------------------------------------------------ pedidos (também usados pelos testes)
@@ -119,7 +126,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				if _tem_casa:
 					por_tocha(_casa)
 			KEY_F:
-				editor.ver_como_token("" if editor.ver_como != "" else escolhido)
+				seguir_visao = not seguir_visao
+				editor.ver_como_token(escolhido if seguir_visao else "")
 			_:
 				return
 		_ao_mover()

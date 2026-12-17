@@ -1,7 +1,7 @@
 extends SceneTree
 ## Etapa 4: casa com dois tokens em cômodos diferentes e uma tocha.
 ##   godot --path . -s res://ferramentas/foto_visao.gd -- baixo /tmp/visao.png [mestre|token]
-## "token" mostra a névoa vista pelo 1º token; "mestre" mostra tudo (com a luz pintada no nível baixo).
+## "token" mostra a névoa vista pelo token escolhido; "mestre" mostra tudo (com a luz pintada no nível baixo).
 ## Precisa de tela (no servidor: xvfb-run).
 
 
@@ -52,8 +52,8 @@ func _initialize() -> void:
 	m.mover(Vector3(2.25, 0, 2.25))
 	m.tecla(KEY_N)
 	m.clicar(Vector3(3.75, 0, 4.5))  # abre a porta de baixo (o token vê o quarto de baixo)
-	if como == "token":
-		m.tecla(KEY_F)
+	if como == "mestre":
+		m.tecla(KEY_ESCAPE)  # solta o token: o mestre volta a ver tudo
 	m.mover(Vector3(20, 0, 20))
 	for i in 30:
 		await process_frame

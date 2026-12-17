@@ -15,8 +15,8 @@ personagens em pé sobre tokens (2.5D). Arquitetura: documento "Mesa 3D — arqu
   e quantas casas custa), clique na porta abre e fecha. Abrir porta e andar não entram no Desfazer nem no arquivo.
   Porta, janela e vão: clique sem arrastar escolhe; o painel muda modelo (simples, dupla, portão, janela alta),
   largura, altura, peitoril e folhas.
-  Etapa 4: no modo Jogar, F alterna "ver como o token escolhido" (névoa: só o que ele vê, o resto explorado fica
-  apagado) e a visão do mestre; L põe uma tocha. No nível baixo a luz das tochas é pintada e não passa parede.
+  Etapa 4: no modo Jogar, escolher um token mostra só o que ele vê (névoa; o explorado fica apagado), como no
+  Foundry; Esc solta e o mestre volta a ver tudo. F liga ou desliga essa troca automática. L põe uma tocha. No nível baixo a luz das tochas é pintada e não passa parede.
 - Rede (prova): no painel, uma cópia aperta Hospedar e a outra Entrar (127.0.0.1). No Godot: Depurar >
   Personalizar instâncias de execução, 2 instâncias, argumentos `--hospedar` numa e `--entrar 127.0.0.1` na outra.
   Sem tela: `godot --headless --path . -s res://ferramentas/prova_rede.gd -- mestre` (e `-- jogador` em outro terminal).
