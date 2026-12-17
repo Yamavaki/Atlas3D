@@ -118,7 +118,7 @@
 							"tipo": "quatro",
 							"base_m": 3,
 							"contorno": [[4.1, 12.1], [-0.1, 12.1], [-0.1, -0.1], [4.1, -0.1]],
-							"inclinacao_graus": 45.95
+							"inclinacoes": { "3": 63.13 }
 						}
 					],
 					"auto": true,

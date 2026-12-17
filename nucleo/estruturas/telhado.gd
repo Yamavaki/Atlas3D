@@ -13,6 +13,7 @@ extends RefCounted
 ##   {id, contorno: [[x, z], ...], base_m, tipo: "quatro"|"duas"|"meia"|"plano"|"cone"|"cupula"|
 ##    "mansarda"|"abobada", inclinacao_graus, beiral_m, perfil: "reta"|"mansarda"|"arco"|"sino",
 ##    altura_max_m (acima da base), oitoes: [lados], lado (meia-água), material,
+##    inclinacoes: {"lado": graus} (perfil reto: água com inclinação própria; a cumeeira sai do meio),
 ##    saia_m, saia_material ("" = a parede do andar; "vidro"): faixa em pé no contorno, de base - saia_m até
 ##    a base (lanternim, as bochechas da água-furtada)}
 ## Telhado na receita: {id, material, alas: [...], auto, chamines: [{id, p: [x, z], tam_m, altura_m}]}
@@ -277,13 +278,25 @@ static func _ala(a: Dictionary, faixas: int, mat_padrao: String) -> Ala:
 		if not i in aguas and tipo != "plano":
 			A.oitoes.append(i)
 	A.E = _com_beiral(A)
-	# regiões de cada água (onde ela é a mais perto) e a maior distância (cumeeira)
+	# peso de cada água: inclinação própria ("inclinacoes": {lado: graus}, só perfil reto e sem altura máxima)
+	# sobre a geral. Com pesos diferentes a cumeeira sai do meio (um lado mais em pé que o outro).
+	var peso := {}
+	var t_geral := tan(deg_to_rad(clampf(float(a.get("inclinacao_graus", INCLINACAO)), 10.0, 85.0)))
+	var perfil_reto := String(a.get("perfil", "reta")) == "reta" and not tipo in ["mansarda", "cupula", "abobada"] and not a.has("altura_max_m")
+	for i in aguas:
+		peso[i] = 1.0
+		var proprias: Dictionary = a.get("inclinacoes", {})
+		if perfil_reto and proprias.has(str(i)):
+			peso[i] = tan(deg_to_rad(clampf(float(proprias[str(i)]), 10.0, 85.0))) / t_geral
+	# regiões de cada água (onde ela é a mais baixa: peso × distância) e a maior distância (cumeeira)
 	var regioes := {}
 	for i in aguas:
 		var R := A.E
 		for j in aguas:
 			if j != i:
-				R = corta(R, A.n[i] - A.n[j], A.k[i] - A.k[j])
+				var wi := float(peso[i])
+				var wj := float(peso[j])
+				R = corta(R, A.n[i] * wi - A.n[j] * wj, A.k[i] * wi - A.k[j] * wj)
 		if absf(Vetor2D.area(R)) < MIN_AREA:
 			continue
 		regioes[i] = R
@@ -298,11 +311,12 @@ static func _ala(a: Dictionary, faixas: int, mat_padrao: String) -> Ala:
 		var R: PackedVector2Array = regioes[i]
 		var e := Vector2(A.n[i].y, -A.n[i].x)
 		var v0 := 0.0
+		var w := float(peso[i])
 		for f in A.nos.size() - 1:
 			var d0 := A.nos[f].x
 			var d1 := A.nos[f + 1].x
-			var h0 := A.nos[f].y
-			var h1 := A.nos[f + 1].y
+			var h0 := A.nos[f].y * w
+			var h1 := A.nos[f + 1].y * w
 			if d1 - d0 < 1e-5:
 				continue
 			var s := (h1 - h0) / (d1 - d0)

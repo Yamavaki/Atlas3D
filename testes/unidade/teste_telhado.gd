@@ -294,8 +294,8 @@ func teste_automatico_cumeeira_na_mesma_altura() -> void:
 
 
 func teste_automatico_L_rente_um_plano_so() -> void:
-	# L com a parede de fora reta (x = 0 nas duas alas): aquele lado do telhado é um plano só,
-	# então as duas alas mantêm a mesma inclinação (a cumeeira da estreita fica mais baixa)
+	# L com a parede de fora reta (x = 0 nas duas alas): aquele lado do telhado é um plano só (mesma
+	# inclinação geral nas duas alas)
 	var k := _auto([[0, 0, 10, 6], [0, 6, 4, 12]])
 	igual(k.alas.size(), 2, "duas alas")
 	if k.alas.size() < 2:
@@ -307,6 +307,14 @@ func teste_automatico_L_rente_um_plano_so() -> void:
 	var h1 := Telhado.altura_em(vis, Vector2(0.5, 3.0))
 	var h2 := Telhado.altura_em(vis, Vector2(0.5, 9.0))
 	perto(h1, h2, 0.02, "mesmo plano do lado da parede reta")
+	# e as cumeeiras se encontram: o outro lado da ala estreita fica mais em pé (cumeeira fora do meio)
+	var alturas := _cumeeiras(k)
+	perto(alturas[0], alturas[1], 0.02, "cumeeiras na mesma altura")
+	verdade(k.alas[1].has("inclinacoes"), "lado de dentro com inclinação própria")
+	# sem degrau: subindo pela parede reta, o telhado é um plano só até a cumeeira
+	var h3 := Telhado.altura_em(vis, Vector2(1.5, 9.0))
+	var h4 := Telhado.altura_em(vis, Vector2(1.5, 3.0))
+	perto(h3, h4, 0.02, "plano único também mais para dentro")
 
 
 func teste_telhado_sem_buraco() -> void:
