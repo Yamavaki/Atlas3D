@@ -109,22 +109,52 @@ static func alas_automaticas(c: Dictionary, opc := {}) -> Array:
 ## Cumeeira na mesma altura (pedido do Gustavo, 17/12): no mesmo andar, a ala mais estreita fica mais
 ## inclinada para a cumeeira dela chegar na altura da mais larga (a mais larga fica com "inclinacao").
 ## Altura da cumeeira de uma água reta = distância da beirada à cumeeira × tan(inclinação).
+## Exceção: ala com um lado na mesma linha do lado de outra ala (parede reta que passa pelas duas) fica com a
+## mesma inclinação, senão aquele lado do telhado vira dois planos com um degrau no meio.
 static func _mesma_cumeeira(alas: Array, inclinacao: float) -> void:
 	if alas.size() < 2:
 		return
 	var dist: Array[float] = []
+	var linhas: Array = []  # por ala: [[n, k, comprido]] de cada lado (n para fora, k = n·p)
 	var maior := 0.0
 	for ala: Dictionary in alas:
 		var A := Telhado._ala(ala, 1, "")
 		var d := A.d_topo if A else 0.0
 		dist.append(d)
 		maior = maxf(maior, d)
+		var ls: Array = []
+		if A:
+			var nl := A.P.size()
+			var maior_lado := 0
+			for i in nl:
+				if A.P[i].distance_to(A.P[(i + 1) % nl]) > A.P[maior_lado].distance_to(A.P[(maior_lado + 1) % nl]):
+					maior_lado = i
+			for i in A.n.size():
+				# "comprido" = lado paralelo ao maior (corre junto da cumeeira)
+				ls.append([A.n[i], A.k[i], absf(A.n[i].dot(A.n[maior_lado])) > 0.999])
+		linhas.append(ls)
 	if maior <= 0.01:
 		return
 	var h := maior * tan(deg_to_rad(inclinacao))
 	for i in alas.size():
-		if dist[i] > 0.01 and dist[i] < maior - 0.01:
-			alas[i]["inclinacao_graus"] = snappedf(minf(rad_to_deg(atan(h / dist[i])), MAX_INCLINACAO), 0.01)
+		if dist[i] <= 0.01 or dist[i] >= maior - 0.01 or _lado_alinhado(linhas, i):
+			continue
+		alas[i]["inclinacao_graus"] = snappedf(minf(rad_to_deg(atan(h / dist[i])), MAX_INCLINACAO), 0.01)
+
+
+## A ala i tem algum lado comprido (que corre junto da cumeeira) na mesma reta, e virado para o
+## mesmo lado, que um lado de outra ala? Ali a parede é reta e o telhado tem que ser um plano só.
+static func _lado_alinhado(linhas: Array, i: int) -> bool:
+	for li: Array in linhas[i]:
+		if not bool(li[2]):
+			continue
+		for j in linhas.size():
+			if j == i:
+				continue
+			for lj: Array in linhas[j]:
+				if (li[0] as Vector2).dot(lj[0]) > 0.999 and absf(float(li[1]) - float(lj[1])) < 0.02:
+					return true
+	return false
 
 
 ## Cômodos do andar que levam telhado (sem parede baixa por fora), espessura das paredes de fora e o

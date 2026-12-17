@@ -271,18 +271,57 @@ func teste_telhado_na_malha_no_corte_e_na_visao() -> void:
 	verdade(b.cruza_3d(Vector3(5, 10, 3), Vector3(5, 1.6, 3)), "de cima para dentro: barra")
 
 
-func teste_automatico_cumeeira_na_mesma_altura() -> void:
-	# L com alas de 6 m e 4 m de largura: a estreita fica mais inclinada e as cumeeiras se encontram
-	var k := _auto([[0, 0, 10, 6], [0, 6, 4, 12]])
-	igual(k.alas.size(), 2, "duas alas")
-	if k.alas.size() < 2:
-		return
+func _cumeeiras(k: Dictionary) -> Array[float]:
 	var alturas: Array[float] = []
 	for A in Telhado.alas_de(k.c.telhados[0]):
 		var h := 0.0
 		for no: Vector2 in A.nos:
 			h = maxf(h, no.y)
 		alturas.append(A.base + h)
+	return alturas
+
+
+func teste_automatico_cumeeira_na_mesma_altura() -> void:
+	# T com a ala estreita (4 m) no meio da larga (6 m): a estreita fica mais inclinada e as cumeeiras se encontram
+	var k := _auto([[0, 0, 10, 6], [3, 6, 7, 12]])
+	igual(k.alas.size(), 2, "duas alas")
+	if k.alas.size() < 2:
+		return
+	var alturas := _cumeeiras(k)
 	perto(alturas[0], alturas[1], 0.02, "cumeeiras na mesma altura")
 	var incl: Array = k.alas.map(func(a): return float(a.get("inclinacao_graus", Telhado.INCLINACAO)))
 	verdade(absf(float(incl[0]) - float(incl[1])) > 1.0, "inclinações diferentes (%s)" % str(incl))
+
+
+func teste_automatico_L_rente_um_plano_so() -> void:
+	# L com a parede de fora reta (x = 0 nas duas alas): aquele lado do telhado é um plano só,
+	# então as duas alas mantêm a mesma inclinação (a cumeeira da estreita fica mais baixa)
+	var k := _auto([[0, 0, 10, 6], [0, 6, 4, 12]])
+	igual(k.alas.size(), 2, "duas alas")
+	if k.alas.size() < 2:
+		return
+	var incl: Array = k.alas.map(func(a): return float(a.get("inclinacao_graus", Telhado.INCLINACAO)))
+	perto(float(incl[0]), float(incl[1]), 0.01, "mesma inclinação")
+	# o lado de fora (x = 0.5) tem a mesma altura subindo a parede inteira
+	var vis := Telhado.visiveis(Telhado.alas_de(k.c.telhados[0]))
+	var h1 := Telhado.altura_em(vis, Vector2(0.5, 3.0))
+	var h2 := Telhado.altura_em(vis, Vector2(0.5, 9.0))
+	perto(h1, h2, 0.02, "mesmo plano do lado da parede reta")
+
+
+func teste_telhado_sem_buraco() -> void:
+	# L do mapa do Gustavo que abria um buraco triangular no telhado
+	var k := _auto([[-13, -16, -4, -11], [-10, -11, -4, -7]])
+	var vis := Telhado.visiveis(Telhado.alas_de(k.c.telhados[0]))
+	var buracos := 0
+	var x := -12.9
+	while x < -4.0:
+		var z := -15.9
+		while z < -7.0:
+			var dentro := z < -11.0 or x > -10.0
+			if dentro and is_nan(Telhado.altura_em(vis, Vector2(x, z))):
+				buracos += 1
+			z += 0.25
+		x += 0.25
+	igual(buracos, 0, "nenhum ponto descoberto dentro da casa")
+

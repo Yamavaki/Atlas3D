@@ -406,8 +406,9 @@ static func _menos(polis: Array, S: PackedVector2Array) -> Array:
 		if not Vetor2D.caixa(v).intersects(cs):
 			saida.append(v)
 			continue
+		var cw := Geometry2D.is_polygon_clockwise(v)
 		var r := Geometry2D.clip_polygons(v, S)
-		if _tem_furo(r):
+		if _tem_furo(r, cw):
 			var cx := cs.get_center().x
 			var cv := Vetor2D.caixa(v, 1.0)
 			var esq := PackedVector2Array([cv.position, Vector2(cx, cv.position.y), Vector2(cx, cv.end.y), Vector2(cv.position.x, cv.end.y)])
@@ -417,20 +418,20 @@ static func _menos(polis: Array, S: PackedVector2Array) -> Array:
 				for m in Geometry2D.intersect_polygons(v, metade):
 					r.append_array(Geometry2D.clip_polygons(m, S))
 		for x: PackedVector2Array in r:
-			if absf(Vetor2D.area(x)) >= MIN_AREA and not _e_furo(x, r):
+			if absf(Vetor2D.area(x)) >= MIN_AREA and not _e_furo(x, cw):
 				saida.append(x)
 	return saida
 
 
-static func _tem_furo(r: Array) -> bool:
+static func _tem_furo(r: Array, cw: bool) -> bool:
 	for x: PackedVector2Array in r:
-		if _e_furo(x, r):
+		if _e_furo(x, cw):
 			return true
 	return false
 
 
-static func _e_furo(x: PackedVector2Array, r: Array) -> bool:
-	for y: PackedVector2Array in r:
-		if y != x and Geometry2D.is_point_in_polygon(x[0], y):
-			return true
-	return false
+## Furo devolvido pelo Geometry2D: gira ao contrário do polígono de fora (como diz a doc do clip_polygons).
+## (Antes se olhava se o 1º ponto caía dentro de outro pedaço: um ponto na borda do vizinho apagava um
+## pedaço inteiro do telhado.)
+static func _e_furo(x: PackedVector2Array, cw: bool) -> bool:
+	return Geometry2D.is_polygon_clockwise(x) != cw

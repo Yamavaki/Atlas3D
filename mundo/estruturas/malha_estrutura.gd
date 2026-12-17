@@ -63,7 +63,7 @@ static func construir(c: Dictionary, mats: Dictionary, pedaco_m: float, mat_padr
 				furos = furos + buracos.filter(func(B): return Vetor2D.caixa(B).intersects(Vetor2D.caixa(q.contorno)))
 			_plano(pisos, q.contorno, furos, PISO_Y, true, q.piso)
 			if de_cima:
-				_borda_laje(pisos, q.contorno, q.piso)
+				_borda_laje(pisos, q.contorno, q.piso, furos)
 				for B in furos.slice(q.furos.size()):
 					_borda_buraco(pisos, B, q.contorno, q.piso)
 			if not tem_cima:
@@ -406,7 +406,7 @@ const LAJE := 0.2  ## espessura da laje entre um andar e outro (m)
 
 ## Borda e fundo da laje de um cômodo do andar de cima: aparece no mezanino, na varanda e no balanço.
 ## Onde há parede embaixo, a borda fica escondida dentro dela (custa pouco e evita conta de vizinhança).
-static func _borda_laje(pac: Pacote, contorno: PackedVector2Array, mat: String) -> void:
+static func _borda_laje(pac: Pacote, contorno: PackedVector2Array, mat: String, furos: Array = []) -> void:
 	var sentido := _sentido(contorno)
 	for i in contorno.size():
 		var p := contorno[i]
@@ -415,8 +415,10 @@ static func _borda_laje(pac: Pacote, contorno: PackedVector2Array, mat: String) 
 			continue
 		var d := (q - p).normalized()
 		_parede(pac.st(pac.chave((p + q) * 0.5), mat), p, q, -LAJE, PISO_Y, Vector3(d.y, 0, -d.x) * sentido, 0.0)
+	# fundo da laje com os mesmos furos do piso (buraco da escada): sem isso o fundo tampava o buraco
 	var c := Vetor2D.caixa(contorno)
-	_tampa(pac.st(pac.chave(c.get_center()), mat), contorno, -LAJE, false)
+	for limpo in _sem_furos(contorno, furos, 0):
+		_tampa(pac.st(pac.chave(c.get_center()), mat), limpo, -LAJE, false)
 ## Buracos no piso deste andar: o contorno das escadas (de qualquer andar da construção) que chegam nele.
 static func _buracos_de_escada(c: Dictionary, a: Dictionary) -> Array:
 	var saida: Array = []
