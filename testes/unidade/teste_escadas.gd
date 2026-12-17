@@ -334,3 +334,32 @@ func teste_escada_que_bate_na_parede_sai_de_lado() -> void:
 	verdade(not anda.is_empty(), "anda no andar de cima depois de subir")
 	var desce := Caminho.achar_andares(b, g, Vector2i(6, 1), 3.0, Vector2i(6, 1), 0.0)
 	verdade(not desce.is_empty(), "e desce de volta")
+
+
+func _em_algum(polis: Array, p: Vector2) -> bool:
+	for P in polis:
+		if Geometry2D.is_point_in_polygon(p, P):
+			return true
+	return false
+
+
+## Pedido do Gustavo: do andar de cima se vê o de baixo pelo vão (escada, mezanino), sem apagar tudo.
+func teste_nevoa_entre_andares_pelo_vao() -> void:
+	var s: Dictionary = Sobrado.montar()
+	var b := Bloqueios.da_receita(s.dados)
+	# no mezanino, olhando para o vazio: vê o salão embaixo, não o que está debaixo do próprio piso
+	var o := Vector2(3, 2.5)
+	var vis := Visao.poligono(b, o, 24.0, Bloqueios.VISAO, 3.0)
+	var r := Visao.entre_andares(b, o, 3.0, 24.0, vis, [0.0])
+	var baixo: Array = r.get(0.0, [])
+	verdade(_em_algum(baixo, Vector2(3, 6)), "do mezanino vê o salão pelo vazio")
+	verdade(not _em_algum(baixo, Vector2(3, 1)), "não vê debaixo do próprio piso")
+	verdade(not _em_algum(baixo, Vector2(8, 6)), "não vê o cômodo fechado de baixo")
+	# do salão, olhando para cima pelo vazio: vê o ar do vazio, não o quarto fechado de cima
+	var o2 := Vector2(3, 6)
+	var vis2 := Visao.poligono(b, o2, 24.0, Bloqueios.VISAO, 0.0)
+	var cima: Array = Visao.entre_andares(b, o2, 0.0, 24.0, vis2, [3.0]).get(3.0, [])
+	verdade(_em_algum(cima, Vector2(3, 4)), "do salão vê o vazio de cima")
+	verdade(not _em_algum(cima, Vector2(8, 2)), "não vê o quarto fechado de cima")
+	# no chão (andar mais baixo) não há nada embaixo
+	verdade(Visao.entre_andares(b, o2, 0.0, 24.0, vis2, [-3.0]).get(-3.0, []).is_empty(), "chão não tem vão")

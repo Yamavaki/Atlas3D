@@ -80,3 +80,145 @@ static func ve_entre(bl: Bloqueios, a: Vector2, cota_a: float, b: Vector2, cota_
 	if bl == null:
 		return true
 	return not bl.cruza_3d(Vector3(a.x, cota_a + olho, a.y), Vector3(b.x, cota_b + olho, b.y))
+
+
+## O que o olho do token (no andar "cota", "olho" m acima do piso) vê nos outros andares pelos vãos: o
+## buraco da escada, o vazio do mezanino, e fora da casa (janela, varanda). Entrada: o polígono de visão do
+## próprio andar (poligono(...)) e as cotas dos andares que interessam. Saída: {cota: [polígonos]} (mundo),
+## cada polígono simples; juntos são o que se vê daquele andar.
+##
+## Conta por projeção a partir do olho: a reta que passa pelo vão na altura da laje e desce (ou sobe) até o
+## andar alvo cai numa homotetia do vão, com centro no olho. Os pisos (com os furos) dos andares do meio e os
+## panos de telhado entre o olho e o alvo tapam; no andar alvo, as paredes dele cortam (polígono de visão
+## dali, a partir do vão).
+static func entre_andares(bl: Bloqueios, origem: Vector2, cota: float, alcance: float, proprio: PackedVector2Array, alvos: Array, olho := 1.6) -> Dictionary:
+	var saida := {}
+	if bl == null or proprio.size() < 3:
+		return saida
+	var E := cota + olho
+	var niv := bl.niveis()
+	for alvo in alvos:
+		var L := float(alvo)
+		if absf(L - cota) < 0.05:
+			continue
+		var abaixo := L < cota
+		# r: altura de referência (a laje por onde se olha); pecas: o que se vê dela (no plano de r)
+		var r := cota
+		var entrada := L  # altura em que a reta entra no espaço do andar alvo
+		if abaixo:
+			if bl.e_chao(cota):
+				saida[L] = []
+				continue
+			for m in niv:
+				if float(m) > L + 0.05:
+					entrada = float(m)
+					break
+		else:
+			r = INF
+			for m in niv:
+				if float(m) > cota + 0.05:
+					r = minf(r, float(m))
+			if r == INF:
+				continue
+		var pecas: Array = [proprio]
+		for m in niv:
+			var mf := float(m)
+			# lajes no caminho: a de referência e as do meio (abaixo: (L, cota]; acima: [r, L))
+			var no_meio := (mf > L + 0.05 and mf < cota + 0.05) if abaixo else (mf > r - 0.05 and mf < L - 0.05)
+			if not no_meio:
+				continue
+			if bl.e_chao(mf):
+				continue  # chão de outra casa (no morro): não tem laje fora dela
+			pecas = _menos_pisos(pecas, bl.pisos_em(mf), origem, (E - r) / (E - mf))
+		# telhados entre o olho e o alvo
+		var lo := minf(E, L + 0.5)
+		var hi := maxf(E, L + 0.5)
+		for tl in bl.telhados:
+			var tira: Array = []
+			for pg in tl.get("pegadas", []):
+				var ym := (float(pg.y0) + float(pg.y1)) * 0.5
+				if ym > lo and ym < hi and absf(E - ym) > 0.05:
+					tira.append({"poli": _hom(pg.poli, origem, (E - r) / (E - ym)), "furos": []})
+			if not tira.is_empty():
+				pecas = _menos_pisos(pecas, tira, origem, 1.0)
+		var f_alvo := (E - (L + 0.5)) / (E - r)
+		var f_entra := (E - entrada) / (E - r)
+		var res: Array = []
+		for pc: PackedVector2Array in pecas:
+			if pc.size() < 3:
+				continue
+			var no_alvo := _hom(pc, origem, f_alvo)
+			var ent := _hom(pc, origem, f_entra)
+			# paredes do andar alvo: vê-se o que a visão dali alcança a partir de baixo do olho ou do meio do vão
+			var de: Array[Vector2] = [origem]
+			var c := Vector2.ZERO
+			for q in ent:
+				c += q
+			c /= ent.size()
+			if Geometry2D.is_point_in_polygon(c, ent) and c.distance_to(origem) > 0.3:
+				de.append(c)
+			for d in de:
+				var dali := poligono(bl, d, alcance * maxf(1.0, absf(f_alvo)) + 2.0, Bloqueios.VISAO, L)
+				for x in Geometry2D.intersect_polygons(no_alvo, dali):
+					if x.size() >= 3:
+						res.append(x)
+		saida[L] = res
+	return saida
+
+
+## Homotetia: cada ponto vai para o + (p - o) * f.
+static func _hom(P: PackedVector2Array, o: Vector2, f: float) -> PackedVector2Array:
+	var Q := PackedVector2Array()
+	Q.resize(P.size())
+	for i in P.size():
+		Q[i] = o + (P[i] - o) * f
+	return Q
+
+
+## Tira das peças os pisos (cada um com os seus furos, que voltam), levados ao plano de referência pela
+## homotetia f. Peças continuam simples (sem furo): se um piso cair inteiro dentro, a peça é partida antes.
+static func _menos_pisos(pecas: Array, pisos: Array, o: Vector2, f: float) -> Array:
+	for pz in pisos:
+		var P := _hom(pz.poli, o, f) if not is_equal_approx(f, 1.0) else PackedVector2Array(pz.poli)
+		var novas: Array = []
+		for pc: PackedVector2Array in pecas:
+			novas.append_array(_menos_um(pc, P, 0))
+			var cw := Geometry2D.is_polygon_clockwise(pc)
+			for fu in pz.get("furos", []):
+				var F := _hom(fu, o, f) if not is_equal_approx(f, 1.0) else PackedVector2Array(fu)
+				# só a parte do furo que cai neste piso (o furo da escada vem repetido em todos os cômodos)
+				for FP in Geometry2D.intersect_polygons(F, P):
+					for x in Geometry2D.intersect_polygons(pc, FP):
+						if x.size() >= 3 and Geometry2D.is_polygon_clockwise(x) == cw:
+							novas.append(x)
+		pecas = novas
+	return pecas
+
+
+static func _menos_um(a: PackedVector2Array, b: PackedVector2Array, prof: int) -> Array:
+	var r := Geometry2D.clip_polygons(a, b)
+	var cw := Geometry2D.is_polygon_clockwise(a)
+	var tem_furo := false
+	for x in r:
+		if Geometry2D.is_polygon_clockwise(x) != cw:
+			tem_furo = true
+	if not tem_furo:
+		return r.filter(func(x: PackedVector2Array) -> bool: return x.size() >= 3)
+	if prof >= 4:
+		return r.filter(func(x: PackedVector2Array) -> bool: return x.size() >= 3 and Geometry2D.is_polygon_clockwise(x) == cw)
+	# o piso caiu inteiro dentro da peça: parte a peça numa linha que passa pelo meio do piso e tira de cada metade
+	var cx := Vetor2D.caixa(a).grow(1.0)
+	var meio := 0.0
+	for q in b:
+		meio += q.x
+	meio /= b.size()
+	var saida: Array = []
+	for lado in [Rect2(cx.position, Vector2(meio - cx.position.x, cx.size.y)), Rect2(Vector2(meio, cx.position.y), Vector2(cx.end.x - meio, cx.size.y))]:
+		var R: Rect2 = lado
+		var ret := PackedVector2Array([R.position, Vector2(R.end.x, R.position.y), R.end, Vector2(R.position.x, R.end.y)])
+		if Geometry2D.is_polygon_clockwise(ret) != cw:
+			ret.reverse()
+		for metade in Geometry2D.intersect_polygons(a, ret):
+			if metade.size() >= 3:
+				saida.append_array(_menos_um(metade, b, prof + 1))
+	return saida

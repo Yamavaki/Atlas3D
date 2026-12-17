@@ -33,7 +33,8 @@ var _baldes := {}
 var _pisos := {}
 var _chao := {}  ## cotas que são chão
 ## Panos de telhado para a linha de visão 3D: [{inv: Transform2D (mundo -> construção), y: altura da
-## construção, caixa: Rect2 (mundo), pecas: Telhado.pecas}] por telhado.
+## construção, caixa: Rect2 (mundo), pecas: Telhado.pecas, pegadas: [{poli (mundo), y0, y1 (altura, mundo)}]}]
+## por telhado. As pegadas servem para a névoa entre andares (o telhado tapa a vista de cima e de baixo).
 var telhados: Array = []
 
 
@@ -62,15 +63,34 @@ static func da_receita(dados: Dictionary, portas_abertas := {}) -> Bloqueios:
 			if pecas.is_empty():
 				continue
 			var caixa := Rect2()
+			var pegadas: Array = []
 			for k in pecas.size():
-				var cx := Vetor2D.caixa(xf * PackedVector2Array(pecas[k].poli))
+				var Pm: PackedVector2Array = xf * PackedVector2Array(pecas[k].poli)
+				var cx := Vetor2D.caixa(Pm)
 				caixa = cx if k == 0 else caixa.merge(cx)
-			bl.telhados.append({"inv": xf.affine_inverse(), "y": float(pos[1]), "caixa": caixa, "pecas": pecas})
+				var y0 := INF
+				var y1 := -INF
+				for q: Vector2 in pecas[k].poli:
+					var h := float(pos[1]) + Telhado.altura_plano(pecas[k].plano, q)
+					y0 = minf(y0, h)
+					y1 = maxf(y1, h)
+				pegadas.append({"poli": Pm, "y0": y0, "y1": y1})
+			bl.telhados.append({"inv": xf.affine_inverse(), "y": float(pos[1]), "caixa": caixa, "pecas": pecas, "pegadas": pegadas})
 	return bl
 
 
 static func _chave_cota(cota: float) -> int:
 	return roundi(cota * 10.0)
+
+
+## A cota é chão (o andar mais baixo de alguma construção: pisa-se em qualquer lugar)?
+func e_chao(cota: float) -> bool:
+	return _chao.has(_chave_cota(cota)) or (_pisos.is_empty() and absf(cota) < 0.05)
+
+
+## Pisos de um andar de cima: [{caixa, poli, furos}] (mundo). Vazio para chão ou cota sem andar.
+func pisos_em(cota: float) -> Array:
+	return _pisos.get(_chave_cota(cota), [])
 
 
 ## As cotas (m) em que há andar, da mais baixa à mais alta.

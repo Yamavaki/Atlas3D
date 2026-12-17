@@ -10,6 +10,19 @@ uniform sampler2D tex_visivel : filter_linear;
 uniform sampler2D tex_explorado : filter_linear;
 uniform sampler2D tex_luz : filter_linear;
 uniform sampler2D tex_coberto : filter_linear;
+// névoa entre andares: camada 0 = andar do token; 1 a 3 = outros andares vistos pelos vãos. Cada pixel usa a
+// camada cuja faixa de altura (y do mundo) o contém; fora de todas, fica escuro.
+uniform sampler2D tex_visivel1 : filter_linear;
+uniform sampler2D tex_explorado1 : filter_linear;
+uniform sampler2D tex_visivel2 : filter_linear;
+uniform sampler2D tex_explorado2 : filter_linear;
+uniform sampler2D tex_visivel3 : filter_linear;
+uniform sampler2D tex_explorado3 : filter_linear;
+uniform int camadas = 1;
+uniform vec2 faixa0 = vec2(-1.0e5, 1.0e5);
+uniform vec2 faixa1 = vec2(0.0);
+uniform vec2 faixa2 = vec2(0.0);
+uniform vec2 faixa3 = vec2(0.0);
 uniform vec2 origem = vec2(0.0);
 uniform vec2 tamanho = vec2(1.0);
 uniform bool com_nevoa = false;
@@ -57,8 +70,24 @@ void fragment() {
 	}
 	cor *= fator;
 	if (com_nevoa) {
-		float v = texture(tex_visivel, uv).r * dentro;
-		float e = texture(tex_explorado, uv).r * dentro;
+		float y = mundo.y;
+		float v = 0.0;
+		float e = 0.0;
+		if (y >= faixa0.x && y < faixa0.y) {
+			v = texture(tex_visivel, uv).r;
+			e = texture(tex_explorado, uv).r;
+		} else if (camadas > 1 && y >= faixa1.x && y < faixa1.y) {
+			v = texture(tex_visivel1, uv).r;
+			e = texture(tex_explorado1, uv).r;
+		} else if (camadas > 2 && y >= faixa2.x && y < faixa2.y) {
+			v = texture(tex_visivel2, uv).r;
+			e = texture(tex_explorado2, uv).r;
+		} else if (camadas > 3 && y >= faixa3.x && y < faixa3.y) {
+			v = texture(tex_visivel3, uv).r;
+			e = texture(tex_explorado3, uv).r;
+		}
+		v *= dentro;
+		e *= dentro;
 		vec3 cinza = vec3(dot(cor, vec3(0.3, 0.59, 0.11))) * explorado_cor * explorado_brilho;
 		cor = mix(cinza * e, cor, v);
 	}

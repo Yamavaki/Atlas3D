@@ -22,8 +22,10 @@ var _sujo := true
 var _luz_suja := true
 var _luz_andar := NAN  ## andar (cota) da luz pintada que está na textura
 var _altura_vista := NAN
-var _explorados := {}  ## cota*10 -> explorado guardado de cada andar
+var _explorados := {}  ## cota*10 -> explorado de cada andar (Image L8); o do andar do token fica na Nevoa
 var _andar_nevoa := 0
+var _bl: Bloqueios
+const CAMADAS := 4  ## andar do token + até 3 outros vistos pelos vãos (texturas no shader)
 
 
 func _ready() -> void:
@@ -124,8 +126,12 @@ func refazer() -> void:
 		nevoa.ver([poligono_visao])
 		_subir("visivel", nevoa.imagem_visivel())
 		_subir("explorado", nevoa.imagem_explorado())
+		_outros_andares(bl, centro, andar, _visao_m(quem))
 	else:
 		poligono_visao = PackedVector2Array()
+		nevoa.camadas = []
+		_mat.set_shader_parameter("camadas", 1)
+	_bl = bl
 	_esconder_tokens(quem)
 	_mat.set_shader_parameter("com_nevoa", com_nevoa)
 	_mat.set_shader_parameter("com_luz", com_luz)
@@ -189,18 +195,64 @@ func _acertar_grade(dados: Dictionary) -> void:
 
 
 ## Cada andar guarda o seu explorado: subir a escada mostra o andar de cima ainda escondido,
-## e descer de novo devolve o que já tinha sido visto embaixo.
+## e descer de novo devolve o que já tinha sido visto embaixo (ou pelo vão, de cima).
 func _trocar_andar_nevoa(cota: float) -> void:
 	var k := roundi(cota * 10.0)
 	if k == _andar_nevoa:
 		return
-	_explorados[_andar_nevoa] = nevoa.explorado.duplicate()
-	var guardado: PackedByteArray = _explorados.get(k, PackedByteArray())
-	if guardado.size() == nevoa.explorado.size():
-		nevoa.explorado = guardado
+	_explorados[_andar_nevoa] = Image.create_from_data(nevoa.largura, nevoa.altura, false, Image.FORMAT_L8, nevoa.explorado)
+	var guardado: Image = _explorados.get(k)
+	if guardado and guardado.get_width() == nevoa.largura and guardado.get_height() == nevoa.altura:
+		nevoa.explorado = guardado.get_data()
 	else:
 		nevoa.explorado.fill(0)
+	_explorados.erase(k)
 	_andar_nevoa = k
+
+
+## Os outros andares que o token vê pelos vãos (escada, mezanino, janela para fora): até 3 camadas, as mais
+## perto do andar dele. O shader escolhe a camada pela altura de cada pixel (faixa de cada andar).
+func _outros_andares(bl: Bloqueios, centro: Vector2, andar: float, alcance: float) -> void:
+	var niv := bl.niveis()
+	var outros: Array = niv.filter(func(n): return absf(float(n) - andar) > 0.05)
+	outros.sort_custom(func(a, b): return absf(float(a) - andar) < absf(float(b) - andar))
+	outros = outros.slice(0, CAMADAS - 1)
+	var vistos := Visao.entre_andares(bl, centro, andar, alcance, poligono_visao, outros)
+	var antigas := {}
+	for c in nevoa.camadas:
+		antigas[roundi(float(c.cota) * 10.0)] = c
+	nevoa.camadas = []
+	_mat.set_shader_parameter("faixa0", _faixa(niv, andar))
+	for i in range(1, CAMADAS):
+		if i - 1 >= outros.size():
+			continue
+		var L := float(outros[i - 1])
+		var k := roundi(L * 10.0)
+		var c: Dictionary = antigas.get(k, {})
+		if c.is_empty() or (c.vis as Image).get_width() != nevoa.largura or (c.vis as Image).get_height() != nevoa.altura:
+			var ex: Image = _explorados.get(k)
+			if ex == null or ex.get_width() != nevoa.largura or ex.get_height() != nevoa.altura:
+				ex = nevoa.imagem_vazia()
+			c = {"cota": L, "vis": nevoa.imagem_vazia(), "exp": ex}
+		nevoa.ver_camada(c.vis, c.exp, vistos.get(L, []))
+		_explorados[k] = c.exp
+		nevoa.camadas.append(c)
+		_subir("visivel%d" % i, c.vis)
+		_subir("explorado%d" % i, c.exp)
+		_mat.set_shader_parameter("faixa%d" % i, _faixa(niv, L))
+	_mat.set_shader_parameter("camadas", 1 + nevoa.camadas.size())
+
+
+## Alturas (mundo) dos pixels que contam como do andar L: do piso dele até pouco antes do piso de cima.
+static func _faixa(niv: Array, L: float) -> Vector2:
+	var i := niv.find(L)
+	if i < 0:
+		for j in niv.size():
+			if absf(float(niv[j]) - L) < 0.05:
+				i = j
+	var lo := -1.0e5 if i <= 0 else L - 0.1
+	var hi := 1.0e5 if i < 0 or i >= niv.size() - 1 else float(niv[i + 1]) - 0.1
+	return Vector2(lo, hi)
 
 
 func _visao_m(id: String) -> float:
@@ -222,8 +274,11 @@ func _esconder_tokens(quem: String) -> void:
 			no.visible = no_corte
 		else:
 			var tk: Dictionary = editor.estado.tokens[id]
-			var mesmo_andar := absf(float(tk.cota) - float(editor.estado.tokens[quem].cota)) < 0.5
-			no.visible = no_corte and mesmo_andar and nevoa.visivel_em(g.centro(tk.casa, int(tk.tamanho)))
+			var p := g.centro(tk.casa, int(tk.tamanho))
+			var dele := _bl.andar_de(float(tk.cota)) if _bl else float(tk.cota)
+			var meu := _bl.andar_de(float(editor.estado.tokens[quem].cota)) if _bl else float(editor.estado.tokens[quem].cota)
+			var visto := nevoa.visivel_em(p) if absf(dele - meu) < 0.05 else nevoa.visivel_na_camada(dele, p)
+			no.visible = no_corte and visto
 
 
 func _subir(nome: String, img: Image) -> void:

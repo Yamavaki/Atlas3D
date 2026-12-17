@@ -19,6 +19,9 @@ var visivel := PackedByteArray()
 var explorado := PackedByteArray()
 var luz := PackedByteArray()
 var coberto := PackedByteArray()
+## Outros andares que o token vê pelos vãos (Visao.entre_andares): [{cota, vis: Image, exp: Image}] (L8, do
+## mesmo tamanho). Pintados com Image.fill_rect por faixa: rápido mesmo com o vão projetado ficando grande.
+var camadas: Array = []
 
 
 ## Grade que cobre a caixa (com folga), com o texel mais fino que cabe em LADO_MAX.
@@ -55,6 +58,29 @@ func ver(poligonos: Array) -> void:
 		_preencher(poli, func(i: int, _p: Vector2) -> void:
 			visivel[i] = 255
 			explorado[i] = 255)
+
+
+## Pinta uma camada de outro andar: vis = só o de agora; expl (o explorado daquele andar) soma.
+func ver_camada(vis: Image, expl: Image, poligonos: Array) -> void:
+	vis.fill(Color.BLACK)
+	for poli in poligonos:
+		for f in _faixas(poli):
+			var r := Rect2i(f.y, f.x, f.z - f.y + 1, 1)
+			vis.fill_rect(r, Color.WHITE)
+			expl.fill_rect(r, Color.WHITE)
+
+
+func imagem_vazia() -> Image:
+	return Image.create_empty(largura, altura, false, Image.FORMAT_L8)
+
+
+## Visível agora no andar "cota" (camada 0 = o andar do token, nas outras pelos vãos)?
+func visivel_na_camada(cota: float, p: Vector2) -> bool:
+	for c in camadas:
+		if absf(float(c.cota) - cota) < 0.05:
+			var t := texel(p)
+			return _dentro(t) and (c.vis as Image).get_pixel(t.x, t.y).r > 0.5
+	return false
 
 
 func esquecer() -> void:
@@ -115,6 +141,34 @@ func imagem_luz() -> Image:
 
 func _dentro(t: Vector2i) -> bool:
 	return t.x >= 0 and t.y >= 0 and t.x < largura and t.y < altura
+
+
+## Faixas de texels dentro do polígono: [Vector3i(linha, x0, x1)].
+func _faixas(poli: PackedVector2Array) -> Array[Vector3i]:
+	var saida: Array[Vector3i] = []
+	var n := poli.size()
+	if n < 3:
+		return saida
+	var caixa := Rect2(poli[0], Vector2.ZERO)
+	for p in poli:
+		caixa = caixa.expand(p)
+	var y0 := maxi(0, floori((caixa.position.y - origem.y) / passo))
+	var y1 := mini(altura - 1, ceili((caixa.end.y - origem.y) / passo))
+	for ty in range(y0, y1 + 1):
+		var z := origem.y + (ty + 0.5) * passo
+		var cortes: Array[float] = []
+		for k in n:
+			var a := poli[k]
+			var b := poli[(k + 1) % n]
+			if (a.y <= z and b.y > z) or (b.y <= z and a.y > z):
+				cortes.append(a.x + (z - a.y) / (b.y - a.y) * (b.x - a.x))
+		cortes.sort()
+		for c in range(0, cortes.size() - 1, 2):
+			var x0 := maxi(0, ceili((cortes[c] - origem.x) / passo - 0.5))
+			var x1 := mini(largura - 1, floori((cortes[c + 1] - origem.x) / passo - 0.5))
+			if x1 >= x0:
+				saida.append(Vector3i(ty, x0, x1))
+	return saida
 
 
 ## Chama faz(índice, centro do texel) para cada texel cujo centro está dentro do polígono.
