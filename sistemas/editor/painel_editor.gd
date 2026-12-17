@@ -503,8 +503,11 @@ func _mudar_hmax(x: float) -> void:
 func _atualizar_andar() -> void:
 	var n := EdicaoAndares.numero(editor.dados, editor.andar) if editor.andar.size() >= 4 else [0, 0]
 	_andar_rotulo.text = "%d de %d" % n if n[1] > 0 else "—"
-	_descer.disabled = n[0] <= 1
-	_subir.disabled = n[0] >= n[1]
+	if editor.vendo_telhado:
+		_andar_rotulo.text = "Telhado"
+	_descer.disabled = n[0] <= 1 and not editor.vendo_telhado
+	_subir.disabled = editor.vendo_telhado or n[1] == 0
+	_subir.tooltip_text = "Andar de cima (PageUp); do último, sobe para o telhado"
 	_apagar_andar.disabled = n[1] < 2
 	var a = Receita.resolver(editor.dados, editor.andar) if editor.andar.size() >= 4 else null
 	_pe.editable = typeof(a) == TYPE_DICTIONARY

@@ -1,6 +1,7 @@
 class_name FerramentaTelhado
 extends FerramentaBase
-## Modo Telhado (Y): telhado à mão, ala por ala (o automático continua no botão do painel).
+## Modo Telhado (Y): telhado à mão, ala por ala (o automático continua no botão do painel). Subir (PageUp)
+## no último andar vai para o "andar" do telhado: a casa aparece inteira e o modo passa para este.
 ##   Clique numa ala: escolhe; o painel muda tipo, inclinação, beiral, perfil, altura máxima e base.
 ##   Com uma ala escolhida, clique perto de um lado dela: troca entre água (o telhado sobe dali) e oitão.
 ##   Arraste no chão do andar ativo: ala nova em cima dele, apoiada no topo das paredes (telhado num andar
@@ -47,6 +48,8 @@ func dica() -> String:
 		return "Ala escolhida: mude no painel · clique num lado dela troca água/oitão · Delete tira · Esc solta"
 	if not _sob.is_empty():
 		return "Clique para escolher esta ala"
+	if editor.vendo_telhado and _construcao().get("telhados", []).is_empty():
+		return "Telhado vazio: Telhado > Automático no painel, ou arraste para fazer uma ala"
 	return "Arraste no chão para uma ala nova em cima deste andar · clique numa ala para escolher · D pátio descoberto"
 
 

@@ -519,3 +519,41 @@ func teste_agua_furtada_lanternim_e_chamine() -> void:
 	verdade(no != null and not no.find_children("Telhado_*", "Node3D", true, false).is_empty(), "malha do telhado montada")
 	if no:
 		no.free()
+
+
+## Pedido do Gustavo: o telhado é o último andar da casa. Subir (PageUp) no andar mais alto vai para o
+## telhado (aparece, modo Telhado); Descer volta e o telhado some de novo.
+func teste_subir_para_o_telhado() -> void:
+	const ARQ := "user://teste_subir_telhado.json"
+	if FileAccess.file_exists(ARQ):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(ARQ))
+	var cena: Node = load("res://cenas/editor_paredes.tscn").instantiate()
+	var ed: EditorCena = cena.get_node("Editor")
+	ed.arquivo = ARQ
+	arvore.root.add_child(cena)
+	ed.abrir()
+	var cam: CameraMesa = cena.get_node("Camera")
+	cam.centralizar(Vector3(5, 0, 4))
+	cam._atualizar(1.0)
+	var m := MouseSimulado.new(arvore.root)
+	ed.mudar_grade(1.0)
+	m.tecla(KEY_R)
+	m.arrastar(Vector3(0, 0, 0), Vector3(10, 0, 8))
+	verdade(ed.telhado_automatico(), "telhado automático")
+	ed.ver_tudo = false
+	var cm: ConstrutorMapa = cena.get_node("Construtor")
+	var tel := func() -> Node3D:
+		var lista := cm.find_children("Telhado_*", "Node3D", true, false)
+		return lista[0] if not lista.is_empty() else null
+	verdade(tel.call() != null and bool((tel.call() as Node3D).get_meta("cortado", false)), "no térreo o telhado não aparece")
+	m.tecla(KEY_PAGEUP)
+	verdade(ed.vendo_telhado, "PageUp no último andar: telhado")
+	igual(ed.modo, "telhado", "passa para o modo Telhado")
+	perto(ed.altura_ativa(), 3.0, 1e-3, "altura ativa no topo das paredes")
+	verdade(not bool((tel.call() as Node3D).get_meta("cortado", true)), "no telhado ele aparece")
+	verdade(not ed.trocar_andar(1), "acima do telhado não há nada")
+	m.tecla(KEY_PAGEDOWN)
+	verdade(not ed.vendo_telhado, "PageDown volta ao andar")
+	perto(ed.altura_ativa(), 0.0, 1e-3, "altura do térreo")
+	verdade(bool((tel.call() as Node3D).get_meta("cortado", false)), "o telhado some de novo")
+	cena.queue_free()

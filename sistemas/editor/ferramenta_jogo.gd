@@ -72,8 +72,12 @@ func andar_ate(casa: Vector2i, cota := NAN) -> bool:
 	_caminho_para = Vector2i(1 << 30, 0)
 	caminho = []
 	cotas = []
-	if seguir_visao:  # subiu ou desceu: a vista acompanha (em cima do telhado, o último andar embaixo)
-		editor.ir_para_cota(editor.bloqueios().andar_do_token(editor.grade.centro(r.casas[-1]), float(r.cotas[-1])))
+	if seguir_visao:  # subiu ou desceu: a vista acompanha (em cima do telhado: o "andar" do telhado)
+		var fim: Vector2 = editor.grade.centro(r.casas[-1])
+		var bl := editor.bloqueios()
+		editor.ir_para_cota(bl.andar_do_token(fim, float(r.cotas[-1])))
+		if bl.no_telhado(fim, float(r.cotas[-1])):
+			editor.ir_para_telhado()
 	return true
 
 

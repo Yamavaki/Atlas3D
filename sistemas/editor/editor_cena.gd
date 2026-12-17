@@ -37,7 +37,12 @@ var andar: Array = []:
 		if v == andar:
 			return
 		andar = v
+		vendo_telhado = false
 		_atualizar_andar()
+## O telhado é o último "andar" da casa: Subir no andar mais alto vai para ele (PageUp). A casa aparece
+## inteira, com o telhado, e a altura ativa (grade, câmera) fica no topo das paredes. O andar de desenho
+## continua sendo o mais alto (é nele que a ala nova se apoia).
+var vendo_telhado := false
 var sujo := false  ## há mudança ainda não gravada
 var caminho_atual := ""
 var modo := "parede"
@@ -166,13 +171,40 @@ func altura_ativa() -> float:
 func trocar_andar(passo: int) -> bool:
 	if historico == null or andar.is_empty():
 		return false
+	if vendo_telhado:
+		if passo > 0:
+			return false
+		cancelar.emit()  # descer do telhado: volta ao andar mais alto
+		vendo_telhado = false
+		_atualizar_andar()
+		mudou.emit()
+		return true
 	var v := EdicaoAndares.vizinho(dados, andar, passo)
 	if v.is_empty():
-		return false
+		if passo <= 0:
+			return false
+		ir_para_telhado()
+		return true
 	cancelar.emit()
 	andar = v
 	mudou.emit()
 	return true
+
+
+## Sobe para o telhado da construção ativa (o andar mais alto fica como andar de desenho). Nos modos
+## de construção, passa para o modo Telhado.
+func ir_para_telhado() -> void:
+	if historico == null or andar.size() < 4:
+		return
+	cancelar.emit()
+	var lista := EdicaoAndares.andares(dados, andar)
+	if not lista.is_empty():
+		andar = andar.slice(0, 3) + [String(lista[-1].id)]
+	vendo_telhado = true
+	_atualizar_andar()
+	if modo != "jogar":
+		trocar_modo("telhado")
+	mudou.emit()
 
 
 ## Andar novo em cima do mais alto, com as paredes de fora copiadas (copiar = false: vazio).
@@ -252,7 +284,7 @@ func _atualizar_corte() -> void:
 			# em cima do telhado: a casa aparece inteira (com o telhado)
 			if cid != "" and not bloqueios().no_telhado(p, float(tk.cota)):
 				novos[cid] = float(tk.cota)
-		elif andar.size() >= 4 and not ver_tudo and modo != "telhado":  # no modo Telhado vê-se a casa inteira
+		elif andar.size() >= 4 and not ver_tudo:  # no "andar" do telhado o corte fica no topo: ele aparece
 			novos[String(andar[1])] = _altura
 	construtor.corte_m = INF
 	construtor.cortes = novos
@@ -265,6 +297,8 @@ func _atualizar_andar() -> void:
 		var a = Receita.resolver(dados, andar)
 		if typeof(c) == TYPE_DICTIONARY and typeof(a) == TYPE_DICTIONARY:
 			h = float(c.get("pos", [0, 0, 0])[1]) + float(a.get("cota_m", 0))
+			if vendo_telhado:
+				h += float(a.get("pe_direito_m", 3.0))  # o "andar" do telhado: no topo das paredes
 	_altura = h
 	_atualizar_corte()
 	if camera:

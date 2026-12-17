@@ -47,7 +47,10 @@ personagens em pé sobre tokens (2.5D). Arquitetura: documento "Mesa 3D — arqu
   receita (construcao.telhados). Vitrine:
   `godot --headless --path . -s res://ferramentas/gerar_telhados.gd` grava mapas/telhados_teste.json.
   Textura de telha: assets/terceiros/texturas/telhado_telhas_* (fora do git).
-- Telhado à mão (Etapa 5, parte 4), modo Telhado (Y): a casa aparece inteira. Clique numa ala escolhe (o
+- O telhado é o último andar: Subir (PageUp) no andar mais alto vai para o "Telhado" (a casa aparece inteira,
+  com ele, e o modo passa para Telhado); Descer volta. No modo Jogar, o token que sobe no telhado leva a
+  vista para lá.
+- Telhado à mão (Etapa 5, parte 4), modo Telhado (Y). Clique numa ala escolhe (o
   painel muda tipo, perfil, inclinação, beiral, base, altura máxima e material Telha/Vidro); com ela
   escolhida, clique perto de um lado troca água/oitão. Arrastar no chão do andar ativo cria uma ala em cima
   dele (telhado num andar do meio, com outro andar subindo ao lado). D: pátio descoberto. Delete tira a ala
