@@ -33,7 +33,8 @@ var _baldes := {}
 var _pisos := {}
 var _chao := {}  ## cotas que são chão
 ## Panos de telhado para a linha de visão 3D: [{inv: Transform2D (mundo -> construção), y: altura da
-## construção, caixa: Rect2 (mundo), pecas: Telhado.pecas, pegadas: [{poli (mundo), y0, y1 (altura, mundo)}]}]
+## construção, caixa: Rect2 (mundo), pecas: Telhado.pecas, construcao (id), base (beiral mais baixo, na
+## construção), pegadas: [{poli (mundo), y0, y1 (altura, mundo)}]}]
 ## por telhado. As pegadas servem para a névoa entre andares (o telhado tapa a vista de cima e de baixo).
 var telhados: Array = []
 
@@ -75,12 +76,53 @@ static func da_receita(dados: Dictionary, portas_abertas := {}) -> Bloqueios:
 					y0 = minf(y0, h)
 					y1 = maxf(y1, h)
 				pegadas.append({"poli": Pm, "y0": y0, "y1": y1})
-			bl.telhados.append({"inv": xf.affine_inverse(), "y": float(pos[1]), "caixa": caixa, "pecas": pecas, "pegadas": pegadas})
+			bl.telhados.append({"inv": xf.affine_inverse(), "y": float(pos[1]), "caixa": caixa, "pecas": pecas, "pegadas": pegadas,
+				"construcao": String(c.get("id", "")), "base": Telhado.base_min(t)})
 	return bl
 
 
 static func _chave_cota(cota: float) -> int:
 	return roundi(cota * 10.0)
+
+
+## Altura (mundo) do telhado no ponto p (mundo): o pano mais alto de todos os telhados ali; NAN se não há
+## telhado. O telhado é um andar a mais: o token pode ficar em cima dele (Caminho.achar_andares).
+func telhado_em(p: Vector2) -> float:
+	var h := NAN
+	for tl in telhados:
+		if not (tl.caixa as Rect2).has_point(p):
+			continue
+		var y := Telhado.altura_em(tl.pecas, (tl.inv as Transform2D) * p)
+		if not is_nan(y) and (is_nan(h) or float(tl.y) + y > h):
+			h = float(tl.y) + y
+	return h
+
+
+## Quem está na altura "cota" no ponto p está em cima de um telhado (e não num andar nem num degrau)?
+func no_telhado(p: Vector2, cota: float) -> bool:
+	var h := telhado_em(p)
+	if is_nan(h) or absf(h - cota) > 0.3:
+		return false
+	for n in niveis():
+		if absf(float(n) - cota) < 0.05 and tem_piso(p, float(n)):
+			return false  # telhado plano rente a um terraço: conta como o andar
+	return true
+
+
+## O andar de quem está em p na altura cota: em cima do telhado, o último andar embaixo dele; senão o
+## andar mais perto (andar_de: num degrau, o andar mais perto).
+func andar_do_token(p: Vector2, cota: float) -> float:
+	return andar_sob(cota) if no_telhado(p, cota) else andar_de(cota)
+
+
+## O andar de baixo mais perto de uma altura (o mais alto que não passa dela): o do token em cima do
+## telhado é o último andar da casa embaixo dele.
+func andar_sob(cota: float) -> float:
+	var melhor := NAN
+	for n in niveis():
+		if float(n) <= cota + 0.05:
+			melhor = float(n)
+	return niveis()[0] if is_nan(melhor) else melhor
 
 
 ## A cota é chão (o andar mais baixo de alguma construção: pisa-se em qualquer lugar)?
@@ -326,7 +368,8 @@ func o_que_barra(a: Vector2, b: Vector2, mascara := MOV, cota := 0.0) -> Diction
 ## passa por alguma parede, pilar, porta fechada (na altura certa) ou atravessa uma laje com piso?
 ## Janela, guarda-corpo baixo e vão deixam ver; o vazio do mezanino e o buraco da escada também.
 ## O telhado barra também (os panos; o oitão ainda não). Primeiro passo para atacar de um andar no outro.
-func cruza_3d(a: Vector3, b: Vector3, mascara := VISAO) -> bool:
+## so_paredes: só paredes, pilares e portas (andar em cima do telhado: o pano e a laje não contam).
+func cruza_3d(a: Vector3, b: Vector3, mascara := VISAO, so_paredes := false) -> bool:
 	var a2 := Vector2(a.x, a.z)
 	var b2 := Vector2(b.x, b.z)
 	var comp := a2.distance_to(b2)
@@ -346,6 +389,8 @@ func cruza_3d(a: Vector3, b: Vector3, mascara := VISAO) -> bool:
 			var h := lerpf(a.y, b.y, t)
 			if h >= float(s.get("y0", s.cota)) - 1e-3 and h <= float(s.get("y1", s.cota + 3.0)) + 1e-3:
 				return true
+	if so_paredes:
+		return false
 	# telhados: a reta atravessa um pano (de baixo para cima ou de cima para baixo)
 	var caixa_ab := Rect2(a2, Vector2.ZERO).expand(b2)
 	for tl in telhados:

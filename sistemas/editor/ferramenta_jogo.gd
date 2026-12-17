@@ -72,8 +72,8 @@ func andar_ate(casa: Vector2i, cota := NAN) -> bool:
 	_caminho_para = Vector2i(1 << 30, 0)
 	caminho = []
 	cotas = []
-	if seguir_visao:
-		editor.ir_para_cota(editor.bloqueios().andar_de(float(r.cotas[-1])))  # subiu ou desceu: a vista acompanha
+	if seguir_visao:  # subiu ou desceu: a vista acompanha (em cima do telhado, o último andar embaixo)
+		editor.ir_para_cota(editor.bloqueios().andar_do_token(editor.grade.centro(r.casas[-1]), float(r.cotas[-1])))
 	return true
 
 
@@ -82,9 +82,11 @@ func _achar(casa: Vector2i, cota: float) -> Dictionary:
 	return Caminho.achar_andares(editor.bloqueios(), editor.grade, tk.casa, float(tk.cota), casa, cota, int(tk.tamanho))
 
 
-## Põe um token novo na receita (entra no histórico) e já escolhe.
-func por_token(casa: Vector2i) -> String:
-	var cota := editor.altura_ativa()
+## Põe um token novo na receita (entra no histórico) e já escolhe. cota: NAN = o andar que se vê
+## (em cima do telhado: a altura do telhado na casa).
+func por_token(casa: Vector2i, cota := NAN) -> String:
+	if is_nan(cota):
+		cota = editor.altura_ativa()
 	if editor.estado.token_na_casa(editor.grade, casa, cota) != "":
 		return ""
 	var id := Receita.novo_id(editor.dados, "k")
@@ -139,7 +141,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		match e.physical_keycode:
 			KEY_N:
 				if _tem_casa:
-					por_token(_casa)
+					por_token(_casa, _cota)
 			KEY_DELETE, KEY_BACKSPACE:
 				if escolhido != "":
 					tirar_token(escolhido)
@@ -172,6 +174,12 @@ func _ao_mover() -> void:
 		_cota = esc.cota
 		_escada = esc.id
 		p = null
+	else:
+		var tl := alvo_telhado(mouse_tela)
+		if not tl.is_empty():  # mouse em cima do telhado (que aparece): anda em cima dele
+			_casa = tl.casa
+			_cota = tl.cota
+			p = null
 	if p != null:
 		# raio curto: clicar no meio da casa ao lado da porta tem que andar, não abrir a porta
 		var ab := EdicaoParedes.abertura_perto(_andar(), p, minf(_raio(), editor.grade.lado_m * 0.3))
@@ -250,6 +258,44 @@ func alvo_escada(tela: Vector2) -> Dictionary:
 	return {}
 
 
+## O telhado debaixo do mouse (só o que aparece, não cortado): {casa, cota (altura do telhado no meio da
+## casa)}; {} se o raio não bate em telhado ou o meio da casa fica fora dele.
+func alvo_telhado(tela: Vector2) -> Dictionary:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or editor.estado == null:
+		return {}
+	var o := cam.project_ray_origin(tela)
+	var d := cam.project_ray_normal(tela)
+	var bl := editor.bloqueios()
+	var melhor := INF
+	for tl in bl.telhados:
+		var corte := editor.construtor.corte_de(String(tl.construcao)) if editor.construtor else INF
+		if float(tl.y) + float(tl.base) > corte + 0.01:
+			continue  # telhado cortado (olhando de dentro da casa)
+		var inv: Transform2D = tl.inv
+		var lo: Vector2 = inv * Vector2(o.x, o.z)
+		var ld: Vector2 = inv.basis_xform(Vector2(d.x, d.z))
+		for pc in tl.pecas:
+			var c: Vector3 = pc.plano
+			# o.y + d.y t - y = c.x + c.y (lo.x + ld.x t) + c.z (lo.y + ld.y t)
+			var den := d.y - c.y * ld.x - c.z * ld.y
+			if absf(den) < 1e-6:
+				continue
+			var t := (c.x + c.y * lo.x + c.z * lo.y + float(tl.y) - o.y) / den
+			if t <= 0.0 or t >= melhor:
+				continue
+			if Geometry2D.is_point_in_polygon(lo + ld * t, pc.poli):
+				melhor = t
+	if melhor == INF:
+		return {}
+	var w := o + d * melhor
+	var casa := editor.grade.casa_de(Vector2(w.x, w.z))
+	var h := bl.telhado_em(editor.grade.centro(casa))
+	if is_nan(h):
+		return {}
+	return {"casa": casa, "cota": h}
+
+
 func _ao_clicar() -> void:
 	_ao_mover()
 	if not _porta.is_empty():
@@ -284,6 +330,8 @@ func _refazer_previa() -> void:
 			medida = "%d casas · %s m" % [n, _num(n * lado)]
 			if _escada != "":
 				medida += " · %s a escada" % ("sobe" if float(cotas[-1]) > float(cotas[0]) + 0.01 else "desce")
+			elif editor.bloqueios().no_telhado(g.centro(caminho[-1]), float(cotas[-1])):
+				medida += " · no telhado"
 			elif float(cotas[-1]) != editor.bloqueios().andar_de(float(cotas[-1])):
 				medida += " · para no degrau"
 			_rotular(_local_de_mundo(g.centro(caminho[-1]) + meio), medida)

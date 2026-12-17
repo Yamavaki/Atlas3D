@@ -4,6 +4,10 @@ extends RefCounted
 ## Entrada: bloqueios, grade, casa de saída e de chegada, tamanho do token. Saída: lista de casas.
 ## Não sabe de regra de sistema (deslocamento por turno, terreno difícil): só diz por onde dá para ir.
 
+## Nó do A* em cima de um telhado (o telhado é um andar a mais; a altura vem de Bloqueios.telhado_em).
+const TELHADO := 1 << 19
+const MAX_INCLINACAO_TELHADO := 50.0  ## graus: pano mais íngreme que isso não se anda (torre, cone)
+const PULO := 0.7  ## m: passa do andar (terraço, varanda, janela de sótão) para o telhado rente, e volta
 const VIZINHAS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
 	Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
 
@@ -76,13 +80,18 @@ static func achar_andares(bl: Bloqueios, grade: Grade, de: Vector2i, cota_de: fl
 	var alturas := {}  # z do degrau -> altura (m)
 	var degraus_em := {}  # casa -> [z dos degraus nela]
 	var casa_do := {}  # z do degrau -> casa
+	var tel := {}  # casa -> altura do telhado (cache)
 	for lg in bl.ligacoes:
 		var np := _nivel(niveis, float(lg.cota_pe))
 		var nt := _nivel(niveis, float(lg.cota_topo))
-		if np < 0 or nt < 0:
+		if np < 0:
 			continue
 		var cp := saida_da_escada(bl, grade, lg, false)
 		var ct := saida_da_escada(bl, grade, lg, true)
+		if nt < 0:  # escada (de mão) que chega no telhado
+			if absf(_telhado(bl, grade, tel, ct) - float(lg.cota_topo)) > PULO:
+				continue
+			nt = TELHADO
 		var cadeia: Array = [Vector3i(cp.x, cp.y, np)]
 		for d in casas_da_escada(grade, lg):
 			if d.casa == cp or d.casa == ct:
@@ -108,11 +117,11 @@ static func achar_andares(bl: Bloqueios, grade: Grade, de: Vector2i, cota_de: fl
 				pulos[b] = []
 			pulos[a].append([b, passo])
 			pulos[b].append([a, passo])
-	var ini := _no(niveis, degraus_em, alturas, de, cota_de)
-	var fim := _no(niveis, degraus_em, alturas, para, cota_para)
+	var ini := _no(niveis, degraus_em, alturas, de, cota_de, bl, grade)
+	var fim := _no(niveis, degraus_em, alturas, para, cota_para, bl, grade)
 	# casa do chão embaixo da escada: o alvo é o degrau que fica em cima dela (o mais perto)
 	# (ou no buraco do piso de cima, onde a escada chega): o alvo é o degrau mais perto dali
-	var sem_chao := fim.z >= 0 and fim.z != 1 << 20 and bl.na_escada(grade.centro(para), float(niveis[fim.z]), true)
+	var sem_chao := fim.z >= 0 and fim.z != 1 << 20 and fim.z != TELHADO and bl.na_escada(grade.centro(para), float(niveis[fim.z]), true)
 	if sem_chao and not casa_do.is_empty():
 		var melhor := 1 << 20
 		var dist := INF
@@ -128,7 +137,7 @@ static func achar_andares(bl: Bloqueios, grade: Grade, de: Vector2i, cota_de: fl
 		para = casa_do[melhor]
 	if ini.z == 1 << 20 or fim.z == 1 << 20:
 		return {}
-	if fim.z >= 0 and (not _cabe(bl, grade, para, float(niveis[fim.z]), tamanho) or _na_escada(bl, grade, para, float(niveis[fim.z]), tamanho)):
+	if fim.z >= 0 and fim.z != TELHADO and (not _cabe(bl, grade, para, float(niveis[fim.z]), tamanho) or _na_escada(bl, grade, para, float(niveis[fim.z]), tamanho)):
 		return {}
 	var aberto := Heap.new()
 	var custo := {ini: 0.0}
@@ -143,7 +152,8 @@ static func achar_andares(bl: Bloqueios, grade: Grade, de: Vector2i, cota_de: fl
 			var x := atual
 			while true:
 				lista.push_front(Vector2i(x.x, x.y))
-				cotas.push_front(float(niveis[x.z]) if x.z >= 0 else float(alturas[x.z]))
+				var cx := float(alturas[x.z]) if x.z < 0 else float(niveis[x.z]) if x.z != TELHADO else _telhado(bl, grade, tel, Vector2i(x.x, x.y))
+				cotas.push_front(cx)
 				if not veio.has(x):
 					break
 				x = veio[x]
@@ -153,11 +163,14 @@ static func achar_andares(bl: Bloqueios, grade: Grade, de: Vector2i, cota_de: fl
 			break
 		var aqui := Vector2i(atual.x, atual.y)
 		var vizinhos: Array = []
-		if atual.z >= 0:  # no degrau só se vai para o degrau de cima ou de baixo
+		if atual.z == TELHADO:
+			_vizinhos_telhado(bl, grade, tel, niveis, aqui, tamanho, diag, vizinhos)
+		elif atual.z >= 0:  # no degrau só se vai para o degrau de cima ou de baixo
 			for dv in VIZINHAS:
 				var prox: Vector2i = aqui + dv
 				var passo := diag if dv.x != 0 and dv.y != 0 else 1.0
 				vizinhos.append([Vector3i(prox.x, prox.y, atual.z), passo, true])
+			_subir_no_telhado(bl, grade, tel, float(niveis[atual.z]), aqui, diag, vizinhos)
 		for pl in pulos.get(atual, []):
 			vizinhos.append([pl[0], pl[1], false])
 		for v in vizinhos:
@@ -176,9 +189,9 @@ static func achar_andares(bl: Bloqueios, grade: Grade, de: Vector2i, cota_de: fl
 	return {}
 
 
-## Nó do A* para uma casa numa altura: o degrau que está nessa casa e altura, senão o andar.
-## z = 1 << 20: não há andar nem degrau ali.
-static func _no(niveis: Array, degraus_em: Dictionary, alturas: Dictionary, casa: Vector2i, cota: float) -> Vector3i:
+## Nó do A* para uma casa numa altura: o degrau que está nessa casa e altura, senão o telhado (se a altura
+## é a dele), senão o andar. z = 1 << 20: não há andar nem degrau ali.
+static func _no(niveis: Array, degraus_em: Dictionary, alturas: Dictionary, casa: Vector2i, cota: float, bl: Bloqueios = null, grade: Grade = null) -> Vector3i:
 	var melhor := 1 << 20
 	var dist := 0.3
 	for z in degraus_em.get(casa, []):
@@ -186,11 +199,77 @@ static func _no(niveis: Array, degraus_em: Dictionary, alturas: Dictionary, casa
 		if d < dist:
 			dist = d
 			melhor = z
+	if melhor == 1 << 20 and bl and grade and bl.no_telhado(grade.centro(casa), cota):
+		melhor = TELHADO
 	if melhor == 1 << 20:
 		var n := _nivel(niveis, cota)
 		if n >= 0:
 			melhor = n
 	return Vector3i(casa.x, casa.y, melhor)
+
+
+## Altura do telhado no meio da casa (NAN sem telhado), guardada em "tel".
+static func _telhado(bl: Bloqueios, grade: Grade, tel: Dictionary, casa: Vector2i) -> float:
+	if not tel.has(casa):
+		tel[casa] = bl.telhado_em(grade.centro(casa))
+	return float(tel[casa])
+
+
+## Dá para ir andando de uma casa do telhado (altura h1) para a vizinha (h2)? Não muito íngreme e sem
+## parede de andar mais alto no meio (a parede do sobrado que sobe do telhado do puxado).
+static func _passo_telhado(bl: Bloqueios, grade: Grade, a: Vector2i, h1: float, b: Vector2i, h2: float) -> bool:
+	if is_nan(h1) or is_nan(h2):
+		return false
+	var dist := grade.centro(a).distance_to(grade.centro(b))
+	if absf(h2 - h1) > dist * tan(deg_to_rad(MAX_INCLINACAO_TELHADO)) + 0.01:
+		return false
+	var pa := grade.centro(a)
+	var pb := grade.centro(b)
+	return not bl.cruza_3d(Vector3(pa.x, h1 + 0.8, pa.y), Vector3(pb.x, h2 + 0.8, pb.y), Bloqueios.MOV, true)
+
+
+## Vizinhos de uma casa do telhado: outras casas do telhado e, rente (PULO), o piso de um andar (terraço,
+## varanda), na mesma casa ou na vizinha.
+static func _vizinhos_telhado(bl: Bloqueios, grade: Grade, tel: Dictionary, niveis: Array, aqui: Vector2i, tamanho: int, diag: float, vizinhos: Array) -> void:
+	var h := _telhado(bl, grade, tel, aqui)
+	for dv in VIZINHAS:
+		var prox: Vector2i = aqui + dv
+		var passo := diag if dv.x != 0 and dv.y != 0 else 1.0
+		if _passo_telhado(bl, grade, aqui, h, prox, _telhado(bl, grade, tel, prox)):
+			vizinhos.append([Vector3i(prox.x, prox.y, TELHADO), passo, false])
+	for n in niveis.size():
+		var cota := float(niveis[n])
+		if absf(cota - h) > PULO:
+			continue
+		for dv in VIZINHAS:
+			var prox: Vector2i = aqui + dv
+			if not _cabe(bl, grade, prox, cota, tamanho) or _na_escada(bl, grade, prox, cota, tamanho):
+				continue
+			if not _passa(bl, grade, aqui, h, prox, cota):
+				continue
+			vizinhos.append([Vector3i(prox.x, prox.y, n), diag if dv.x != 0 and dv.y != 0 else 1.0, false])
+
+
+## Do piso de um andar para o telhado rente (vizinho, sem parede do andar no meio).
+static func _subir_no_telhado(bl: Bloqueios, grade: Grade, tel: Dictionary, cota: float, aqui: Vector2i, diag: float, vizinhos: Array) -> void:
+	if bl.telhados.is_empty():
+		return
+	for dv in VIZINHAS:
+		var prox: Vector2i = aqui + dv
+		var h := _telhado(bl, grade, tel, prox)
+		if is_nan(h) or absf(h - cota) > PULO:
+			continue
+		if not _passa(bl, grade, aqui, cota, prox, h):
+			continue
+		vizinhos.append([Vector3i(prox.x, prox.y, TELHADO), diag if dv.x != 0 and dv.y != 0 else 1.0, false])
+
+
+## Entre o andar e o telhado: só barra a parede que sobe até a altura do corpo (a parede baixa do puxado
+## fica debaixo do beiral; a do sobrado, sem porta, barra).
+static func _passa(bl: Bloqueios, grade: Grade, a: Vector2i, ya: float, b: Vector2i, yb: float) -> bool:
+	var pa := grade.centro(a)
+	var pb := grade.centro(b)
+	return not bl.cruza_3d(Vector3(pa.x, ya + 0.8, pa.y), Vector3(pb.x, yb + 0.8, pb.y), Bloqueios.MOV, true)
 
 
 ## Casas da escada, do pé ao topo, cada uma com a altura do degrau em que se pisa nela: [{casa, cota}].

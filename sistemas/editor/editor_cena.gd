@@ -247,8 +247,10 @@ func _atualizar_corte() -> void:
 	if historico != null:
 		if modo == "jogar" and ver_como != "" and estado and estado.tokens.has(ver_como):
 			var tk: Dictionary = estado.tokens[ver_como]
-			var cid := EdicaoAndares.construcao_em(dados, grade.centro(tk.casa, int(tk.tamanho)))
-			if cid != "":
+			var p := grade.centro(tk.casa, int(tk.tamanho))
+			var cid := EdicaoAndares.construcao_em(dados, p)
+			# em cima do telhado: a casa aparece inteira (com o telhado)
+			if cid != "" and not bloqueios().no_telhado(p, float(tk.cota)):
 				novos[cid] = float(tk.cota)
 		elif andar.size() >= 4 and not ver_tudo:
 			novos[String(andar[1])] = _altura

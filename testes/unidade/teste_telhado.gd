@@ -325,3 +325,38 @@ func teste_telhado_sem_buraco() -> void:
 		x += 0.25
 	igual(buracos, 0, "nenhum ponto descoberto dentro da casa")
 
+
+
+## Pedido do Gustavo: o telhado é um andar a mais; o token anda em cima dele.
+func teste_token_anda_no_telhado() -> void:
+	var k := _auto([[0, 0, 8, 6]])
+	var bl := Bloqueios.da_receita(k.dados)
+	var g := Grade.de_receita(k.dados)
+	var a := Vector2i(1, 1)
+	var b := Vector2i(6, 4)
+	var ha := bl.telhado_em(g.centro(a))
+	var hb := bl.telhado_em(g.centro(b))
+	verdade(not is_nan(ha) and ha > 3.0, "telhado tem altura (%s)" % ha)
+	verdade(bl.no_telhado(g.centro(a), ha), "quem está nessa altura está no telhado")
+	perto(bl.andar_do_token(g.centro(a), ha), 0.0, 0.01, "andar de quem está no telhado: o de baixo")
+	var r := Caminho.achar_andares(bl, g, a, ha, b, hb)
+	verdade(not r.is_empty(), "anda de um lado ao outro do telhado")
+	if not r.is_empty():
+		var certo := true
+		for i in r.casas.size():
+			certo = certo and absf(float(r.cotas[i]) - bl.telhado_em(g.centro(r.casas[i]))) < 0.01
+		verdade(certo, "cada passo na altura do telhado")
+	# alto demais para pular para o chão, e do chão não se sobe
+	verdade(Caminho.achar_andares(bl, g, a, ha, Vector2i(-3, 2), 0.0).is_empty(), "não pula do telhado para o chão")
+	verdade(Caminho.achar_andares(bl, g, Vector2i(-3, 2), 0.0, a, ha).is_empty(), "do chão não sobe no telhado alto")
+	# puxado baixo (parede de 0,2 m): do chão se passa para o telhado e volta
+	var k2 := _casa([[0, 0, 6, 4]], 0.2)
+	var r2 := EdicaoTelhado.automatico(k2.dados, k2.cam, {"beiral_m": 0.0})
+	k2.h.exec(r2.ops, r2.nome)
+	var bl2 := Bloqueios.da_receita(k2.dados)
+	var c := Vector2i(0, 2)
+	var hc := bl2.telhado_em(g.centro(c))
+	verdade(hc < 0.7, "beira do puxado baixa (%s)" % hc)
+	var sobe := Caminho.achar_andares(bl2, g, Vector2i(-2, 2), 0.0, c, hc)
+	verdade(not sobe.is_empty(), "sobe do chão no telhado baixo")
+	verdade(not Caminho.achar_andares(bl2, g, c, hc, Vector2i(-2, 2), 0.0).is_empty(), "desce do telhado baixo")

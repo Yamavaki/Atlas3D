@@ -93,10 +93,10 @@ func refazer() -> void:
 	var quem := editor.ver_como if editor else ""
 	com_nevoa = quem != "" and editor.estado and editor.estado.tokens.has(quem)
 	# a luz pintada é de um andar só (o que se vê): a tocha de cima não acende o andar de baixo
-	var visto := editor.altura_ativa() if editor else 0.0
+	var visto := bl.andar_de(editor.altura_ativa() if editor else 0.0)
 	if com_nevoa:
-		visto = float(editor.estado.tokens[quem].cota)
-	visto = bl.andar_de(visto)
+		var tq: Dictionary = editor.estado.tokens[quem]
+		visto = bl.andar_do_token(construtor.grade.centro(tq.casa, int(tq.tamanho)), float(tq.cota))
 	if not is_equal_approx(visto, _luz_andar):
 		_luz_andar = visto
 		_luz_suja = true
@@ -120,13 +120,15 @@ func refazer() -> void:
 		var tk: Dictionary = editor.estado.tokens[quem]
 		var g := construtor.grade
 		var centro := g.centro(tk.casa, int(tk.tamanho))
-		var andar := bl.andar_de(float(tk.cota))  # num degrau da escada: o andar mais perto
-		poligono_visao = Visao.poligono(bl, centro, _visao_m(quem), Bloqueios.VISAO, andar)
+		# num degrau da escada: o andar mais perto; em cima do telhado: o andar embaixo, sem parede em volta
+		var andar := bl.andar_do_token(centro, float(tk.cota))
+		var no_telhado := bl.no_telhado(centro, float(tk.cota))
+		poligono_visao = Visao.poligono(bl, centro, _visao_m(quem), Bloqueios.VISAO, 1.0e4 if no_telhado else andar)
 		_trocar_andar_nevoa(andar)
 		nevoa.ver([poligono_visao])
 		_subir("visivel", nevoa.imagem_visivel())
 		_subir("explorado", nevoa.imagem_explorado())
-		_outros_andares(bl, centro, andar, _visao_m(quem))
+		_outros_andares(bl, centro, andar, _visao_m(quem), float(tk.cota) if no_telhado else andar)
 	else:
 		poligono_visao = PackedVector2Array()
 		nevoa.camadas = []
@@ -212,12 +214,12 @@ func _trocar_andar_nevoa(cota: float) -> void:
 
 ## Os outros andares que o token vê pelos vãos (escada, mezanino, janela para fora): até 3 camadas, as mais
 ## perto do andar dele. O shader escolhe a camada pela altura de cada pixel (faixa de cada andar).
-func _outros_andares(bl: Bloqueios, centro: Vector2, andar: float, alcance: float) -> void:
+func _outros_andares(bl: Bloqueios, centro: Vector2, andar: float, alcance: float, pe_do_olho: float) -> void:
 	var niv := bl.niveis()
 	var outros: Array = niv.filter(func(n): return absf(float(n) - andar) > 0.05)
 	outros.sort_custom(func(a, b): return absf(float(a) - andar) < absf(float(b) - andar))
 	outros = outros.slice(0, CAMADAS - 1)
-	var vistos := Visao.entre_andares(bl, centro, andar, alcance, poligono_visao, outros)
+	var vistos := Visao.entre_andares(bl, centro, pe_do_olho, alcance, poligono_visao, outros)
 	var antigas := {}
 	for c in nevoa.camadas:
 		antigas[roundi(float(c.cota) * 10.0)] = c
@@ -275,8 +277,9 @@ func _esconder_tokens(quem: String) -> void:
 		else:
 			var tk: Dictionary = editor.estado.tokens[id]
 			var p := g.centro(tk.casa, int(tk.tamanho))
-			var dele := _bl.andar_de(float(tk.cota)) if _bl else float(tk.cota)
-			var meu := _bl.andar_de(float(editor.estado.tokens[quem].cota)) if _bl else float(editor.estado.tokens[quem].cota)
+			var tq: Dictionary = editor.estado.tokens[quem]
+			var dele := _bl.andar_do_token(p, float(tk.cota)) if _bl else float(tk.cota)
+			var meu := _bl.andar_do_token(g.centro(tq.casa, int(tq.tamanho)), float(tq.cota)) if _bl else float(tq.cota)
 			var visto := nevoa.visivel_em(p) if absf(dele - meu) < 0.05 else nevoa.visivel_na_camada(dele, p)
 			no.visible = no_corte and visto
 
