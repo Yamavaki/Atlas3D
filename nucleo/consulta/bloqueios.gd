@@ -31,6 +31,9 @@ var _baldes := {}
 ## cada construção é chão: anda-se em qualquer lugar (dentro e fora da casa).
 var _pisos := {}
 var _chao := {}  ## cotas que são chão
+## Panos de telhado para a linha de visão 3D: [{inv: Transform2D (mundo -> construção), y: altura da
+## construção, caixa: Rect2 (mundo), pecas: Telhado.pecas}] por telhado.
+var telhados: Array = []
 
 
 ## Monta tudo a partir da receita. portas_abertas: {id_abertura: bool} (estado do jogo); sem ela vale
@@ -53,6 +56,15 @@ static func da_receita(dados: Dictionary, portas_abertas := {}) -> Bloqueios:
 				bl._pisos_do_andar(c, a, xf, cota)
 		for a in andares:  # depois dos pisos: a saída da escada confere se há piso onde ela chega
 			bl._escadas(c, a, xf, float(pos[1]))
+		for t in c.get("telhados", []):
+			var pecas := Telhado.pecas(t, 4)
+			if pecas.is_empty():
+				continue
+			var caixa := Rect2()
+			for k in pecas.size():
+				var cx := Vetor2D.caixa(xf * PackedVector2Array(pecas[k].poli))
+				caixa = cx if k == 0 else caixa.merge(cx)
+			bl.telhados.append({"inv": xf.affine_inverse(), "y": float(pos[1]), "caixa": caixa, "pecas": pecas})
 	return bl
 
 
@@ -260,7 +272,7 @@ func o_que_barra(a: Vector2, b: Vector2, mascara := MOV, cota := 0.0) -> Diction
 ## Linha de visão em 3D (de olho a olho, em andares diferentes ou de fora para dentro): a reta de a até b
 ## passa por alguma parede, pilar, porta fechada (na altura certa) ou atravessa uma laje com piso?
 ## Janela, guarda-corpo baixo e vão deixam ver; o vazio do mezanino e o buraco da escada também.
-## Primeiro passo para atacar de um andar no outro; o telhado entra aqui quando existir.
+## O telhado barra também (os panos; o oitão ainda não). Primeiro passo para atacar de um andar no outro.
 func cruza_3d(a: Vector3, b: Vector3, mascara := VISAO) -> bool:
 	var a2 := Vector2(a.x, a.z)
 	var b2 := Vector2(b.x, b.z)
@@ -280,6 +292,26 @@ func cruza_3d(a: Vector3, b: Vector3, mascara := VISAO) -> bool:
 			var t: float = a2.distance_to(p) / comp if comp > 1e-6 else 0.0
 			var h := lerpf(a.y, b.y, t)
 			if h >= float(s.get("y0", s.cota)) - 1e-3 and h <= float(s.get("y1", s.cota + 3.0)) + 1e-3:
+				return true
+	# telhados: a reta atravessa um pano (de baixo para cima ou de cima para baixo)
+	var caixa_ab := Rect2(a2, Vector2.ZERO).expand(b2)
+	for tl in telhados:
+		if not (tl.caixa as Rect2).intersects(caixa_ab):
+			continue
+		var inv: Transform2D = tl.inv
+		var la: Vector2 = inv * a2
+		var lb: Vector2 = inv * b2
+		var ya := a.y - float(tl.y)
+		var yb := b.y - float(tl.y)
+		for pc in tl.pecas:
+			var cp: Vector3 = pc.plano
+			# altura da reta menos a do pano, ao longo de t: f(t) = f0 + (f1 - f0) t
+			var f0 := ya - Telhado.altura_plano(cp, la)
+			var f1 := yb - Telhado.altura_plano(cp, lb)
+			if f0 * f1 >= 0.0:
+				continue
+			var t := f0 / (f0 - f1)
+			if Geometry2D.is_point_in_polygon(la.lerp(lb, t), pc.poli):
 				return true
 	# lajes: a reta passa pela altura de um andar de cima num lugar onde há piso
 	for k in _pisos:

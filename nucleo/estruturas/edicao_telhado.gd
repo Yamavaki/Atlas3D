@@ -25,8 +25,8 @@ static func automatico(dados: Dictionary, cam: Array, opc := {}) -> Dictionary:
 	if alas.is_empty():
 		return _vazio()
 	for a: Dictionary in alas:
-		a.id = ids.novo("l")
-	var t := {"id": ids.novo("t"), "material": String(opc.get("material", "telhado")), "alas": alas, "auto": true}
+		a.id = ids.novo("al")
+	var t := {"id": ids.novo("tl"), "material": String(opc.get("material", "telhado")), "alas": alas, "auto": true}
 	var op := Operacoes.muda(dados, cc, {"telhados": [t]})
 	return {"ops": [op] if not op.is_empty() else [], "nome": "Telhado automático"}
 

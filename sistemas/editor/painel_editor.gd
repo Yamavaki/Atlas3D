@@ -39,6 +39,7 @@ var _andar_rotulo: Label
 var _descer: Button
 var _subir: Button
 var _apagar_andar: Button
+var _ver_tudo: CheckBox
 var _pe: SpinBox
 var _perfil: OptionButton
 var _linhas_pilar: Array[Control] = []
@@ -109,6 +110,21 @@ func _ready() -> void:
 	_pe.tooltip_text = "Altura do piso deste andar até o piso do de cima"
 	_pe.value_changed.connect(func(x): if not _mudando: editor.mudar_pe_direito(x))
 	_pe.get_line_edit().text_submitted.connect(func(_t): _pe.get_line_edit().release_focus())
+
+	# telhado: automático pela planta, tirar, e ver a casa inteira (U)
+	var ltel := _linha(v, "Telhado")
+	var auto := _botao("Automático", ltel)
+	auto.tooltip_text = "Telhado pela planta: L, T, U e pátio viram alas que se cruzam (Ctrl+Z desfaz)"
+	auto.pressed.connect(func(): editor.telhado_automatico())
+	var tirar := _botao("Tirar", ltel)
+	tirar.tooltip_text = "Tira o telhado desta casa (Ctrl+Z desfaz)"
+	tirar.pressed.connect(func(): editor.tirar_telhado())
+	_ver_tudo = CheckBox.new()
+	_ver_tudo.text = "Ver tudo (U)"
+	_ver_tudo.focus_mode = Control.FOCUS_NONE
+	_ver_tudo.tooltip_text = "Mostra as casas inteiras, com todos os andares e o telhado"
+	_ver_tudo.toggled.connect(func(x): if not _mudando: editor.ver_tudo = x)
+	ltel.add_child(_ver_tudo)
 
 	var lg := _linha(v, "Grade")
 	_grade = OptionButton.new()
@@ -395,6 +411,7 @@ func _atualizar() -> void:
 	else:
 		linhas.append("Shift 15° · Alt livre · G grade · PageUp/PageDown andar · C recorte %s · Ctrl+Z/Y · Ctrl+S" % ("ligado" if editor.recorte else "desligado"))
 	_status.text = "\n".join(linhas)
+	_ver_tudo.set_pressed_no_signal(editor.ver_tudo)
 
 
 func _atualizar_andar() -> void:

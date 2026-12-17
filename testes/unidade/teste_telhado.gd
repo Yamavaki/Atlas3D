@@ -235,3 +235,37 @@ func teste_automatico_planta_torta_e_casa_de_dois_andares() -> void:
 	perto(float(al[1].base_m), 3.0, 1e-6, "o baixo em cima do térreo")
 	var cx := Vetor2D.caixa(EdicaoTelhado._poli(al[1].contorno))
 	verdade(cx.position.x > 5.0, "o baixo só na parte sem andar em cima")
+
+
+func teste_telhado_na_malha_no_corte_e_na_visao() -> void:
+	var k := _auto([[0, 0, 10, 6], [0, 6, 4, 12]])
+	var c: Dictionary = k.c
+	var r := MalhaEstrutura.construir(c, {}, 8.0)
+	var no: Node3D = r.no
+	var tel := no.find_children("Telhado_*", "Node3D", false, false)
+	igual(tel.size(), 1, "um nó de telhado")
+	if tel.is_empty():
+		no.free()
+		return
+	perto(float(tel[0].get_meta("cota")), 3.0, 1e-6, "cota do telhado = base (topo das paredes)")
+	verdade(tel[0].find_children("*", "MeshInstance3D", true, false).size() >= 1, "tem malha")
+	no.free()
+	# corte: olhando o andar (cota 0) o telhado some; sem corte, aparece
+	var cm := ConstrutorMapa.new()
+	arvore.root.add_child(cm)
+	cm.montar(k.dados)
+	var cid := String(c.id)
+	cm.cortes = {cid: 0.0}
+	var tn: Node3D = cm.find_children("Telhado_*", "Node3D", true, false)[0]
+	verdade(bool(tn.get_meta("cortado")), "cortado olhando de dentro")
+	var mi: GeometryInstance3D = tn.find_children("*", "MeshInstance3D", true, false)[0]
+	igual(mi.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, "cortado ainda faz sombra")
+	cm.cortes = {}
+	verdade(not bool(tn.get_meta("cortado")), "sem corte aparece")
+	cm.queue_free()
+	# visão 3D: de dentro (olho a 1,6 m) até um ponto alto lá fora atravessa o telhado; pela janela, não
+	var b := Bloqueios.da_receita(k.dados)
+	igual(b.telhados.size(), 1, "telhado nos bloqueios")
+	verdade(b.cruza_3d(Vector3(5, 1.6, 3), Vector3(5, 20, 3)), "para cima: o telhado barra")
+	verdade(not b.cruza_3d(Vector3(20, 1.6, 3), Vector3(20, 20, 3)), "fora da casa: nada barra")
+	verdade(b.cruza_3d(Vector3(5, 10, 3), Vector3(5, 1.6, 3)), "de cima para dentro: barra")

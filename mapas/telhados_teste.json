@@ -1,0 +1,1084 @@
+{
+	"formato": "mesa3d-cena",
+	"versao": 2,
+	"id": "cena",
+	"nome": "Etapa 5 - vitrine de telhados",
+	"construcoes": [
+		{
+			"id": "c1",
+			"nome": "Construção",
+			"pos": [0, 0, 0],
+			"andares": [
+				{
+					"id": "a1",
+					"aberturas": [],
+					"comodos": [],
+					"cota_m": 0,
+					"escadas": [],
+					"nos": [
+						{ "id": "n1", "p": [0, 0] },
+						{ "id": "n2", "p": [10, 0] },
+						{ "id": "n3", "p": [10, 6] },
+						{ "id": "n4", "p": [0, 6] },
+						{ "id": "n5", "p": [4, 6] },
+						{ "id": "n6", "p": [4, 12] },
+						{ "id": "n7", "p": [0, 12] }
+					],
+					"pe_direito_m": 3,
+					"trechos": [
+						{
+							"id": "t1",
+							"de": "n1",
+							"para": "n2",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t2",
+							"de": "n2",
+							"para": "n3",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t3",
+							"de": "n3",
+							"para": "n5",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t5",
+							"de": "n5",
+							"para": "n4",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t4",
+							"de": "n4",
+							"para": "n1",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t6",
+							"de": "n5",
+							"para": "n6",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t7",
+							"de": "n6",
+							"para": "n7",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t8",
+							"de": "n7",
+							"para": "n4",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						}
+					]
+				}
+			],
+			"giro": 0,
+			"modo": "completa",
+			"telhados": [
+				{
+					"id": "tl1",
+					"alas": [
+						{
+							"id": "al1",
+							"tipo": "quatro",
+							"base_m": 3,
+							"contorno": [[10.1, 6.1], [-0.1, 6.1], [-0.1, -0.1], [10.1, -0.1]]
+						},
+						{
+							"id": "al2",
+							"tipo": "quatro",
+							"base_m": 3,
+							"contorno": [[4.1, 12.1], [-0.1, 12.1], [-0.1, -0.1], [4.1, -0.1]]
+						}
+					],
+					"auto": true,
+					"material": "telhado"
+				}
+			]
+		},
+		{
+			"id": "c2",
+			"nome": "Construção",
+			"pos": [0, 0, 0],
+			"andares": [
+				{
+					"id": "a2",
+					"aberturas": [],
+					"comodos": [],
+					"cota_m": 0,
+					"escadas": [],
+					"nos": [
+						{ "id": "n8", "p": [14, 0] },
+						{ "id": "n9", "p": [26, 0] },
+						{ "id": "n10", "p": [26, 4] },
+						{ "id": "n11", "p": [14, 4] },
+						{ "id": "n12", "p": [18, 4] },
+						{ "id": "n13", "p": [22, 4] },
+						{ "id": "n14", "p": [22, 10] },
+						{ "id": "n15", "p": [18, 10] }
+					],
+					"pe_direito_m": 3,
+					"trechos": [
+						{
+							"id": "t9",
+							"de": "n8",
+							"para": "n9",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t10",
+							"de": "n9",
+							"para": "n10",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t11",
+							"de": "n10",
+							"para": "n13",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t14",
+							"de": "n13",
+							"para": "n12",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t13",
+							"de": "n12",
+							"para": "n11",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t12",
+							"de": "n11",
+							"para": "n8",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t15",
+							"de": "n13",
+							"para": "n14",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t16",
+							"de": "n14",
+							"para": "n15",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t17",
+							"de": "n15",
+							"para": "n12",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						}
+					]
+				}
+			],
+			"giro": 0,
+			"modo": "completa",
+			"telhados": [
+				{
+					"id": "tl2",
+					"alas": [
+						{
+							"id": "al3",
+							"tipo": "quatro",
+							"base_m": 3,
+							"contorno": [[26.1, 4.1], [13.9, 4.1], [13.9, -0.1], [26.1, -0.1]]
+						},
+						{
+							"id": "al4",
+							"tipo": "quatro",
+							"base_m": 3,
+							"contorno": [[22.1, 10.1], [17.9, 10.1], [17.9, -0.1], [22.1, -0.1]]
+						}
+					],
+					"auto": true,
+					"material": "telhado"
+				}
+			]
+		},
+		{
+			"id": "c3",
+			"nome": "Construção",
+			"pos": [0, 0, 0],
+			"andares": [
+				{
+					"id": "a3",
+					"aberturas": [],
+					"comodos": [],
+					"cota_m": 0,
+					"escadas": [],
+					"nos": [
+						{ "id": "n16", "p": [30, 0] },
+						{ "id": "n17", "p": [42, 0] },
+						{ "id": "n18", "p": [42, 4] },
+						{ "id": "n19", "p": [30, 4] },
+						{ "id": "n20", "p": [34, 4] },
+						{ "id": "n21", "p": [34, 10] },
+						{ "id": "n22", "p": [30, 10] },
+						{ "id": "n23", "p": [38, 4] },
+						{ "id": "n24", "p": [42, 10] },
+						{ "id": "n25", "p": [38, 10] }
+					],
+					"pe_direito_m": 3,
+					"trechos": [
+						{
+							"id": "t18",
+							"de": "n16",
+							"para": "n17",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t19",
+							"de": "n17",
+							"para": "n18",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t20",
+							"de": "n18",
+							"para": "n23",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t26",
+							"de": "n23",
+							"para": "n20",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t22",
+							"de": "n20",
+							"para": "n19",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t21",
+							"de": "n19",
+							"para": "n16",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t23",
+							"de": "n20",
+							"para": "n21",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t24",
+							"de": "n21",
+							"para": "n22",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t25",
+							"de": "n22",
+							"para": "n19",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t27",
+							"de": "n18",
+							"para": "n24",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t28",
+							"de": "n24",
+							"para": "n25",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t29",
+							"de": "n25",
+							"para": "n23",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						}
+					]
+				}
+			],
+			"giro": 0,
+			"modo": "completa",
+			"telhados": [
+				{
+					"id": "tl3",
+					"alas": [
+						{
+							"id": "al5",
+							"tipo": "quatro",
+							"base_m": 3,
+							"contorno": [[42.1, 4.1], [29.9, 4.1], [29.9, -0.1], [42.1, -0.1]]
+						},
+						{
+							"id": "al6",
+							"tipo": "quatro",
+							"base_m": 3,
+							"contorno": [[34.1, 10.1], [29.9, 10.1], [29.9, -0.1], [34.1, -0.1]]
+						},
+						{
+							"id": "al7",
+							"tipo": "quatro",
+							"base_m": 3,
+							"contorno": [[42.1, 10.1], [37.9, 10.1], [37.9, -0.1], [42.1, -0.1]]
+						}
+					],
+					"auto": true,
+					"material": "telhado"
+				}
+			]
+		},
+		{
+			"id": "c4",
+			"nome": "Construção",
+			"pos": [0, 0, 0],
+			"andares": [
+				{
+					"id": "a4",
+					"aberturas": [],
+					"comodos": [],
+					"cota_m": 0,
+					"escadas": [],
+					"nos": [
+						{ "id": "n26", "p": [4, 16] },
+						{ "id": "n27", "p": [8, 16] },
+						{ "id": "n28", "p": [8, 20] },
+						{ "id": "n29", "p": [4, 20] },
+						{ "id": "n30", "p": [0, 20] },
+						{ "id": "n31", "p": [12, 20] },
+						{ "id": "n32", "p": [12, 24] },
+						{ "id": "n33", "p": [0, 24] },
+						{ "id": "n34", "p": [4, 24] },
+						{ "id": "n35", "p": [8, 24] },
+						{ "id": "n36", "p": [8, 28] },
+						{ "id": "n37", "p": [4, 28] }
+					],
+					"pe_direito_m": 3,
+					"trechos": [
+						{
+							"id": "t30",
+							"de": "n26",
+							"para": "n27",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t31",
+							"de": "n27",
+							"para": "n28",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t32",
+							"de": "n28",
+							"para": "n29",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t33",
+							"de": "n29",
+							"para": "n26",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t34",
+							"de": "n30",
+							"para": "n29",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t35",
+							"de": "n28",
+							"para": "n31",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t36",
+							"de": "n31",
+							"para": "n32",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t37",
+							"de": "n32",
+							"para": "n35",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t40",
+							"de": "n35",
+							"para": "n34",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t39",
+							"de": "n34",
+							"para": "n33",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t38",
+							"de": "n33",
+							"para": "n30",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t41",
+							"de": "n35",
+							"para": "n36",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t42",
+							"de": "n36",
+							"para": "n37",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t43",
+							"de": "n37",
+							"para": "n34",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						}
+					]
+				}
+			],
+			"giro": 0,
+			"modo": "completa",
+			"telhados": [
+				{
+					"id": "tl4",
+					"alas": [
+						{
+							"id": "al8",
+							"tipo": "quatro",
+							"base_m": 3,
+							"contorno": [[12.1, 24.1], [-0.1, 24.1], [-0.1, 19.9], [12.1, 19.9]]
+						},
+						{
+							"id": "al9",
+							"tipo": "quatro",
+							"base_m": 3,
+							"contorno": [[8.1, 28.1], [3.9, 28.1], [3.9, 15.9], [8.1, 15.9]]
+						}
+					],
+					"auto": true,
+					"material": "telhado"
+				}
+			]
+		},
+		{
+			"id": "c5",
+			"nome": "Construção",
+			"pos": [0, 0, 0],
+			"andares": [
+				{
+					"id": "a5",
+					"aberturas": [],
+					"comodos": [
+						{ "id": "q1", "descoberto": true, "ponto": [23, 21] }
+					],
+					"cota_m": 0,
+					"escadas": [],
+					"nos": [
+						{ "id": "n38", "p": [16, 16] },
+						{ "id": "n39", "p": [28, 16] },
+						{ "id": "n40", "p": [28, 19] },
+						{ "id": "n41", "p": [16, 19] },
+						{ "id": "n42", "p": [16, 25] },
+						{ "id": "n43", "p": [28, 25] },
+						{ "id": "n44", "p": [28, 28] },
+						{ "id": "n45", "p": [16, 28] },
+						{ "id": "n46", "p": [19, 19] },
+						{ "id": "n47", "p": [19, 25] },
+						{ "id": "n48", "p": [25, 19] },
+						{ "id": "n49", "p": [25, 25] }
+					],
+					"pe_direito_m": 3,
+					"trechos": [
+						{
+							"id": "t44",
+							"de": "n38",
+							"para": "n39",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t45",
+							"de": "n39",
+							"para": "n40",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t46",
+							"de": "n40",
+							"para": "n48",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t56",
+							"de": "n48",
+							"para": "n46",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t52",
+							"de": "n46",
+							"para": "n41",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t47",
+							"de": "n41",
+							"para": "n38",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t48",
+							"de": "n42",
+							"para": "n47",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t53",
+							"de": "n47",
+							"para": "n49",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t58",
+							"de": "n49",
+							"para": "n43",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t49",
+							"de": "n43",
+							"para": "n44",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t50",
+							"de": "n44",
+							"para": "n45",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t51",
+							"de": "n45",
+							"para": "n42",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t54",
+							"de": "n46",
+							"para": "n47",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t55",
+							"de": "n42",
+							"para": "n41",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t57",
+							"de": "n40",
+							"para": "n43",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t59",
+							"de": "n49",
+							"para": "n48",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						}
+					]
+				}
+			],
+			"giro": 0,
+			"modo": "completa",
+			"telhados": [
+				{
+					"id": "tl5",
+					"alas": [
+						{
+							"id": "al10",
+							"tipo": "quatro",
+							"base_m": 3,
+							"contorno": [[19.1, 28.1], [15.9, 28.1], [15.9, 15.9], [19.1, 15.9]]
+						},
+						{
+							"id": "al11",
+							"tipo": "quatro",
+							"base_m": 3,
+							"contorno": [[28.1, 28.1], [24.9, 28.1], [24.9, 15.9], [28.1, 15.9]]
+						},
+						{
+							"id": "al12",
+							"tipo": "quatro",
+							"base_m": 3,
+							"contorno": [[28.1, 19.1], [15.9, 19.1], [15.9, 15.9], [28.1, 15.9]]
+						},
+						{
+							"id": "al13",
+							"tipo": "quatro",
+							"base_m": 3,
+							"contorno": [[28.1, 28.1], [15.9, 28.1], [15.9, 24.9], [28.1, 24.9]]
+						}
+					],
+					"auto": true,
+					"material": "telhado"
+				}
+			]
+		},
+		{
+			"id": "c6",
+			"nome": "Construção",
+			"pos": [0, 0, 0],
+			"andares": [
+				{
+					"id": "a6",
+					"aberturas": [],
+					"comodos": [],
+					"cota_m": 0,
+					"escadas": [],
+					"nos": [
+						{ "id": "n50", "p": [32, 16] },
+						{ "id": "n51", "p": [38, 16] },
+						{ "id": "n52", "p": [38, 28] },
+						{ "id": "n53", "p": [32, 28] }
+					],
+					"pe_direito_m": 3,
+					"trechos": [
+						{
+							"id": "t60",
+							"de": "n50",
+							"para": "n51",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t61",
+							"de": "n51",
+							"para": "n52",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t62",
+							"de": "n52",
+							"para": "n53",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t63",
+							"de": "n53",
+							"para": "n50",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						}
+					]
+				}
+			],
+			"giro": 0,
+			"modo": "completa",
+			"telhados": [
+				{
+					"id": "tl6",
+					"alas": [
+						{
+							"id": "al14",
+							"tipo": "duas",
+							"base_m": 3,
+							"contorno": [[38.1, 28.1], [31.9, 28.1], [31.9, 15.9], [38.1, 15.9]],
+							"inclinacao_graus": 50
+						}
+					],
+					"auto": true,
+					"material": "telhado"
+				}
+			]
+		},
+		{
+			"id": "c7",
+			"nome": "Construção",
+			"pos": [0, 0, 0],
+			"andares": [
+				{
+					"id": "a7",
+					"aberturas": [],
+					"comodos": [],
+					"cota_m": 0,
+					"escadas": [],
+					"nos": [
+						{ "id": "n54", "p": [0, 32] },
+						{ "id": "n55", "p": [8, 32] },
+						{ "id": "n56", "p": [8, 40] },
+						{ "id": "n57", "p": [0, 40] }
+					],
+					"pe_direito_m": 3,
+					"trechos": [
+						{
+							"id": "t64",
+							"de": "n54",
+							"para": "n55",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t65",
+							"de": "n55",
+							"para": "n56",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t66",
+							"de": "n56",
+							"para": "n57",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t67",
+							"de": "n57",
+							"para": "n54",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						}
+					]
+				}
+			],
+			"giro": 0,
+			"modo": "completa",
+			"telhados": [
+				{
+					"id": "tl7",
+					"alas": [
+						{
+							"id": "al15",
+							"tipo": "mansarda",
+							"base_m": 3,
+							"contorno": [[8.1, 40.1], [-0.1, 40.1], [-0.1, 31.9], [8.1, 31.9]],
+							"inclinacao_graus": 70
+						}
+					],
+					"auto": true,
+					"material": "telhado"
+				}
+			]
+		},
+		{
+			"id": "c8",
+			"nome": "Construção",
+			"pos": [0, 0, 0],
+			"andares": [
+				{
+					"id": "a8",
+					"aberturas": [],
+					"comodos": [],
+					"cota_m": 0,
+					"escadas": [],
+					"nos": [
+						{ "id": "n58", "p": [14, 32] },
+						{ "id": "n59", "p": [18, 32] },
+						{ "id": "n60", "p": [18, 36] },
+						{ "id": "n61", "p": [14, 36] }
+					],
+					"pe_direito_m": 6,
+					"trechos": [
+						{
+							"id": "t68",
+							"de": "n58",
+							"para": "n59",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t69",
+							"de": "n59",
+							"para": "n60",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t70",
+							"de": "n60",
+							"para": "n61",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t71",
+							"de": "n61",
+							"para": "n58",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						}
+					]
+				}
+			],
+			"giro": 0,
+			"modo": "completa",
+			"telhados": [
+				{
+					"id": "tl8",
+					"alas": [
+						{
+							"id": "al16",
+							"tipo": "cone",
+							"base_m": 6,
+							"beiral_m": 0.3,
+							"contorno": [
+								[18.4, 34],
+								[18.0785, 35.2],
+								[17.2, 36.0785],
+								[16, 36.4],
+								[14.8, 36.0785],
+								[13.9215, 35.2],
+								[13.6, 34],
+								[13.9215, 32.8],
+								[14.8, 31.9215],
+								[16, 31.6],
+								[17.2, 31.9215],
+								[18.0785, 32.8]
+							],
+							"inclinacao_graus": 75
+						}
+					],
+					"auto": true,
+					"material": "telhado"
+				}
+			]
+		}
+	],
+	"grade": { "tipo": "quadrada", "lado_m": 1, "origem": [0, 0] },
+	"luzes": [],
+	"materiais": {
+		"parede": {
+			"metros_por_repeticao": 3,
+			"textura": "res://assets/terceiros/texturas/parede_enxaimel",
+			"tinta": "#d8d0c4"
+		},
+		"piso": {
+			"metros_por_repeticao": 2.5,
+			"textura": "res://assets/terceiros/texturas/piso_lajota",
+			"tinta": "#e8e2d8"
+		},
+		"telhado": {
+			"metros_por_repeticao": 2,
+			"textura": "res://assets/terceiros/texturas/telhado_telhas",
+			"tinta": "#e6d8cc"
+		}
+	},
+	"objetos": [],
+	"tokens_iniciais": []
+}

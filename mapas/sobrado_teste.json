@@ -369,7 +369,22 @@
 				}
 			],
 			"giro": 0,
-			"modo": "completa"
+			"modo": "completa",
+			"telhados": [
+				{
+					"id": "tl1",
+					"alas": [
+						{
+							"id": "al1",
+							"tipo": "quatro",
+							"base_m": 6,
+							"contorno": [[10.1, 8.1], [-0.1, 8.1], [-0.1, -0.1], [10.1, -0.1]]
+						}
+					],
+					"auto": true,
+					"material": "telhado"
+				}
+			]
 		}
 	],
 	"grade": { "tipo": "quadrada", "lado_m": 1, "origem": [0, 0] },
@@ -394,6 +409,11 @@
 			"metros_por_repeticao": 2.5,
 			"textura": "res://assets/terceiros/texturas/piso_lajota",
 			"tinta": "#e8e2d8"
+		},
+		"telhado": {
+			"metros_por_repeticao": 2,
+			"textura": "res://assets/terceiros/texturas/telhado_telhas",
+			"tinta": "#e6d8cc"
 		}
 	},
 	"objetos": [],

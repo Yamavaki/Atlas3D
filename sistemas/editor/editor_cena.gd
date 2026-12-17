@@ -45,6 +45,12 @@ var ferramentas: Array = []  ## as ferramentas se registram aqui (FerramentaBase
 var estado: EstadoMesa  ## a partida: portas abertas e onde cada token está
 var ver_como := ""  ## "" = mestre (vê tudo); id de token = vê só o que esse token vê
 var recorte := true  ## C: a parede na frente do foco (token ou centro da câmera) fica baixa
+## U: o mestre vê as casas inteiras, com todos os andares e o telhado (sem o corte do andar ativo).
+## Vendo como um token, quem manda é o corte dele.
+var ver_tudo := false:
+	set(v):
+		ver_tudo = v
+		_atualizar_corte()
 
 var _bloqueios: Bloqueios
 var _de_fora := false  ## aplicando algo que veio da rede: não mandar de volta
@@ -184,6 +190,24 @@ func apagar_andar() -> bool:
 	return aplicar(EdicaoAndares.apagar(dados, andar))
 
 
+## Telhado automático da construção ativa (troca o que houver); mostra a casa inteira para ver o resultado.
+func telhado_automatico(opc := {}) -> bool:
+	if historico == null or andar.is_empty():
+		return false
+	cancelar.emit()
+	var ok := aplicar(EdicaoTelhado.automatico(dados, andar, opc))
+	if ok:
+		ver_tudo = true
+	return ok
+
+
+func tirar_telhado() -> bool:
+	if historico == null or andar.is_empty():
+		return false
+	cancelar.emit()
+	return aplicar(EdicaoTelhado.apagar(dados, andar))
+
+
 ## Pé-direito do andar ativo (os andares de cima sobem ou descem junto).
 func mudar_pe_direito(x: float) -> bool:
 	if historico == null or andar.is_empty() or x <= 0.5:
@@ -226,7 +250,7 @@ func _atualizar_corte() -> void:
 			var cid := EdicaoAndares.construcao_em(dados, grade.centro(tk.casa, int(tk.tamanho)))
 			if cid != "":
 				novos[cid] = float(tk.cota)
-		elif andar.size() >= 4:
+		elif andar.size() >= 4 and not ver_tudo:
 			novos[String(andar[1])] = _altura
 	construtor.corte_m = INF
 	construtor.cortes = novos
@@ -417,6 +441,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if k.physical_keycode == KEY_C:
 		recorte = not recorte
+		ferramenta_mudou.emit()
+		get_viewport().set_input_as_handled()
+		return
+	if k.physical_keycode == KEY_U:
+		ver_tudo = not ver_tudo
 		ferramenta_mudou.emit()
 		get_viewport().set_input_as_handled()
 		return

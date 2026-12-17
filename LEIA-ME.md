@@ -37,6 +37,14 @@ personagens em pé sobre tokens (2.5D). Arquitetura: documento "Mesa 3D — arqu
   C liga e desliga. Escadas não são cortadas. Shader: sistemas/mapa/material_mesa.gdshader (a sombra não muda).
   Escada: clique num degrau para subir (ou descer, se o token está em cima). Escada que termina numa parede
   sai pelo lado.
+  Telhado (Etapa 5, parte 3): no painel, Telhado > Automático lê a planta e põe o telhado (L, T, U, cruz e
+  pátio viram alas que se cruzam; a parte de um andar que não tem andar em cima ganha telhado na altura
+  dele; varanda com guarda-corpo fica sem). "Ver tudo" (U) mostra as casas inteiras com o telhado; olhando
+  um andar ou com o token dentro, o telhado some (e continua fazendo sombra). Cada ala tem tipo (quatro,
+  duas, meia, plano, cone, cupula, mansarda, abobada), inclinação, beiral, perfil e altura máxima na
+  receita (construcao.telhados); o ajuste por ala no painel vem na parte 4. Vitrine:
+  `godot --headless --path . -s res://ferramentas/gerar_telhados.gd` grava mapas/telhados_teste.json.
+  Textura de telha: assets/terceiros/texturas/telhado_telhas_* (fora do git).
 - Rede (prova): no painel, uma cópia aperta Hospedar e a outra Entrar (127.0.0.1). No Godot: Depurar >
   Personalizar instâncias de execução, 2 instâncias, argumentos `--hospedar` numa e `--entrar 127.0.0.1` na outra.
   Sem tela: `godot --headless --path . -s res://ferramentas/prova_rede.gd -- mestre` (e `-- jogador` em outro terminal).
@@ -55,6 +63,7 @@ personagens em pé sobre tokens (2.5D). Arquitetura: documento "Mesa 3D — arqu
 - Print da Etapa 3 (portas, janelas, token e caminho): `godot --path . -s res://ferramentas/foto_mesa.gd -- medio foto.png`
 - Print da Etapa 4 (névoa ou mestre): `godot --path . -s res://ferramentas/foto_visao.gd -- baixo foto.png token`
 - Print da Etapa 5 (sobrado por fora, térreo cortado, andar de cima, varanda): `godot --path . -s res://ferramentas/foto_andares.gd -- medio /tmp/andares`
+- Print dos telhados (vitrine e sobrado): `godot --path . -s res://ferramentas/foto_telhado.gd -- medio /tmp/telhado`
 - Print do recorte e do corte por casa: `godot --path . -s res://ferramentas/foto_recorte.gd -- medio /tmp/recorte`
 
 ## Pastas
