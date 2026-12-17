@@ -97,6 +97,8 @@ func teste_bloqueios_guarda_corpo_e_pilar() -> void:
 func teste_malha_laje_vazio_e_alturas() -> void:
 	var s: Dictionary = Sobrado.montar()
 	var dados: Dictionary = s.dados
+	for a in dados.construcoes[0].andares:
+		a.escadas = []  # só paredes, pisos e laje aqui (escadas têm teste próprio)
 	var c: Dictionary = dados.construcoes[0]
 	var r := MalhaEstrutura.construir(c, {}, 8.0)
 	var raiz: Node3D = r.no

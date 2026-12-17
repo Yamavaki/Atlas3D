@@ -62,7 +62,7 @@ func dica() -> String:
 				return "Parede escolhida: mude espessura e tipo no painel, Delete apaga, Esc solta"
 			return "Arraste um canto ou clique numa parede para escolher"
 		"apagar":
-			return "Clique na parede, porta, janela ou pilar para apagar"
+			return "Clique na parede, porta, janela, pilar ou escada para apagar"
 	return ""
 
 
@@ -121,8 +121,11 @@ func _ao_mover() -> void:
 			_cursor = {}
 			var ab := EdicaoParedes.abertura_perto(A, p, raio)
 			var pil := EdicaoAndares.pilar_perto(A, p, raio * 0.5)
+			var esc := EdicaoEscadas.escada_em(A, p)
 			if not pil.is_empty():
 				_sob = {"pilar": pil.id}
+			elif ab.is_empty() and not esc.is_empty() and EdicaoParedes.trecho_perto(A, p, raio).is_empty():
+				_sob = {"escada": esc.id}
 			elif not ab.is_empty():
 				_sob = {"abertura": ab.id, "trecho": ab.trecho, "d": ab.d}
 			else:
@@ -175,6 +178,10 @@ func _ao_soltar() -> void:
 
 
 func _apagar_sob_mouse() -> void:
+	if _sob.has("escada"):
+		editor.aplicar(EdicaoEscadas.apagar(editor.dados, editor.andar, String(_sob.escada)))
+		_sob = {}
+		return
 	if _sob.has("pilar"):
 		editor.aplicar(EdicaoAndares.apagar_pilar(editor.dados, editor.andar, String(_sob.pilar)))
 		_sob = {}
@@ -295,7 +302,12 @@ func _refazer_previa() -> void:
 			medida = "%s × %s m  ·  %s × %s casas" % [_num(w), _num(z), _num(w / lado), _num(z / lado)]
 			_rotular((a + c) * 0.5, medida)
 	var A := _andar()
-	if _sob.has("pilar"):
+	if _sob.has("escada"):
+		for esc in A.get("escadas", []):
+			if String(esc.get("id", "")) == String(_sob.escada):
+				for P in EdicaoEscadas.contorno(esc):
+					_contorno(P, CORES.apagar)
+	elif _sob.has("pilar"):
 		for pil in A.get("pilares", []):
 			if String(pil.get("id", "")) == String(_sob.pilar):
 				_contorno(EdicaoAndares.contorno_pilar(pil), CORES.apagar)

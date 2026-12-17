@@ -12,7 +12,7 @@ const MOV := 1
 const VISAO := 2
 const LUZ := 4
 const TUDO := MOV | VISAO | LUZ
-const POR_TIPO := {"parede": TUDO, "porta_fechada": TUDO, "janela": MOV, "porta_aberta": 0, "vao": 0, "guarda_corpo": MOV, "pilar": TUDO}
+const POR_TIPO := {"parede": TUDO, "porta_fechada": TUDO, "janela": MOV, "porta_aberta": 0, "vao": 0, "guarda_corpo": MOV, "pilar": TUDO, "escada": MOV}
 ## Perfis de parede baixa: barram o movimento, não a visão nem a luz.
 const PERFIL_BAIXO := {"guarda_corpo": "guarda_corpo", "ameia": "guarda_corpo"}
 const SOBRA := 0.002  ## a parede passa 2 mm do nó: fecha os cantos contra erro de arredondamento
@@ -20,7 +20,13 @@ const CELULA := 4.0  ## tamanho do balde do índice espacial (m)
 
 ## [{a: Vector2, b: Vector2, tipo, id (trecho ou abertura), bloqueia: int, cota: float}]
 var segmentos: Array = []
+## Escadas: [{id, pe: Vector2, cota_pe, topo: Vector2, cota_topo, comp (m)}] (mundo). O caminho pula do pé ao topo.
+var ligacoes: Array = []
 var _baldes := {}
+## Pisos dos andares de cima: cota -> [{caixa: Rect2, poli, furos: Array}] (mundo). Andar mais baixo de
+## cada construção é chão: anda-se em qualquer lugar (dentro e fora da casa).
+var _pisos := {}
+var _chao := {}  ## cotas que são chão
 
 
 ## Monta tudo a partir da receita. portas_abertas: {id_abertura: bool} (estado do jogo); sem ela vale
@@ -30,9 +36,100 @@ static func da_receita(dados: Dictionary, portas_abertas := {}) -> Bloqueios:
 	for c in dados.get("construcoes", []):
 		var pos: Array = c.get("pos", [0, 0, 0])
 		var xf := Transform2D(-deg_to_rad(float(c.get("giro", 0))), Vector2(float(pos[0]), float(pos[2])))
-		for a in c.get("andares", []):
-			bl._andar(a, xf, float(pos[1]) + float(a.get("cota_m", 0)), portas_abertas)
+		var andares: Array = c.get("andares", [])
+		var mais_baixa := INF
+		for a in andares:
+			mais_baixa = minf(mais_baixa, float(a.get("cota_m", 0)))
+		for a in andares:
+			var cota := float(pos[1]) + float(a.get("cota_m", 0))
+			bl._andar(a, xf, cota, portas_abertas)
+			if float(a.get("cota_m", 0)) <= mais_baixa + 0.01:
+				bl._chao[_chave_cota(cota)] = true
+			else:
+				bl._pisos_do_andar(c, a, xf, cota)
+			bl._escadas(c, a, xf, float(pos[1]))
 	return bl
+
+
+static func _chave_cota(cota: float) -> int:
+	return roundi(cota * 10.0)
+
+
+## As cotas (m) em que há andar, da mais baixa à mais alta.
+func niveis() -> Array:
+	var vistos := {}
+	for k in _chao:
+		vistos[k] = true
+	for k in _pisos:
+		vistos[k] = true
+	if vistos.is_empty():
+		vistos[0] = true
+	var saida: Array = vistos.keys().map(func(k): return k / 10.0)
+	saida.sort()
+	return saida
+
+
+## Dá para ficar em pé no ponto p (mundo) no andar "cota"? Chão: sempre. Andar de cima: só em cima
+## de um cômodo com piso (não no vazio do mezanino nem no buraco da escada).
+func tem_piso(p: Vector2, cota := 0.0) -> bool:
+	var k := _chave_cota(cota)
+	if _chao.has(k) or (_pisos.is_empty() and absf(cota) < 0.05):
+		return true
+	for pz in _pisos.get(k, []):
+		if not pz.caixa.has_point(p) or not Geometry2D.is_point_in_polygon(p, pz.poli):
+			continue
+		var no_furo := false
+		for f in pz.furos:
+			if Geometry2D.is_point_in_polygon(p, f):
+				no_furo = true
+				break
+		if not no_furo:
+			return true
+	return false
+
+
+func _pisos_do_andar(c: Dictionary, a: Dictionary, xf: Transform2D, cota: float) -> void:
+	var buracos: Array = []
+	for b in c.get("andares", []):
+		for esc in b.get("escadas", []):
+			if is_same(EdicaoEscadas.chegada(c, b, esc), a):
+				for P in EdicaoEscadas.contorno(esc):
+					buracos.append(xf * PackedVector2Array(P))
+	var lista: Array = _pisos.get(_chave_cota(cota), [])
+	for q in Planta.do_andar(a).comodos:
+		if q.vazio:
+			continue
+		var P: PackedVector2Array = xf * PackedVector2Array(q.contorno)
+		var furos: Array = buracos.duplicate()
+		for f in q.furos:
+			furos.append(xf * PackedVector2Array(f))
+		lista.append({"caixa": Vetor2D.caixa(P), "poli": P, "furos": furos})
+	_pisos[_chave_cota(cota)] = lista
+
+
+## Laterais da escada barram o movimento no andar de baixo (entra-se só pelo pé); a escada vira uma ligação.
+func _escadas(c: Dictionary, a: Dictionary, xf: Transform2D, base_y: float) -> void:
+	var cota := base_y + float(a.get("cota_m", 0))
+	for esc in a.get("escadas", []):
+		var alt := EdicaoEscadas.altura(c, a, esc)
+		if alt <= 0.01:
+			continue
+		var id := String(esc.get("id", ""))
+		var L := EdicaoEscadas.linha(esc)
+		var meia := float(esc.get("largura_m", EdicaoEscadas.LARGURA)) * 0.5
+		var caracol := String(esc.get("tipo", "linha")) == "caracol"
+		var u0 := (L[1] - L[0]).normalized() if L.size() >= 2 else Vector2.RIGHT
+		var pe_a := L[0] - Vector2(-u0.y, u0.x) * meia
+		var pe_b := L[0] + Vector2(-u0.y, u0.x) * meia
+		for P in EdicaoEscadas.contorno(esc):
+			for i in P.size():
+				var p: Vector2 = P[i]
+				var q: Vector2 = P[(i + 1) % P.size()]
+				if not caracol and Vetor2D.dist_seg((p + q) * 0.5, pe_a, pe_b) < 0.01:
+					continue  # o pé fica aberto
+				_poe(xf * p, xf * q, "escada", id, cota)
+		var pt := EdicaoEscadas.pontas(esc)
+		ligacoes.append({"id": id, "pe": xf * Vector2(pt.pe), "cota_pe": cota, "topo": xf * Vector2(pt.topo), "cota_topo": cota + alt, "comp": float(pt.comp)})
 
 
 func _andar(a: Dictionary, xf: Transform2D, cota: float, portas_abertas: Dictionary) -> void:

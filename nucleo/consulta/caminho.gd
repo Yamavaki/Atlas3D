@@ -63,6 +63,118 @@ static func achar(bl: Bloqueios, grade: Grade, de: Vector2i, para: Vector2i, tam
 	return vazio
 
 
+## Caminho entre andares (A* em casa + andar). Anda na grade de cada andar sem sair do piso e troca de
+## andar pelas escadas (Bloqueios.ligacoes): do pé, no andar de baixo, ao topo, no de cima, e de volta.
+## Devolve {casas: Array[Vector2i], cotas: Array[float], custo: float} ou {} se não há caminho.
+## A escada custa as casas que ela atravessa (do pé ao topo, contadas em linha reta na grade).
+static func achar_andares(bl: Bloqueios, grade: Grade, de: Vector2i, cota_de: float, para: Vector2i, cota_para: float, tamanho := 1, limite := 40000) -> Dictionary:
+	var niveis := bl.niveis()
+	var n_de := _nivel(niveis, cota_de)
+	var n_para := _nivel(niveis, cota_para)
+	if n_de < 0 or n_para < 0:
+		return {}
+	var ini := Vector3i(de.x, de.y, n_de)
+	var fim := Vector3i(para.x, para.y, n_para)
+	if not _cabe(bl, grade, para, float(niveis[n_para]), tamanho):
+		return {}
+	var diag := 1.5 if grade.regra_diagonal == "1-2-1" else 1.001
+	# escadas: casa do pé <-> casa do topo
+	var pulos := {}
+	for lg in bl.ligacoes:
+		var np := _nivel(niveis, float(lg.cota_pe))
+		var nt := _nivel(niveis, float(lg.cota_topo))
+		if np < 0 or nt < 0:
+			continue
+		var cp := grade.casa_de(lg.pe)
+		var ct := grade.casa_de(lg.topo)
+		var custo_escada := float(_pulo(cp, ct))
+		var a := Vector3i(cp.x, cp.y, np)
+		var b := Vector3i(ct.x, ct.y, nt)
+		if not pulos.has(a):
+			pulos[a] = []
+		if not pulos.has(b):
+			pulos[b] = []
+		pulos[a].append([b, custo_escada])
+		pulos[b].append([a, custo_escada])
+	var aberto := Heap.new()
+	var custo := {ini: 0.0}
+	var veio := {}
+	aberto.poe(_h(de, para, diag), ini)
+	var visitadas := 0
+	while not aberto.vazio():
+		var atual: Vector3i = aberto.tira()
+		if atual == fim:
+			var lista: Array[Vector2i] = []
+			var cotas: Array[float] = []
+			var x := atual
+			while true:
+				lista.push_front(Vector2i(x.x, x.y))
+				cotas.push_front(float(niveis[x.z]))
+				if not veio.has(x):
+					break
+				x = veio[x]
+			return {"casas": lista, "cotas": cotas, "custo": custo[atual]}
+		visitadas += 1
+		if visitadas > limite:
+			break
+		var cota := float(niveis[atual.z])
+		var aqui := Vector2i(atual.x, atual.y)
+		var vizinhos: Array = []
+		for dv in VIZINHAS:
+			var prox: Vector2i = aqui + dv
+			var passo := diag if dv.x != 0 and dv.y != 0 else 1.0
+			vizinhos.append([Vector3i(prox.x, prox.y, atual.z), passo, true])
+		for pl in pulos.get(atual, []):
+			vizinhos.append([pl[0], pl[1], false])
+		for v in vizinhos:
+			var prox: Vector3i = v[0]
+			var novo: float = custo[atual] + float(v[1])
+			if custo.has(prox) and custo[prox] <= novo:
+				continue
+			if v[2]:
+				var casa := Vector2i(prox.x, prox.y)
+				if not pode_passo(bl, grade, aqui, casa, tamanho, cota) or not _cabe(bl, grade, casa, cota, tamanho):
+					continue
+			custo[prox] = novo
+			veio[prox] = atual
+			aberto.poe(novo + _h(Vector2i(prox.x, prox.y), para, diag), prox)
+	return {}
+
+
+## O token cabe na casa (todas as casas que ocupa têm piso nesse andar)?
+static func _cabe(bl: Bloqueios, grade: Grade, casa: Vector2i, cota: float, tamanho: int) -> bool:
+	for o in grade.casas_ocupadas(casa, tamanho):
+		if not bl.tem_piso(grade.centro(o), cota):
+			return false
+	return true
+
+
+static func _nivel(niveis: Array, cota: float) -> int:
+	for i in niveis.size():
+		if absf(float(niveis[i]) - cota) < 0.5:
+			return i
+	return -1
+
+
+## Casas que um pulo de escada custa.
+static func _pulo(a: Vector2i, b: Vector2i) -> int:
+	return maxi(1, maxi(absi(b.x - a.x), absi(b.y - a.y)))
+
+
+## Casas de um caminho entre andares ({casas, cotas} de achar_andares): anda + escadas.
+static func casas_andares(grade: Grade, r: Dictionary) -> int:
+	var cs: Array = r.get("casas", [])
+	var ct: Array = r.get("cotas", [])
+	var n := 0
+	var trecho: Array = []
+	for i in cs.size():
+		if i > 0 and absf(float(ct[i]) - float(ct[i - 1])) > 0.01:
+			n += casas(grade, trecho) + _pulo(cs[i - 1], cs[i])
+			trecho = []
+		trecho.append(cs[i])
+	return n + casas(grade, trecho)
+
+
 ## Quantas casas o caminho custa, pela regra de diagonal da grade.
 static func casas(grade: Grade, cam: Array) -> int:
 	var n := 0

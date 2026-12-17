@@ -64,16 +64,26 @@ func casa_do_token(id: String) -> Vector2i:
 
 
 ## Põe o token na casa. caminho (opcional): as casas por onde ele passou, para a cena animar.
-func por_token(id: String, casa: Vector2i, caminho: Array = []) -> void:
-	if tokens.has(id) and tokens[id].casa != casa:
-		tokens[id].casa = casa
-		tokens[id]["caminho"] = caminho
-		mudou.emit("token", id)
+## cota: o andar onde ele chega (NAN = o mesmo); cotas: o andar de cada casa do caminho (escadas).
+func por_token(id: String, casa: Vector2i, caminho: Array = [], cota := NAN, cotas: Array = []) -> void:
+	if not tokens.has(id):
+		return
+	var tk: Dictionary = tokens[id]
+	var nova_cota := float(tk.cota) if is_nan(cota) else cota
+	if tk.casa == casa and is_equal_approx(float(tk.cota), nova_cota):
+		return
+	tk.casa = casa
+	tk.cota = nova_cota
+	tk["caminho"] = caminho
+	tk["cotas"] = cotas
+	mudou.emit("token", id)
 
 
-## Qual token ocupa a casa (ou "").
-func token_na_casa(grade: Grade, casa: Vector2i) -> String:
+## Qual token ocupa a casa (ou ""). Com cota, só os tokens daquele andar.
+func token_na_casa(grade: Grade, casa: Vector2i, cota := NAN) -> String:
 	for id in tokens:
+		if not is_nan(cota) and absf(float(tokens[id].cota) - cota) > 0.5:
+			continue
 		if casa in grade.casas_ocupadas(tokens[id].casa, tokens[id].tamanho):
 			return id
 	return ""

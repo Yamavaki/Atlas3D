@@ -1,0 +1,185 @@
+extends TesteBase
+## Etapa 5, parte 2: escadas (reta, em L, caracol, de mão), buraco no piso de cima e caminho entre andares.
+
+const Sobrado := preload("res://testes/apoio/sobrado.gd")
+
+
+func _cima_vazio() -> Dictionary:
+	var dados := Receita.nova("X", 1.0)
+	var h := Historico.new(dados)
+	var r := EdicaoParedes.sala(dados, [], Vector2(0, 0), Vector2(8, 6))
+	h.exec(r.ops, r.nome)
+	var rn := EdicaoAndares.novo(dados, r.andar)
+	h.exec(rn.ops, rn.nome)
+	return {"dados": dados, "h": h, "terreo": r.andar, "cima": rn.andar}
+
+
+func teste_forma_dos_degraus() -> void:
+	var reta := {"tipo": "linha", "pontos": [[0, 0], [4.5, 0]], "largura_m": 1.0}
+	var d := EdicaoEscadas.degraus(reta, 3.0)
+	igual(d.size(), 17, "3 m em degraus de até 18 cm = 17")
+	perto(float(d[-1].y1), 3.0, 1e-6, "o último chega no andar de cima")
+	perto(float(d[0].y1), 3.0 / 17.0, 1e-6, "degraus iguais")
+	var area := 0.0
+	for P in EdicaoEscadas.contorno(reta):
+		area += absf(Vetor2D.area(P))
+	perto(area, 4.5, 1e-3, "contorno = largura x comprimento")
+	# em L: 2 lances e um patamar no canto, subindo sempre
+	var ele := {"tipo": "linha", "pontos": [[0, 0], [3, 0], [3, 3]], "largura_m": 1.0}
+	var dl := EdicaoEscadas.degraus(ele, 3.0)
+	var patamares := dl.filter(func(x): return x.has("poligono"))
+	igual(patamares.size(), 1, "um patamar")
+	igual(dl.size() - patamares.size(), 17, "17 degraus no total")
+	var sobe := true
+	var ultimo := 0.0
+	for x in dl:
+		sobe = sobe and float(x.y1) >= ultimo - 1e-6
+		ultimo = float(x.y1)
+	verdade(sobe, "nunca desce")
+	# caracol: 17 fatias em volta do centro; de mão: degraus mais altos
+	var car := {"tipo": "caracol", "centro": [5, 5], "raio_m": 1.0, "inicio_graus": 0, "giro_graus": 360}
+	igual(EdicaoEscadas.degraus(car, 3.0).size(), 17, "caracol com 17 degraus")
+	var mao := {"tipo": "linha", "pontos": [[0, 0], [1, 0]], "largura_m": 0.5, "mao": true}
+	igual(EdicaoEscadas.degraus(mao, 3.0).size(), 10, "de mão: 30 cm por degrau")
+
+
+func teste_por_e_apagar_escada() -> void:
+	var s := _cima_vazio()
+	var r := EdicaoEscadas.por_linha(s.dados, s.terreo, [Vector2(1, 5), Vector2(1, 1)])
+	verdade(not r.ops.is_empty(), "escada posta no térreo")
+	s.h.exec(r.ops, r.nome)
+	var A: Dictionary = Receita.resolver(s.dados, s.terreo)
+	igual(A.escadas.size(), 1)
+	igual(EdicaoEscadas.destino(s.dados, s.terreo, A.escadas[0]), Receita.resolver(s.dados, s.cima), "chega no andar de cima")
+	verdade(EdicaoEscadas.por_linha(s.dados, s.cima, [Vector2(1, 5), Vector2(1, 1)]).ops.is_empty(), "no último andar não dá (não há para onde subir)")
+	igual(EdicaoEscadas.escada_em(A, Vector2(1, 3)).get("id", ""), A.escadas[0].id, "achar a escada pelo ponto")
+	s.h.exec(EdicaoEscadas.apagar(s.dados, s.terreo, String(A.escadas[0].id)).ops, "x")
+	igual(Receita.resolver(s.dados, s.terreo).escadas.size(), 0, "apagada")
+	s.h.desfazer()
+	igual(Receita.resolver(s.dados, s.terreo).escadas.size(), 1, "desfazer traz")
+	igual(Receita.validar(s.dados).erros.size(), 0)
+
+
+func teste_buraco_no_piso_e_degraus_na_malha() -> void:
+	var s: Dictionary = Sobrado.montar()
+	var c: Dictionary = s.dados.construcoes[0]
+	var com := MalhaEstrutura.construir(c, {}, 8.0)
+	var sem_c: Dictionary = c.duplicate(true)
+	for a in sem_c.andares:
+		a.escadas = []
+	var sem := MalhaEstrutura.construir(sem_c, {}, 8.0)
+	var nome := "Andar_%s" % s.cima[3]
+	var dif := _area_piso((sem.no as Node3D).get_node(nome)) - _area_piso((com.no as Node3D).get_node(nome))
+	var buraco := absf(Vetor2D.area(EdicaoEscadas.contorno(Receita.resolver(s.dados, s.terreo + ["escadas", s.caracol]))[0]))
+	perto(dif, buraco, 0.02, "o piso de cima perde o buraco do caracol (a reta cai no vazio do salão)")
+	var terreo: Node3D = (com.no as Node3D).get_node("Andar_%s" % s.terreo[3])
+	var alto := -INF
+	for mi in terreo.find_children("Paredes*", "MeshInstance3D", true, false):
+		alto = maxf(alto, ((mi as MeshInstance3D).mesh.get_aabb()).end.y)
+	perto(alto, 3.0, 1e-3, "os degraus chegam a 3 m")
+	(com.no as Node3D).free()
+	(sem.no as Node3D).free()
+
+
+func teste_piso_e_ligacoes_nos_bloqueios() -> void:
+	var s: Dictionary = Sobrado.montar()
+	var b := Bloqueios.da_receita(s.dados)
+	igual(b.ligacoes.size(), 2, "duas escadas = duas ligações")
+	igual(b.niveis(), [0.0, 3.0], "dois níveis")
+	verdade(b.tem_piso(Vector2(50, 50), 0.0), "chão: anda em qualquer lugar")
+	verdade(b.tem_piso(Vector2(8, 2), 3.0), "quarto de cima tem piso")
+	verdade(not b.tem_piso(Vector2(3, 5.5), 3.0), "vazio do salão: sem piso")
+	verdade(not b.tem_piso(Vector2(9, 6.9), 3.0), "buraco do caracol: sem piso")
+	verdade(not b.tem_piso(Vector2(20, 2), 3.0), "fora da casa, no alto: sem piso")
+	verdade(b.tem_piso(Vector2(11, 2), 3.0), "varanda tem piso")
+	# lateral da escada barra embaixo; o pé fica aberto
+	verdade(b.cruza(Vector2(1.6, 5), Vector2(0.4, 5), Bloqueios.MOV, 0.0), "não entra pela lateral da escada")
+	verdade(not b.cruza(Vector2(0.65, 7.9), Vector2(0.65, 7.0), Bloqueios.MOV, 0.0), "entra pelo pé")
+
+
+func teste_caminho_sobe_e_desce_escadas() -> void:
+	var s: Dictionary = Sobrado.montar()
+	var b := Bloqueios.da_receita(s.dados)
+	var g := Grade.de_receita(s.dados)
+	# do salão (térreo) ao mezanino: sobe a escada reta
+	var r := Caminho.achar_andares(b, g, Vector2i(3, 6), 0.0, Vector2i(3, 1), 3.0)
+	verdade(not r.is_empty(), "há caminho do salão ao mezanino")
+	if r.is_empty():
+		return
+	perto(float(r.cotas[0]), 0.0, 1e-6)
+	perto(float(r.cotas[-1]), 3.0, 1e-6, "chega no andar de cima")
+	var trocas := 0
+	for i in range(1, r.cotas.size()):
+		if absf(float(r.cotas[i]) - float(r.cotas[i - 1])) > 0.01:
+			trocas += 1
+	igual(trocas, 1, "uma escada")
+	# todo passo no mesmo andar tem piso e não cruza parede
+	var ok := true
+	for i in range(1, r.casas.size()):
+		if absf(float(r.cotas[i]) - float(r.cotas[i - 1])) > 0.01:
+			continue
+		ok = ok and Caminho.pode_passo(b, g, r.casas[i - 1], r.casas[i], 1, float(r.cotas[i])) and b.tem_piso(g.centro(r.casas[i]), float(r.cotas[i]))
+	verdade(ok, "passos válidos")
+	verdade(Caminho.casas_andares(g, r) >= r.casas.size() - 1, "custo conta a escada")
+	# do mezanino ao quarto de cima: parede cheia no meio; desce a reta, passa a porta, sobe o caracol
+	verdade(Caminho.achar_andares(b, g, Vector2i(3, 1), 3.0, Vector2i(8, 2), 3.0).is_empty(), "com as portas fechadas não dá")
+	var abertas := {}
+	for a in s.dados.construcoes[0].andares:
+		for ab in a.aberturas:
+			abertas[String(ab.id)] = true
+	b = Bloqueios.da_receita(s.dados, abertas)
+	var r2 := Caminho.achar_andares(b, g, Vector2i(3, 1), 3.0, Vector2i(8, 2), 3.0)
+	verdade(not r2.is_empty(), "há caminho do mezanino ao quarto (por baixo)")
+	if not r2.is_empty():
+		var t2 := 0
+		for i in range(1, r2.cotas.size()):
+			if absf(float(r2.cotas[i]) - float(r2.cotas[i - 1])) > 0.01:
+				t2 += 1
+		igual(t2, 2, "desce uma escada e sobe a outra")
+	# no vazio não se para; fora da casa no alto também não
+	verdade(Caminho.achar_andares(b, g, Vector2i(3, 6), 0.0, Vector2i(3, 5), 3.0).is_empty(), "não para no ar (vazio)")
+
+
+func teste_token_sobe_pelo_modo_jogar() -> void:
+	var s: Dictionary = Sobrado.montar()
+	var arq := "user://teste_escadas.json"
+	Receita.gravar(arq, s.dados)
+	var cena: Node = load("res://cenas/editor_paredes.tscn").instantiate()
+	var ed: EditorCena = cena.get_node("Editor")
+	ed.arquivo = arq
+	arvore.root.add_child(cena)
+	ed.abrir()
+	var fj: FerramentaJogo = cena.get_node("Jogo")
+	var cm: ConstrutorMapa = cena.get_node("Construtor")
+	ed.trocar_andar(-1)
+	ed.trocar_modo("jogar")
+	var id := fj.por_token(Vector2i(3, 6))
+	verdade(id != "", "token no salão")
+	perto(float(ed.estado.tokens[id].cota), 0.0, 1e-6, "no térreo")
+	verdade(fj.andar_ate(Vector2i(3, 1), 3.0), "anda até o mezanino")
+	perto(float(ed.estado.tokens[id].cota), 3.0, 1e-6, "subiu")
+	perto(ed.altura_ativa(), 3.0, 1e-6, "a vista foi para o andar de cima junto")
+	verdade(cm.token_no(id).visible, "token aparece no andar de cima")
+	verdade(fj.andar_ate(Vector2i(3, 6), 0.0), "e desce de volta")
+	perto(ed.altura_ativa(), 0.0, 1e-6, "vista desce junto")
+	# escada pelo modo H: reta com dois cliques do painel (pedido direto)
+	ed.trocar_modo("escada")
+	var fa: FerramentaAndar = cena.get_node("Andar")
+	fa._pontos = [Vector2(4.5, 7.5), Vector2(4.5, 4)]
+	fa._terminar_escada()
+	igual(Receita.resolver(ed.dados, ed.andar).escadas.size(), 3, "terceira escada posta pelo editor")
+	cena.queue_free()
+
+
+func _area_piso(no: Node) -> float:
+	var area := 0.0
+	for mi in no.find_children("Piso*", "MeshInstance3D", true, false):
+		var m := (mi as MeshInstance3D).mesh
+		for si in m.get_surface_count():
+			var arr := m.surface_get_arrays(si)
+			var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+			for i in range(0, v.size(), 3):
+				if n[i].y > 0.9 and absf(v[i].y) < 1e-4:
+					area += (v[i + 1] - v[i]).cross(v[i + 2] - v[i]).length() * 0.5
+	return area

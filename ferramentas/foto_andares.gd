@@ -2,7 +2,7 @@ extends SceneTree
 ## Etapa 5: fotos do sobrado de teste (mapas/sobrado_teste.json) no editor: por fora com os dois andares,
 ## térreo com o corte, andar de cima no modo Sem piso e por baixo da varanda.
 ##   godot --path . -s res://ferramentas/foto_andares.gd -- medio /tmp/andares
-## Grava <prefixo>_fora.png, _terreo.png, _cima.png e _varanda.png. Precisa de tela (no servidor: xvfb-run).
+## Grava <prefixo>_fora.png, _terreo.png, _reta.png, _caracol.png, _cima.png e _varanda.png. Precisa de tela (no servidor: xvfb-run).
 
 
 func _initialize() -> void:
@@ -24,6 +24,8 @@ func _initialize() -> void:
 	await _foto(cam, Vector3(7.0, 2.0, 4.0), 50.0, 30.0, 32.0, prefixo + "_fora.png")
 	ed.trocar_andar(-1)
 	await _foto(cam, Vector3(3.0, 0.0, 4.5), 20.0, 62.0, 26.0, prefixo + "_terreo.png")
+	await _foto(cam, Vector3(1.0, 1.2, 5.0), 80.0, 32.0, 9.0, prefixo + "_reta.png")
+	await _foto(cam, Vector3(9.0, 1.2, 6.9), 230.0, 30.0, 6.0, prefixo + "_caracol.png")
 	ed.trocar_andar(1)
 	ed.trocar_modo("vazio")
 	var m := MouseSimulado.new(root)

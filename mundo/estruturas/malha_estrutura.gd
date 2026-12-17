@@ -44,15 +44,22 @@ static func construir(c: Dictionary, mats: Dictionary, pedaco_m: float, mat_padr
 		var vaos := _vaos(a, pl, lim)
 		_paredes(paredes, pl, lim, vaos)
 		_pilares(paredes, a, lim)
+		_escadas(paredes, c, a)
 		pecas += paredes.montar(no_andar, "Paredes", mats, mat_padrao)
 		var pisos := Pacote.new(pedaco_m)
 		var tetos := Pacote.new(pedaco_m)
+		var buracos := _buracos_de_escada(c, a) if de_cima else []
 		for q in pl.comodos:
 			if q.vazio:
 				continue  # mezanino, pé-direito duplo, buraco de escada: sem piso nem teto
-			_plano(pisos, q.contorno, q.furos, PISO_Y, true, q.piso)
+			var furos: Array = q.furos
+			if not buracos.is_empty():
+				furos = furos + buracos.filter(func(B): return Vetor2D.caixa(B).intersects(Vetor2D.caixa(q.contorno)))
+			_plano(pisos, q.contorno, furos, PISO_Y, true, q.piso)
 			if de_cima:
 				_borda_laje(pisos, q.contorno, q.piso)
+				for B in furos.slice(q.furos.size()):
+					_borda_buraco(pisos, B, q.contorno, q.piso)
 			if not tem_cima:
 				_plano(tetos, q.contorno, q.furos, pe, false, q.teto)
 		pecas += pisos.montar(no_andar, "Piso", mats, mat_padrao, true, false)  # piso não faz sombra: está embaixo de tudo
@@ -365,6 +372,71 @@ static func _borda_laje(pac: Pacote, contorno: PackedVector2Array, mat: String) 
 		_parede(pac.st(pac.chave((p + q) * 0.5), mat), p, q, -LAJE, PISO_Y, Vector3(d.y, 0, -d.x) * sentido, 0.0)
 	var c := Vetor2D.caixa(contorno)
 	_tampa(pac.st(pac.chave(c.get_center()), mat), contorno, -LAJE, false)
+## Buracos no piso deste andar: o contorno das escadas (de qualquer andar da construção) que chegam nele.
+static func _buracos_de_escada(c: Dictionary, a: Dictionary) -> Array:
+	var saida: Array = []
+	for b in c.get("andares", []):
+		for esc in b.get("escadas", []):
+			if is_same(EdicaoEscadas.chegada(c, b, esc), a):
+				saida.append_array(EdicaoEscadas.contorno(esc))
+	return saida
+
+
+## Espessura da laje em volta do buraco da escada (só a parte dentro do cômodo), virada para o buraco.
+static func _borda_buraco(pac: Pacote, B: PackedVector2Array, contorno: PackedVector2Array, mat: String) -> void:
+	var sentido := _sentido(B)
+	for i in B.size():
+		var p := B[i]
+		var q := B[(i + 1) % B.size()]
+		if p.distance_to(q) < 1e-4 or not Geometry2D.is_point_in_polygon((p + q) * 0.5, contorno):
+			continue
+		var d := (q - p).normalized()
+		_parede(pac.st(pac.chave((p + q) * 0.5), mat), p, q, -LAJE, PISO_Y, Vector3(-d.y, 0, d.x) * sentido, 0.0)
+
+
+# ---------------------------------------------------------------- escadas
+## Degraus das escadas que saem deste andar: blocos maciços do chão até o degrau (linha) ou
+## degraus soltos com um mastro no meio (caracol). Entram no pacote das paredes (fazem sombra).
+static func _escadas(pac: Pacote, c: Dictionary, a: Dictionary) -> void:
+	for esc in a.get("escadas", []):
+		var alt := EdicaoEscadas.altura(c, a, esc)
+		if alt <= 0.01:
+			continue
+		var mat := String(esc.get("material", "piso"))
+		var caracol := String(esc.get("tipo", "linha")) == "caracol"
+		var lista := EdicaoEscadas.degraus(esc, alt)
+		for i in lista.size():
+			var dg: Dictionary = lista[i]
+			var P: PackedVector2Array = dg.poligono if dg.has("poligono") else PackedVector2Array([dg.a, dg.b, dg.c, dg.d])
+			var st := pac.st(pac.chave(Vetor2D.caixa(P).get_center()), mat)
+			if caracol:
+				_bloco(st, P, float(dg.y1) - 0.06, float(dg.y1))
+			else:
+				_bloco(st, P, 0.0, float(dg.y1))
+		if caracol:
+			var centro := EdicaoEscadas._v(esc.get("centro", [0, 0]))
+			var pilar := {"p": [centro.x, centro.y], "tam_m": minf(0.24, float(esc.get("raio_m", 1.0)) * 0.4), "forma": "redondo"}
+			var P := EdicaoAndares.contorno_pilar(pilar)
+			_bloco(pac.st(pac.chave(centro), mat), P, 0.0, alt)
+
+
+## Bloco reto: tampa em cima e os lados de y0 a y1 (o fundo não aparece).
+static func _bloco(st: SurfaceTool, P: PackedVector2Array, y0: float, y1: float) -> void:
+	var sentido := _sentido(P)
+	var u := 0.0
+	for i in P.size():
+		var p := P[i]
+		var q := P[(i + 1) % P.size()]
+		if p.distance_to(q) < 1e-5:
+			continue
+		var d := (q - p).normalized()
+		_parede(st, p, q, y0, y1, Vector3(d.y, 0, -d.x) * sentido, u)
+		u += p.distance_to(q)
+	_tampa(st, P, y1, true)
+	if y0 > 0.01:
+		_tampa(st, P, y0, false)
+
+
 ## Piso (ou teto) de um cômodo, cortado nos pedaços do mapa, com furo onde há ilha de paredes dentro.
 static func _plano(pac: Pacote, contorno: PackedVector2Array, furos: Array, y: float, para_cima: bool, mat: String) -> void:
 	var cx := Vetor2D.caixa(contorno)

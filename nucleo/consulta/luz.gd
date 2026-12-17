@@ -6,14 +6,23 @@ extends RefCounted
 
 
 ## Luzes da receita no formato da consulta: [{id, p: Vector2, cota, alcance, cor: Color, energia}].
+## A cota de cada luz é a do andar em que ela está (o piso mais alto abaixo dela).
 static func da_receita(dados: Dictionary) -> Array:
+	var pisos: Array = [0.0]
+	for c in dados.get("construcoes", []):
+		for a in c.get("andares", []):
+			pisos.append(float(c.get("pos", [0, 0, 0])[1]) + float(a.get("cota_m", 0)))
 	var saida: Array = []
 	for l in dados.get("luzes", []):
 		var pos: Array = l.get("pos", [0, 2, 0])
+		var cota := 0.0
+		for y in pisos:
+			if y <= float(pos[1]) - 0.05 and y > cota:
+				cota = y
 		saida.append({
 			"id": String(l.get("id", "")),
 			"p": Vector2(float(pos[0]), float(pos[2])),
-			"cota": 0.0,
+			"cota": cota,
 			"alcance": float(l.get("alcance_m", 8.0)),
 			"cor": Color.from_string(String(l.get("cor", "#ffad5c")), Color.ORANGE),
 			"energia": float(l.get("energia", 2.0)),

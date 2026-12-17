@@ -12,6 +12,7 @@ const GRADES := [["1 m", 1.0], ["1,5 m", 1.5], ["2 m", 2.0], ["Outra", 0.0]]
 const SUBDIVS := [["casa inteira", 1], ["meia casa", 2], ["quarto de casa", 4]]
 const PERFIS := [["Parede", "cheia"], ["Guarda-corpo (baixa)", "guarda_corpo"]]
 const FORMAS := [["Quadrado", "quadrado"], ["Redondo", "redondo"]]
+const ESCADAS := [["Em linha (reta, L, U)", "linha"], ["Caracol", "caracol"], ["De mão", "mao"]]
 
 var _botoes_modo := {}
 var _grade: OptionButton
@@ -43,6 +44,9 @@ var _perfil: OptionButton
 var _linhas_pilar: Array[Control] = []
 var _forma: OptionButton
 var _tam: SpinBox
+var _linhas_escada: Array[Control] = []
+var _tipo_escada: OptionButton
+var _larg_escada: SpinBox
 var _contagem := ""
 
 
@@ -161,6 +165,20 @@ func _ready() -> void:
 	_tam = _numero(lpi, 0.1, 3.0, 0.05, 0.4, " m")
 	_tam.value_changed.connect(func(x): if not _mudando and ferr_andar: ferr_andar.mudar_pilar({"tam_m": snappedf(x, 0.001)}))
 	_tam.get_line_edit().text_submitted.connect(func(_t): _tam.get_line_edit().release_focus())
+
+	# escada: tipo e largura (da próxima)
+	var les := _linha(v, "Escada")
+	_linhas_escada.append(les)
+	_tipo_escada = OptionButton.new()
+	_tipo_escada.focus_mode = Control.FOCUS_NONE
+	for par in ESCADAS:
+		_tipo_escada.add_item(par[0])
+	_tipo_escada.item_selected.connect(func(i): if ferr_andar: ferr_andar.tipo_escada = ESCADAS[i][1]; ferr_andar.cancelar(); _atualizar())
+	les.add_child(_tipo_escada)
+	_larg_escada = _numero(les, 0.4, 4.0, 0.05, 1.0, " m")
+	_larg_escada.tooltip_text = "Largura (caracol: raio quando só se clica no centro)"
+	_larg_escada.value_changed.connect(func(x): if ferr_andar: ferr_andar.largura_escada = x)
+	_larg_escada.get_line_edit().text_submitted.connect(func(_t): _larg_escada.get_line_edit().release_focus())
 
 	# medidas da porta / janela / vão (a escolhida ou a próxima)
 	var lm := _linha(v, "Modelo")
@@ -344,6 +362,9 @@ func _atualizar() -> void:
 		var forma := String(pil.get("forma", ferr_andar.forma))
 		_forma.select(maxi(0, FORMAS.map(func(x): return x[1]).find(forma)))
 		_tam.set_value_no_signal(float(pil.get("tam_m", ferr_andar.tam_m)))
+	var de_escada := ferr_andar != null and editor.modo == "escada"
+	for c in _linhas_escada:
+		c.visible = de_escada
 	_atualizar_andar()
 	_mudando = false
 	if _rede:

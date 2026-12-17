@@ -16,7 +16,7 @@
 							"id": "b1",
 							"tipo": "porta",
 							"altura_m": 2.1,
-							"d": 3,
+							"d": 3.5,
 							"estado_inicial": "fechada",
 							"folhas": 1,
 							"largura_m": 1,
@@ -32,11 +32,37 @@
 							"largura_m": 1.2,
 							"peitoril_m": 0.9,
 							"trecho": "t4"
+						},
+						{
+							"id": "b3",
+							"tipo": "porta",
+							"altura_m": 2.1,
+							"d": 2.5,
+							"estado_inicial": "fechada",
+							"folhas": 1,
+							"largura_m": 1,
+							"peitoril_m": 0,
+							"trecho": "t8"
 						}
 					],
 					"comodos": [],
 					"cota_m": 0,
-					"escadas": [],
+					"escadas": [
+						{
+							"id": "e1",
+							"tipo": "linha",
+							"largura_m": 1,
+							"pontos": [[0.65, 7.4], [0.65, 3.05]]
+						},
+						{
+							"id": "e2",
+							"tipo": "caracol",
+							"centro": [9, 6.9],
+							"giro_graus": 360,
+							"inicio_graus": 180,
+							"raio_m": 0.9
+						}
+					],
 					"nos": [
 						{ "id": "n1", "p": [0, 0] },
 						{ "id": "n2", "p": [10, 0] },
@@ -161,7 +187,7 @@
 					"id": "a2",
 					"aberturas": [
 						{
-							"id": "b3",
+							"id": "b4",
 							"tipo": "porta",
 							"altura_m": 2.1,
 							"d": 2,
@@ -172,7 +198,7 @@
 							"trecho": "t13"
 						},
 						{
-							"id": "b4",
+							"id": "b5",
 							"tipo": "janela",
 							"altura_m": 1.1,
 							"d": 3,
@@ -180,6 +206,16 @@
 							"largura_m": 1.2,
 							"peitoril_m": 0.9,
 							"trecho": "t16"
+						},
+						{
+							"id": "b6",
+							"tipo": "vao",
+							"altura_m": 2.3,
+							"d": 0.65,
+							"folhas": 1,
+							"largura_m": 1,
+							"peitoril_m": 0,
+							"trecho": "t21"
 						}
 					],
 					"comodos": [

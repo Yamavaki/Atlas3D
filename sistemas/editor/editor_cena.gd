@@ -19,7 +19,7 @@ const MODOS := [
 	["parede", "Parede (P)", KEY_P], ["sala", "Sala (R)", KEY_R], ["mover", "Mover (V)", KEY_V],
 	["apagar", "Apagar (X)", KEY_X], ["porta", "Porta (O)", KEY_O], ["janela", "Janela (J)", KEY_J],
 	["vao", "Vão (B)", KEY_B], ["pilar", "Pilar (I)", KEY_I], ["vazio", "Sem piso (K)", KEY_K],
-	["jogar", "Jogar (T)", KEY_T],
+	["escada", "Escada (H)", KEY_H], ["jogar", "Jogar (T)", KEY_T],
 ]
 
 @export var construtor: ConstrutorMapa
@@ -190,6 +190,29 @@ func mudar_pe_direito(x: float) -> bool:
 	return aplicar(EdicaoAndares.mudar(dados, andar, {"pe_direito_m": snappedf(x, 0.01)}))
 
 
+## Vai para o andar (da construção ativa, ou de outra) que está na altura "cota". Devolve true se achou.
+func ir_para_cota(cota: float) -> bool:
+	if historico == null:
+		return false
+	var achou: Array = []
+	for ci in dados.get("construcoes", []).size():
+		var c: Dictionary = dados.construcoes[ci]
+		var y0 := float(c.get("pos", [0, 0, 0])[1])
+		for a in c.get("andares", []):
+			if absf(y0 + float(a.get("cota_m", 0)) - cota) < 0.5:
+				var cam: Array = ["construcoes", String(c.id), "andares", String(a.id)]
+				if andar.size() >= 2 and String(andar[1]) == String(c.id):
+					achou = cam
+					break
+				if achou.is_empty():
+					achou = cam
+	if achou.is_empty() or achou == andar:
+		return not achou.is_empty()
+	andar = achou
+	mudou.emit()
+	return true
+
+
 func _atualizar_andar() -> void:
 	var h := 0.0
 	if historico != null and andar.size() >= 4:
@@ -281,7 +304,7 @@ func _ao_mudar_estado(o_que: String, id: String) -> void:
 			sala.enviar({"t": "porta", "id": id, "aberta": estado.porta_aberta(id)})
 		elif o_que == "token" and estado.tokens.has(id):
 			var tk: Dictionary = estado.tokens[id]
-			sala.enviar({"t": "token", "id": id, "casa": tk.casa, "caminho": tk.get("caminho", [])})
+			sala.enviar({"t": "token", "id": id, "casa": tk.casa, "caminho": tk.get("caminho", []), "cota": tk.cota, "cotas": tk.get("cotas", [])})
 	visao_mudou.emit()
 
 
@@ -292,7 +315,7 @@ func _mandar_tudo(para: int) -> void:
 		return
 	var toks := {}
 	for id in estado.tokens:
-		toks[id] = {"casa": estado.tokens[id].casa}
+		toks[id] = {"casa": estado.tokens[id].casa, "cota": estado.tokens[id].cota}
 	sala.enviar({"t": "tudo", "dados": dados, "portas": estado.portas, "tokens": toks}, para)
 
 
@@ -306,7 +329,7 @@ func _ao_receber(msg: Dictionary, _de: int) -> void:
 			for id in msg.get("portas", {}):
 				estado.abrir_porta(String(id), bool(msg.portas[id]))
 			for id in msg.get("tokens", {}):
-				estado.por_token(String(id), msg.tokens[id].casa)
+				estado.por_token(String(id), msg.tokens[id].casa, [], float(msg.tokens[id].get("cota", NAN)))
 			sujo = false
 			mudou.emit()
 		"lote":
@@ -314,7 +337,7 @@ func _ao_receber(msg: Dictionary, _de: int) -> void:
 		"porta":
 			estado.abrir_porta(String(msg.get("id", "")), bool(msg.get("aberta", false)))
 		"token":
-			estado.por_token(String(msg.get("id", "")), msg.get("casa", Vector2i.ZERO), msg.get("caminho", []))
+			estado.por_token(String(msg.get("id", "")), msg.get("casa", Vector2i.ZERO), msg.get("caminho", []), float(msg.get("cota", NAN)), msg.get("cotas", []))
 	_de_fora = false
 
 

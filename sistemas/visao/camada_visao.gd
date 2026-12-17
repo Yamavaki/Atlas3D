@@ -20,6 +20,8 @@ var _mat: ShaderMaterial
 var _tex := {}
 var _sujo := true
 var _luz_suja := true
+var _explorados := {}  ## cota*10 -> explorado guardado de cada andar
+var _andar_nevoa := 0
 
 
 func _ready() -> void:
@@ -78,6 +80,7 @@ func refazer() -> void:
 		var g := construtor.grade
 		var centro := g.centro(tk.casa, int(tk.tamanho))
 		poligono_visao = Visao.poligono(bl, centro, _visao_m(quem), Bloqueios.VISAO, float(tk.cota))
+		_trocar_andar_nevoa(float(tk.cota))
 		nevoa.ver([poligono_visao])
 		_subir("visivel", nevoa.imagem_visivel())
 		_subir("explorado", nevoa.imagem_explorado())
@@ -107,8 +110,24 @@ func _acertar_grade(dados: Dictionary) -> void:
 	if nevoa and Rect2(nevoa.origem, Vector2(nevoa.largura, nevoa.altura) * nevoa.passo).encloses(nova.grow(-folga * 0.5)):
 		return  # ainda cabe: mantém o explorado
 	nevoa = Nevoa.cobrindo(caixa, 0.25, folga)
+	_explorados.clear()
 	_tex.clear()
 	_luz_suja = true
+
+
+## Cada andar guarda o seu explorado: subir a escada mostra o andar de cima ainda escondido,
+## e descer de novo devolve o que já tinha sido visto embaixo.
+func _trocar_andar_nevoa(cota: float) -> void:
+	var k := roundi(cota * 10.0)
+	if k == _andar_nevoa:
+		return
+	_explorados[_andar_nevoa] = nevoa.explorado.duplicate()
+	var guardado: PackedByteArray = _explorados.get(k, PackedByteArray())
+	if guardado.size() == nevoa.explorado.size():
+		nevoa.explorado = guardado
+	else:
+		nevoa.explorado.fill(0)
+	_andar_nevoa = k
 
 
 func _visao_m(id: String) -> float:
@@ -125,11 +144,13 @@ func _esconder_tokens(quem: String) -> void:
 		var no: Node3D = construtor.token_no(id)
 		if no == null:
 			continue
+		var no_corte := construtor.cota_token(id) <= construtor.corte_m + 0.01  # andar de cima cortado: some
 		if not com_nevoa or id == quem or not editor.estado.tokens.has(id):
-			no.visible = true
+			no.visible = no_corte
 		else:
 			var tk: Dictionary = editor.estado.tokens[id]
-			no.visible = nevoa.visivel_em(g.centro(tk.casa, int(tk.tamanho)))
+			var mesmo_andar := absf(float(tk.cota) - float(editor.estado.tokens[quem].cota)) < 0.5
+			no.visible = no_corte and mesmo_andar and nevoa.visivel_em(g.centro(tk.casa, int(tk.tamanho)))
 
 
 func _subir(nome: String, img: Image) -> void:

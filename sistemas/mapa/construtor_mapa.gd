@@ -40,6 +40,8 @@ var corte_m := INF:
 		corte_m = v
 		for id in _construcoes:
 			_aplicar_corte(_construcoes[id])
+		for id in _tokens:
+			_corte_token(id)
 
 ## Estado da partida (portas abertas, onde os tokens estão). Sem ele vale a receita (estado inicial).
 var estado: EstadoMesa:
@@ -345,12 +347,18 @@ func _andar_token(id: String) -> void:
 	var e: Dictionary = estado.tokens[id]
 	var tam := int(e.tamanho)
 	var cam: Array = e.get("caminho", [])
+	var cotas: Array = e.get("cotas", [])
+	_corte_token(id)
 	if cam.is_empty() or not is_inside_tree():
-		tk.position = _pos_token(e.casa, tam)
+		tk.position = _pos_token(e.casa, tam, float(e.cota))
 		return
 	var tw := _trocar_tween(tk)
 	for i in range(1, cam.size()):
-		tw.tween_property(tk, "position", _pos_token(cam[i], tam), TEMPO_CASA)
+		var y := float(cotas[i]) if i < cotas.size() else float(e.cota)
+		var y_antes := float(cotas[i - 1]) if i - 1 < cotas.size() else y
+		# escada: o pulo do pé ao topo leva o tempo das casas que ela atravessa
+		var tempo := TEMPO_CASA * (Caminho._pulo(cam[i - 1], cam[i]) if absf(y - y_antes) > 0.01 else 1)
+		tw.tween_property(tk, "position", _pos_token(cam[i], tam, y), tempo)
 
 
 ## Tween preso ao próprio nó (morre junto se o nó for refeito); o anterior é parado.
@@ -364,9 +372,21 @@ static func _trocar_tween(no: Node) -> Tween:
 	return tw
 
 
-func _pos_token(casa: Vector2i, tamanho: int) -> Vector3:
+func _pos_token(casa: Vector2i, tamanho: int, cota := 0.0) -> Vector3:
 	var c := grade.centro(casa, tamanho)
-	return Vector3(c.x, 0.0, c.y)
+	return Vector3(c.x, cota, c.y)
+
+
+## Token num andar acima do corte fica escondido (junto com o andar).
+func _corte_token(id: String) -> void:
+	var tk: Node3D = _tokens.get(id)
+	if is_instance_valid(tk) and estado and estado.tokens.has(id):
+		tk.visible = float(estado.tokens[id].cota) <= corte_m + 0.01
+
+
+## A cota (m) do token no estado, ou 0.
+func cota_token(id: String) -> float:
+	return float(estado.tokens[id].cota) if estado and estado.tokens.has(id) else 0.0
 
 
 # ---------- tokens ----------
@@ -392,8 +412,11 @@ func _criar_token(t: Dictionary) -> void:
 	var casa: Array = t.get("casa", [0, 0])
 	var id := String(t.get("id", tk.name))
 	var onde := Vector2i(int(casa[0]), int(casa[1]))
+	var cota := float(t.get("cota_m", 0))
 	if estado and estado.tokens.has(id):
 		onde = estado.tokens[id].casa
-	tk.position = _pos_token(onde, tamanho)
+		cota = float(estado.tokens[id].cota)
+	tk.position = _pos_token(onde, tamanho, cota)
 	_raiz.add_child(tk)
 	_tokens[id] = tk
+	_corte_token(id)

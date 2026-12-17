@@ -24,6 +24,10 @@ personagens em pé sobre tokens (2.5D). Arquitetura: documento "Mesa 3D — arqu
   parede = parede baixa de varanda e mezanino (1 m; barra o movimento, não a visão). Pé-direito no painel
   (os andares de cima sobem junto). Sobrado de exemplo: `mapas/sobrado_teste.json`
   (refazer: `godot --headless --path . -s res://ferramentas/gerar_sobrado.gd`).
+  H Escada: no painel escolha Em linha, Caracol ou De mão. Em linha: clique no pé, em cada curva (L, U) e de
+  novo no último ponto (ou Enter). Caracol: clique no centro e depois no tamanho/começo. A escada sobe até o
+  andar de cima e abre o buraco no piso dele; Delete (ou X) apaga. No Jogar, o token sobe e desce escadas
+  sozinho pelo caminho e a vista acompanha o andar dele; cada andar guarda a sua névoa.
 - Rede (prova): no painel, uma cópia aperta Hospedar e a outra Entrar (127.0.0.1). No Godot: Depurar >
   Personalizar instâncias de execução, 2 instâncias, argumentos `--hospedar` numa e `--entrar 127.0.0.1` na outra.
   Sem tela: `godot --headless --path . -s res://ferramentas/prova_rede.gd -- mestre` (e `-- jogador` em outro terminal).
