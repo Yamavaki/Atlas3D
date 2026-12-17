@@ -6,13 +6,23 @@ extends FerramentaBase
 ##
 ##   Porta (O), Janela (J), Vão (B): passe o mouse numa parede e clique. A abertura fica no meio da casa
 ##   da grade mais perto (Alt solta). Arraste uma abertura que já existe para outro lugar ou outra parede.
-##   Delete apaga a abertura debaixo do mouse.
+##   Clique (sem arrastar) numa abertura escolhe ela: o painel muda as medidas (porta dupla, janela alta...).
+##   Delete apaga a abertura escolhida ou a que está debaixo do mouse.
 
 var na_grade := true
+var selecionada := ""  ## abertura escolhida (o painel muda as medidas dela)
+## Medidas da próxima abertura de cada tipo (começam no 1º modelo de EdicaoParedes.MODELOS).
+var proximas := {}
 
 var _alvo := {}  ## onde a abertura nova (ou arrastada) iria: {trecho, d, ok}
 var _sob := {}  ## abertura que já existe debaixo do mouse: {id, trecho, d, p}
 var _arrasto := ""  ## id da abertura sendo arrastada
+var _apertou_em := Vector2.ZERO
+
+
+func _init() -> void:
+	for tipo in EdicaoParedes.MODELOS:
+		proximas[tipo] = EdicaoParedes.MODELOS[tipo][0][1].duplicate()
 
 
 func modos() -> Array:
@@ -23,6 +33,7 @@ func cancelar() -> void:
 	_alvo = {}
 	_sob = {}
 	_arrasto = ""
+	selecionada = ""
 
 
 func dica() -> String:
@@ -30,7 +41,9 @@ func dica() -> String:
 	if _arrasto != "":
 		return "Solte na parede para mudar a abertura de lugar (Esc desiste)"
 	if not _sob.is_empty():
-		return "Arraste para mover · Delete apaga"
+		return "Clique escolhe (o painel muda as medidas) · arraste para mover · Delete apaga"
+	if selecionada != "":
+		return "Abertura escolhida: mude as medidas no painel · Delete apaga · Esc solta"
 	return "Clique numa parede para pôr %s (Alt solta da grade)" % nome
 
 
@@ -38,7 +51,56 @@ func dica() -> String:
 func largura() -> float:
 	if _arrasto != "":
 		return _largura_da(_andar(), _arrasto)
-	return float(EdicaoParedes.ABERTURAS.get(editor.modo, {}).get("largura_m", 1.0))
+	return float(proximas.get(editor.modo, {}).get("largura_m", 1.0))
+
+
+## Medidas que o painel mostra: as da abertura escolhida ou as da próxima do modo atual.
+func medidas() -> Dictionary:
+	var ab := _abertura(selecionada)
+	if not ab.is_empty():
+		var saida := {}
+		for k in EdicaoParedes.CAMPOS_ABERTURA:
+			saida[k] = ab.get(k, EdicaoParedes.ABERTURAS.get(String(ab.tipo), {}).get(k, 1))
+		saida["tipo"] = String(ab.tipo)
+		return saida
+	var p: Dictionary = proximas.get(editor.modo, {}).duplicate()
+	p["tipo"] = editor.modo
+	return p
+
+
+## Muda as medidas: da abertura escolhida (um passo no histórico; ajustes seguidos viram um só) e das próximas.
+func mudar_medidas(campos: Dictionary) -> bool:
+	var tipo := String(medidas().get("tipo", editor.modo))
+	if proximas.has(tipo):
+		proximas[tipo].merge(campos, true)
+	if selecionada == "":
+		_refazer_previa()
+		return true
+	var r := EdicaoParedes.mudar_abertura(editor.dados, editor.andar, selecionada, campos)
+	var chaves := campos.keys()
+	chaves.sort()
+	r["junta"] = "abertura:%s:%s" % [selecionada, ",".join(chaves)]  # ajustes seguidos do mesmo campo = um passo
+	var ok := editor.aplicar(r)
+	_refazer_previa()
+	return ok
+
+
+## Aplica um modelo pronto (EdicaoParedes.MODELOS[tipo][i]).
+func escolher_modelo(i: int) -> bool:
+	var tipo := String(medidas().get("tipo", editor.modo))
+	var lista: Array = EdicaoParedes.MODELOS.get(tipo, [])
+	if i < 0 or i >= lista.size():
+		return false
+	return mudar_medidas(lista[i][1].duplicate())
+
+
+func _abertura(id: String) -> Dictionary:
+	if id == "":
+		return {}
+	for ab in _andar().get("aberturas", []):
+		if String(ab.get("id", "")) == id:
+			return ab
+	return {}
 
 
 # ------------------------------------------------------------------ entrada
@@ -61,9 +123,12 @@ func _unhandled_input(e: InputEvent) -> void:
 		else:
 			_clique_direito(e)
 	elif e is InputEventKey and e.pressed and not e.echo and not (e.ctrl_pressed or e.meta_pressed):
-		if e.physical_keycode in [KEY_DELETE, KEY_BACKSPACE] and not _sob.is_empty():
-			editor.aplicar(EdicaoParedes.apagar_abertura(editor.dados, editor.andar, String(_sob.id)))
+		var alvo := String(_sob.get("id", selecionada))
+		if e.physical_keycode in [KEY_DELETE, KEY_BACKSPACE] and alvo != "":
+			editor.aplicar(EdicaoParedes.apagar_abertura(editor.dados, editor.andar, alvo))
 			_sob = {}
+			if alvo == selecionada:
+				selecionada = ""
 			_ao_mover()
 			get_viewport().set_input_as_handled()
 		elif e.physical_keycode == KEY_ALT:
@@ -101,7 +166,10 @@ func lugar(A: Dictionary, p: Vector2, larg: float, ignorar := "") -> Dictionary:
 	var u := (para - de).normalized()
 	var q: Vector2 = t.p
 	if na_grade and not Input.is_key_pressed(KEY_ALT):
-		q = _grade_local().encaixar_no_centro(q)  # meio da casa: a porta fica centrada na casa da grade
+		# largura de 1, 3, 5... casas: centra no meio da casa; de 2, 4... casas: centra na linha da grade
+		var g := _grade_local()
+		var n := roundi(larg / g.lado_m)
+		q = g.encaixar(q) if n >= 2 and n % 2 == 0 else g.encaixar_no_centro(q)
 	var d := (q - de).dot(u)
 	var certo := EdicaoParedes.lugar_da_abertura(A, String(t.id), d, larg, ignorar)
 	if certo < 0.0:
@@ -110,13 +178,16 @@ func lugar(A: Dictionary, p: Vector2, larg: float, ignorar := "") -> Dictionary:
 
 
 func _ao_apertar() -> void:
+	_apertou_em = mouse_tela
 	if not _sob.is_empty():
 		_arrasto = String(_sob.id)
 		_sob = {}
 		_ao_mover()
 		return
+	selecionada = ""
 	if not _alvo.is_empty() and _alvo.ok:
-		editor.aplicar(EdicaoParedes.por_abertura(editor.dados, editor.andar, String(_alvo.trecho), float(_alvo.d), editor.modo))
+		var campos: Dictionary = proximas.get(editor.modo, {})
+		editor.aplicar(EdicaoParedes.por_abertura(editor.dados, editor.andar, String(_alvo.trecho), float(_alvo.d), editor.modo, campos))
 	_ao_mover()
 
 
@@ -125,6 +196,10 @@ func _ao_soltar() -> void:
 		return
 	var id := _arrasto
 	_arrasto = ""
+	if mouse_tela.distance_to(_apertou_em) < 6.0:
+		selecionada = id  # clique sem arrastar: escolhe
+		_ao_mover()
+		return
 	if not _alvo.is_empty() and _alvo.ok:
 		editor.aplicar(EdicaoParedes.mover_abertura(editor.dados, editor.andar, id, String(_alvo.trecho), float(_alvo.d)))
 	_ao_mover()
@@ -135,6 +210,9 @@ func _refazer_previa() -> void:
 	if not _comecar_previa():
 		return
 	var A := _andar()
+	var sel := _abertura(selecionada)
+	if not sel.is_empty():
+		_marcar_abertura(A, String(sel.trecho), float(sel.d), float(sel.get("largura_m", 1.0)), CORES.angulo)
 	if not _sob.is_empty():
 		_marcar_abertura(A, String(_sob.trecho), float(_sob.d), _largura_da(A, String(_sob.id)), CORES.trecho)
 	if not _alvo.is_empty():

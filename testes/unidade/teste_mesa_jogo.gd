@@ -151,3 +151,63 @@ func teste_porta_na_grade_de_1_5_e_2_m() -> void:
 		verdade(fj.andar_ate(Vector2i(1, -1)), "grade %s m: porta aberta deixa sair" % lado)
 		igual(Caminho.casas(ed.grade, ed.estado.tokens[fj.escolhido].caminho), 1, "grade %s m: 1 casa até lá fora" % lado)
 		_fechar(cena)
+
+
+func teste_porta_dupla_e_medidas_pelo_painel() -> void:
+	var cena := _abrir_cena()
+	var ed: EditorCena = cena.get_node("Editor")
+	var fa: FerramentaAberturas = cena.get_node("Aberturas")
+	var co: ConstrutorMapa = cena.get_node("Construtor")
+	var m := MouseSimulado.new(arvore.root)
+	ed.mudar_grade(1.0)
+	_duas_salas(ed, m)
+	# porta dupla escolhida no painel antes de pôr
+	m.tecla(KEY_O)
+	verdade(fa.escolher_modelo(1), "modelo Porta dupla")
+	igual(int(fa.medidas().folhas), 2)
+	m.clicar(Vector3(3.05, 0, 2.0))
+	var ab: Dictionary = _aberturas(ed)[0] if _aberturas(ed).size() > 0 else {}
+	igual(int(ab.get("folhas", 0)), 2, "porta posta com 2 folhas")
+	perto(float(ab.get("largura_m", 0)), 1.8, 1e-6, "largura da porta dupla")
+	var id := String(ab.get("id", ""))
+	var no: Node3D = co._folhas.get(id)
+	var giros := no.get_children().filter(func(c): return c.has_meta("sentido")) if no else []
+	igual(giros.size(), 2, "duas folhas na cena")
+	ed.estado.abrir_porta(id, true)
+	co._por_folha(id, false)
+	if giros.size() == 2:
+		perto(giros[0].rotation.y, -PI * 0.5, 1e-4, "1ª folha abre")
+		perto(giros[1].rotation.y, PI * 0.5, 1e-4, "2ª folha abre para o mesmo lado")
+	verdade(not ed.bloqueios().cruza(Vector2(2.5, 1.5), Vector2(3.5, 1.5)), "porta dupla aberta deixa passar")
+	verdade(not ed.bloqueios().cruza(Vector2(2.5, 2.5), Vector2(3.5, 2.5)), "nas duas casas")
+
+	# clique sem arrastar escolhe; o painel muda a largura (ajustes seguidos = um passo)
+	m.clicar(Vector3(3, 0, 2.0))
+	igual(fa.selecionada, id, "clique escolhe a porta")
+	var antes := Receita.para_texto(ed.dados)
+	fa.mudar_medidas({"largura_m": 1.2})
+	fa.mudar_medidas({"largura_m": 1.4})
+	fa.mudar_medidas({"altura_m": 2.0})
+	ab = _aberturas(ed)[0]
+	perto(float(ab.largura_m), 1.4, 1e-6, "largura mudada depois de pôr")
+	perto(float(ab.altura_m), 2.0, 1e-6, "altura mudada")
+	fa.mudar_medidas({"folhas": 1})
+	igual(int(_aberturas(ed)[0].folhas), 1, "virou porta simples")
+	# grande demais para a parede de 4 m: não muda
+	verdade(not fa.mudar_medidas({"largura_m": 5.0}), "largura que não cabe é recusada")
+	perto(float(_aberturas(ed)[0].largura_m), 1.4, 1e-6)
+	# janela: peitoril e altura
+	m.tecla(KEY_J)
+	fa.escolher_modelo(1)
+	m.clicar(Vector3(1.5, 0, 0))
+	var jan: Dictionary = {}
+	for x in _aberturas(ed):
+		if x.tipo == "janela":
+			jan = x
+	igual(int(jan.get("folhas", 0)), 2, "janela dupla")
+	perto(float(jan.get("peitoril_m", 0)), 0.9, 1e-6)
+	# Ctrl+Z: janela, folhas, altura e as duas larguras (um passo só) = 4 passos até antes das medidas
+	for i in 4:
+		m.tecla(KEY_Z, true)
+	igual(Receita.para_texto(ed.dados), antes, "Ctrl+Z desfaz janela, folhas e medidas")
+	_fechar(cena)

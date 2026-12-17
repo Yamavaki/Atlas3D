@@ -36,12 +36,17 @@ func _initialize() -> void:
 	m.clicar(Vector3(12, 0, 4.5))
 	m.tecla(KEY_ESCAPE)
 	# portas entre os cômodos e janelas nas paredes de fora
+	var fa: FerramentaAberturas = cena.get_node("Aberturas")
 	m.tecla(KEY_O)
-	for p in [Vector3(6, 0, 2.2), Vector3(3.7, 0, 4.5), Vector3(9.8, 0, 4.5), Vector3(6, 0, 6.8), Vector3(3.7, 0, 9)]:
+	for p in [Vector3(6, 0, 2.2), Vector3(3.7, 0, 4.5), Vector3(9.8, 0, 4.5), Vector3(6, 0, 6.8)]:
 		m.clicar(p)
+	fa.escolher_modelo(1)  # porta dupla na entrada
+	m.clicar(Vector3(3.7, 0, 9))
 	m.tecla(KEY_J)
-	for p in [Vector3(2.2, 0, 0), Vector3(9.8, 0, 0), Vector3(0, 0, 6.8), Vector3(12, 0, 2.2), Vector3(9.8, 0, 9)]:
+	for p in [Vector3(2.2, 0, 0), Vector3(0, 0, 6.8), Vector3(12, 0, 2.2), Vector3(9.8, 0, 9)]:
 		m.clicar(p)
+	fa.escolher_modelo(1)  # janela dupla
+	m.clicar(Vector3(9, 0, 0))
 	m.tecla(KEY_B)
 	m.clicar(Vector3(12, 0, 6.8))
 	# jogar: token no quarto de cima à esquerda, abre a porta do meio e mostra o caminho até o outro quarto

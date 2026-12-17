@@ -86,10 +86,28 @@ static func mudar_trecho(dados: Dictionary, andar: Array, id_trecho: String, cam
 # ------------------------------------------------------------------ portas e janelas
 ## Medidas padrão de cada tipo de abertura (m). O mestre muda depois em cada uma.
 const ABERTURAS := {
-	"porta": {"largura_m": 1.0, "altura_m": 2.1, "peitoril_m": 0.0},
-	"janela": {"largura_m": 1.0, "altura_m": 1.1, "peitoril_m": 0.9},
-	"vao": {"largura_m": 1.2, "altura_m": 2.3, "peitoril_m": 0.0},
+	"porta": {"largura_m": 1.0, "altura_m": 2.1, "peitoril_m": 0.0, "folhas": 1},
+	"janela": {"largura_m": 1.0, "altura_m": 1.1, "peitoril_m": 0.9, "folhas": 1},
+	"vao": {"largura_m": 1.2, "altura_m": 2.3, "peitoril_m": 0.0, "folhas": 1},
 }
+## Modelos prontos de cada tipo (o painel mostra; o mestre ainda ajusta as medidas à mão).
+const MODELOS := {
+	"porta": [
+		["Porta simples", {"largura_m": 1.0, "altura_m": 2.1, "peitoril_m": 0.0, "folhas": 1}],
+		["Porta dupla", {"largura_m": 1.8, "altura_m": 2.3, "peitoril_m": 0.0, "folhas": 2}],
+		["Portão", {"largura_m": 3.0, "altura_m": 2.8, "peitoril_m": 0.0, "folhas": 2}],
+	],
+	"janela": [
+		["Janela simples", {"largura_m": 1.0, "altura_m": 1.1, "peitoril_m": 0.9, "folhas": 1}],
+		["Janela dupla", {"largura_m": 1.8, "altura_m": 1.2, "peitoril_m": 0.9, "folhas": 2}],
+		["Janela alta", {"largura_m": 0.6, "altura_m": 0.5, "peitoril_m": 1.8, "folhas": 1}],
+	],
+	"vao": [
+		["Vão de porta", {"largura_m": 1.2, "altura_m": 2.3, "peitoril_m": 0.0, "folhas": 1}],
+		["Vão largo", {"largura_m": 2.4, "altura_m": 2.5, "peitoril_m": 0.0, "folhas": 1}],
+	],
+}
+const CAMPOS_ABERTURA := ["largura_m", "altura_m", "peitoril_m", "folhas"]
 const FOLGA_PONTA := 0.05  ## distância mínima da abertura até a ponta da parede
 
 
@@ -151,6 +169,48 @@ static func mover_abertura(dados: Dictionary, andar: Array, id_ab: String, id_tr
 		return _vazio()
 	w.faz(Operacoes.muda(w.dados, andar + ["aberturas", id_ab], {"trecho": id_trecho, "d": lugar}))
 	return w.resultado("Mover abertura")
+
+
+## Muda medidas de uma abertura (largura_m, altura_m, peitoril_m, folhas). Se a largura nova não cabe
+## onde está, ela escorrega pela parede até caber; se não cabe em lugar nenhum, nada muda.
+static func mudar_abertura(dados: Dictionary, andar: Array, id_ab: String, campos: Dictionary) -> Dictionary:
+	var w := Trabalho.new(dados, andar)
+	var A := w.do_andar()
+	var i := Receita.indice_do_id(A.get("aberturas", []), id_ab)
+	if i < 0:
+		return _vazio()
+	var ab: Dictionary = A.aberturas[i]
+	var novos := {}
+	for k in CAMPOS_ABERTURA:
+		if campos.has(k):
+			if k == "folhas":
+				novos[k] = clampi(int(campos[k]), 1, 2)
+			else:
+				novos[k] = snappedf(maxf(float(campos[k]), 0.0 if k == "peitoril_m" else 0.1), 0.001)
+	if novos.has("largura_m"):
+		var lugar := lugar_da_abertura(A, String(ab.trecho), float(ab.d), float(novos.largura_m), id_ab)
+		if lugar < 0.0:
+			lugar = _lugar_livre(A, String(ab.trecho), float(ab.d), float(novos.largura_m), id_ab)
+		if lugar < 0.0:
+			return _vazio()
+		if not is_equal_approx(lugar, float(ab.d)):
+			novos["d"] = lugar
+	var op := Operacoes.muda(w.dados, andar + ["aberturas", id_ab], novos)
+	if op.is_empty():
+		return _vazio()
+	w.faz(op)
+	return w.resultado("Medidas da " + ("porta" if ab.get("tipo") == "porta" else "abertura"))
+
+
+## Procura, andando pela parede em passos de 5 cm, o lugar livre mais perto de d.
+static func _lugar_livre(A: Dictionary, id_trecho: String, d: float, larg: float, ignorar: String) -> float:
+	for k in range(1, 200):
+		for sinal: float in [1.0, -1.0]:
+			var tenta := d + sinal * k * 0.05
+			var l := lugar_da_abertura(A, id_trecho, tenta, larg, ignorar)
+			if l >= 0.0 and absf(l - tenta) < 1e-4:
+				return l
+	return -1.0
 
 
 static func apagar_abertura(dados: Dictionary, andar: Array, id_ab: String) -> Dictionary:

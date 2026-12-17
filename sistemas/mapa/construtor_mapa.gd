@@ -8,7 +8,7 @@ signal mapa_construido(info: Dictionary)
 
 const NIVEIS := ["baixo", "medio", "alto"]
 const PEDACO_CASAS := 3  # paredes e pisos em pedaços de 3 x 3 casas (limite de luzes por malha)
-const GIRO_PORTA_ABERTA := -PI * 0.5  # a folha gira 90° em volta da dobradiça
+const ABRE_PORTA := PI * 0.5  # a folha gira 90° em volta da dobradiça
 const TEMPO_PORTA := 0.35
 const TEMPO_CASA := 0.12  # o token leva isso para passar de uma casa à outra
 
@@ -23,7 +23,7 @@ var _raiz: Node3D
 var _mats: Dictionary = {}
 var _mat_padrao: StandardMaterial3D
 var _construcoes: Dictionary = {}  # id -> Node3D
-var _folhas: Dictionary = {}  # id da abertura -> Node3D (pivô na dobradiça)
+var _folhas: Dictionary = {}  # id da abertura -> Node3D (com um pivô por folha)
 var _tokens: Dictionary = {}  # id do token -> TokenEmPe
 var _ja_montou := false
 
@@ -260,17 +260,20 @@ func _ao_mudar_estado(o_que: String, id: String) -> void:
 		_andar_token(id)
 
 
-## Gira a folha da porta conforme o estado (com animação ou na hora).
+## Gira as folhas da porta conforme o estado (com animação ou na hora). Porta dupla: as duas folhas.
 func _por_folha(id: String, animar: bool) -> void:
 	var f: Node3D = _folhas.get(id)
 	if not is_instance_valid(f) or String(f.get_meta("tipo", "")) != "porta":
 		return
 	var aberta := estado.porta_aberta(id) if estado else false
-	var alvo: float = float(f.get_meta("giro_fechada", 0.0)) + (GIRO_PORTA_ABERTA if aberta else 0.0)
-	if animar and is_inside_tree():
-		_trocar_tween(f).tween_property(f, "rotation:y", alvo, TEMPO_PORTA).set_trans(Tween.TRANS_SINE)
-	else:
-		f.rotation.y = alvo
+	for piv in f.get_children():
+		if not piv.has_meta("sentido"):
+			continue
+		var alvo: float = float(piv.get_meta("giro_fechada")) + (ABRE_PORTA * float(piv.get_meta("sentido")) if aberta else 0.0)
+		if animar and is_inside_tree():
+			_trocar_tween(piv).tween_property(piv, "rotation:y", alvo, TEMPO_PORTA).set_trans(Tween.TRANS_SINE)
+		else:
+			piv.rotation.y = alvo
 
 
 ## Leva o token à casa do estado, passando pelas casas do caminho.

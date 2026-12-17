@@ -77,7 +77,7 @@ static func _vaos(a: Dictionary, pl: Dictionary, pe_direito: float) -> Dictionar
 		if not saida.has(tid):
 			saida[tid] = []
 		saida[tid].append({
-			"id": String(ab.get("id", "")), "tipo": String(ab.get("tipo", "porta")),
+			"id": String(ab.get("id", "")), "tipo": String(ab.get("tipo", "porta")), "folhas": clampi(int(ab.get("folhas", 1)), 1, 2),
 			"s0": d - meia, "s1": d + meia, "y0": y0, "y1": y1,
 			"ini": pl.nos[String(t.de)], "dir": g.dir, "h": float(t.get("espessura_m", 0.3)) * 0.5,
 		})
@@ -190,34 +190,64 @@ static func _batentes(st: SurfaceTool, v: Dictionary, alt: float) -> void:
 		_tampa(st, PackedVector2Array([c0 + nE, c1 + nE, c1 - nE, c0 - nE]), v.y1, false)
 
 
-## Folha da porta (com o pivô na dobradiça, no começo do vão) ou vidro da janela. Vão livre não tem folha.
+## Folha da porta ou vidro da janela, num nó que fica no começo do vão (vão livre não tem folha).
+## Cada folha de porta é um pivô na sua dobradiça, com as metas "giro_fechada" e "sentido" (quem abre é o estado).
+## folhas = 2: porta dupla (duas folhas que abrem para o mesmo lado) ou janela dupla (dois vidros e um montante).
 static func _folha(v: Dictionary, mats: Dictionary) -> Node3D:
 	if v.tipo != "porta" and v.tipo != "janela":
 		return null
 	var d: Vector2 = v.dir
 	var larg := float(v.s1) - float(v.s0)
 	var alt := float(v.y1) - float(v.y0)
-	var piv := Node3D.new()
-	piv.name = "Folha_%s" % v.id
+	var n := int(v.get("folhas", 1))
+	var no := Node3D.new()
+	no.name = "Folha_%s" % v.id
 	var c0: Vector2 = v.ini + d * float(v.s0)
-	piv.position = Vector3(c0.x, float(v.y0), c0.y)
-	piv.rotation.y = atan2(-d.y, d.x)
-	piv.set_meta("giro_fechada", piv.rotation.y)
-	piv.set_meta("tipo", v.tipo)
-	var mi := MeshInstance3D.new()
-	mi.name = "Malha"
-	var bm := BoxMesh.new()
+	no.position = Vector3(c0.x, float(v.y0), c0.y)
+	no.rotation.y = atan2(-d.y, d.x)
+	no.set_meta("tipo", v.tipo)
+	no.set_meta("folhas", n)
+	var cada := larg / n
 	if v.tipo == "porta":
-		bm.size = Vector3(larg - 0.02, alt - 0.01, FOLHA_ESPESSURA)
-		mi.material_override = mats.get("porta", _material_porta())
+		for i in n:
+			var piv := Node3D.new()
+			piv.name = "Giro%d" % i
+			# a 1ª folha gira na ponta do começo; a 2ª, na ponta do fim (as duas abrem para o mesmo lado)
+			var no_fim := i == 1
+			piv.position.x = larg if no_fim else 0.0
+			piv.set_meta("giro_fechada", 0.0)
+			piv.set_meta("sentido", 1.0 if no_fim else -1.0)
+			var bm := BoxMesh.new()
+			bm.size = Vector3(cada - 0.02 - (0.005 if n == 2 else 0.0), alt - 0.01, FOLHA_ESPESSURA)
+			var mi := MeshInstance3D.new()
+			mi.name = "Malha"
+			mi.mesh = bm
+			mi.material_override = mats.get("porta", _material_porta())
+			var meio := bm.size.x * 0.5 + 0.01
+			mi.position = Vector3(-meio if no_fim else meio, bm.size.y * 0.5, 0)
+			piv.add_child(mi)
+			no.add_child(piv)
 	else:
-		bm.size = Vector3(larg, alt, 0.02)
-		mi.material_override = mats.get("vidro", _material_vidro())
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.mesh = bm
-	mi.position = Vector3(bm.size.x * 0.5 + (0.01 if v.tipo == "porta" else 0.0), bm.size.y * 0.5, 0)
-	piv.add_child(mi)
-	return piv
+		for i in n:
+			var bm := BoxMesh.new()
+			bm.size = Vector3(cada, alt, 0.02)
+			var mi := MeshInstance3D.new()
+			mi.name = "Vidro%d" % i
+			mi.mesh = bm
+			mi.material_override = mats.get("vidro", _material_vidro())
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.position = Vector3(cada * (i + 0.5), alt * 0.5, 0)
+			no.add_child(mi)
+		if n == 2:
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.08, alt, float(v.h) * 1.2)
+			var mi := MeshInstance3D.new()
+			mi.name = "Montante"
+			mi.mesh = bm
+			mi.material_override = mats.get("porta", _material_porta())
+			mi.position = Vector3(larg * 0.5, alt * 0.5, 0)
+			no.add_child(mi)
+	return no
 
 
 static func _material_porta() -> StandardMaterial3D:

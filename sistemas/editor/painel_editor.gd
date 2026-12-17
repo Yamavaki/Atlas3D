@@ -5,6 +5,7 @@ extends CanvasLayer
 
 @export var editor: EditorCena
 @export var ferramenta: FerramentaParedes
+@export var aberturas: FerramentaAberturas
 
 const GRADES := [["1 m", 1.0], ["1,5 m", 1.5], ["2 m", 2.0], ["Outra", 0.0]]
 const SUBDIVS := [["casa inteira", 1], ["meia casa", 2], ["quarto de casa", 4]]
@@ -19,6 +20,14 @@ var _desfazer: Button
 var _refazer: Button
 var _gravar: Button
 var _status: Label
+var _linhas_parede: Array[Control] = []
+var _linhas_abertura: Array[Control] = []
+var _modelo: OptionButton
+var _modelo_tipo := ""
+var _largura: SpinBox
+var _altura: SpinBox
+var _peitoril: SpinBox
+var _folhas: OptionButton
 var _mudando := false
 var _contagem := ""
 
@@ -73,11 +82,13 @@ func _ready() -> void:
 	_grade_outra.get_line_edit().text_submitted.connect(func(_t): _grade_outra.get_line_edit().release_focus())
 
 	var le := _linha(v, "Espessura")
+	_linhas_parede.append(le)
 	_espessura = _numero(le, 0.05, 1.5, 0.05, ferramenta.espessura_m, " m")
 	_espessura.value_changed.connect(func(x): if not _mudando: ferramenta.mudar_espessura(x))
 	_espessura.get_line_edit().text_submitted.connect(func(_t): _espessura.get_line_edit().release_focus())
 
 	var lc := _linha(v, "Encaixe")
+	_linhas_parede.append(lc)
 	_encaixe = CheckBox.new()
 	_encaixe.text = "na grade (Alt solta)"
 	_encaixe.button_pressed = ferramenta.na_grade
@@ -90,6 +101,36 @@ func _ready() -> void:
 		_subdiv.add_item(s[0])
 	_subdiv.item_selected.connect(func(i): ferramenta.subdiv = SUBDIVS[i][1])
 	lc.add_child(_subdiv)
+
+	# medidas da porta / janela / vão (a escolhida ou a próxima)
+	var lm := _linha(v, "Modelo")
+	_modelo = OptionButton.new()
+	_modelo.focus_mode = Control.FOCUS_NONE
+	_modelo.custom_minimum_size.x = 170
+	_modelo.item_selected.connect(func(i): if not _mudando: aberturas.escolher_modelo(i); _atualizar())
+	lm.add_child(_modelo)
+	_folhas = OptionButton.new()
+	_folhas.focus_mode = Control.FOCUS_NONE
+	_folhas.add_item("1 folha")
+	_folhas.add_item("2 folhas")
+	_folhas.item_selected.connect(func(i): if not _mudando: aberturas.mudar_medidas({"folhas": i + 1}); _atualizar())
+	lm.add_child(_folhas)
+	var la := _linha(v, "Largura")
+	_largura = _numero(la, 0.4, 8.0, 0.05, 1.0, " m")
+	_largura.value_changed.connect(func(x): if not _mudando: aberturas.mudar_medidas({"largura_m": x}); _atualizar())
+	var l_alt := Label.new()
+	l_alt.text = "Altura"
+	la.add_child(l_alt)
+	_altura = _numero(la, 0.3, 6.0, 0.05, 2.1, " m")
+	_altura.value_changed.connect(func(x): if not _mudando: aberturas.mudar_medidas({"altura_m": x}); _atualizar())
+	var lp := _linha(v, "Peitoril")
+	_peitoril = _numero(lp, 0.0, 5.0, 0.05, 0.0, " m")
+	_peitoril.value_changed.connect(func(x): if not _mudando: aberturas.mudar_medidas({"peitoril_m": x}); _atualizar())
+	for c in [lm, la, lp]:
+		_linhas_abertura.append(c)
+	for sp in [_largura, _altura, _peitoril]:
+		var campo: LineEdit = sp.get_line_edit()
+		campo.text_submitted.connect(func(_t): campo.release_focus())
 
 	var acoes := HBoxContainer.new()
 	v.add_child(acoes)
@@ -193,6 +234,14 @@ func _atualizar() -> void:
 		_grade.select(achou)
 	_grade_outra.visible = _grade.selected == GRADES.size() - 1
 	_grade_outra.set_value_no_signal(lado)
+	var de_parede: bool = editor.modo in ferramenta.modos()
+	var de_abertura: bool = aberturas != null and editor.modo in aberturas.modos()
+	for c in _linhas_parede:
+		c.visible = de_parede
+	for c in _linhas_abertura:
+		c.visible = de_abertura
+	if de_abertura:
+		_mostrar_medidas()
 	var esp_sel := ferramenta.espessura_selecionada()
 	_espessura.set_value_no_signal(esp_sel if esp_sel >= 0.0 else ferramenta.espessura_m)
 	_mudando = false
@@ -211,3 +260,30 @@ func _atualizar() -> void:
 	else:
 		linhas.append("Shift 15° · Alt livre · G grade · Ctrl+Z/Y · Ctrl+S")
 	_status.text = "\n".join(linhas)
+
+
+func _mostrar_medidas() -> void:
+	var m := aberturas.medidas()
+	var tipo := String(m.get("tipo", ""))
+	var lista: Array = EdicaoParedes.MODELOS.get(tipo, [])
+	if tipo != _modelo_tipo:
+		_modelo.clear()
+		for par in lista:
+			_modelo.add_item(par[0])
+		_modelo.add_item("Personalizada")
+		_modelo_tipo = tipo
+	var achou := lista.size()  # "Personalizada"
+	for i in lista.size():
+		var igual := true
+		for k in lista[i][1]:
+			if not is_equal_approx(float(lista[i][1][k]), float(m.get(k, -1))):
+				igual = false
+		if igual:
+			achou = i
+			break
+	_modelo.select(achou)
+	_largura.set_value_no_signal(float(m.get("largura_m", 1.0)))
+	_altura.set_value_no_signal(float(m.get("altura_m", 2.1)))
+	_peitoril.set_value_no_signal(float(m.get("peitoril_m", 0.0)))
+	_folhas.select(clampi(int(m.get("folhas", 1)), 1, 2) - 1)
+	_folhas.visible = tipo != "vao"

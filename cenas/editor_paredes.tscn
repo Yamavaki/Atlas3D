@@ -64,7 +64,8 @@ script = ExtResource("3_painel")
 construtor = NodePath("../Construtor")
 camera = NodePath("../Camera")
 
-[node name="PainelEditor" type="CanvasLayer" parent="." node_paths=PackedStringArray("editor", "ferramenta")]
+[node name="PainelEditor" type="CanvasLayer" parent="." node_paths=PackedStringArray("editor", "ferramenta", "aberturas")]
 script = ExtResource("7_painel_ed")
 editor = NodePath("../Editor")
 ferramenta = NodePath("../Ferramenta")
+aberturas = NodePath("../Aberturas")
