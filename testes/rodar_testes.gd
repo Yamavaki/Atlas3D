@@ -36,7 +36,7 @@ func _initialize() -> void:
 				continue
 			t._caso = "%s › %s" % [f.get_basename(), nome]
 			var antes := t.falhas.size()
-			t.call(nome)
+			await t.call(nome)
 			casos += 1
 			print(("  ok    " if t.falhas.size() == antes else "  FALHA ") + t._caso)
 		total_casos += casos

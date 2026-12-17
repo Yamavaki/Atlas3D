@@ -28,6 +28,8 @@ var _largura: SpinBox
 var _altura: SpinBox
 var _peitoril: SpinBox
 var _folhas: OptionButton
+var _ip: LineEdit
+var _rede: Label
 var _mudando := false
 var _contagem := ""
 
@@ -144,6 +146,27 @@ func _ready() -> void:
 	reabrir.tooltip_text = "Abre de novo o arquivo gravado (Ctrl+O)"
 	reabrir.pressed.connect(func(): editor.abrir())
 
+	if editor.sala:
+		var lr := _linha(v, "Rede")
+		_ip = LineEdit.new()
+		_ip.text = "127.0.0.1"
+		_ip.custom_minimum_size.x = 110
+		_ip.text_submitted.connect(func(_t): _ip.release_focus())
+		lr.add_child(_ip)
+		var hosp := _botao("Hospedar", lr)
+		hosp.tooltip_text = "Esta cópia vira o mestre (porta %d)" % Sala.PORTA
+		hosp.pressed.connect(func(): editor.sala.hospedar(); _atualizar())
+		var ent := _botao("Entrar", lr)
+		ent.tooltip_text = "Entra na mesa do mestre neste endereço"
+		ent.pressed.connect(func(): editor.sala.entrar(_ip.text.strip_edges()); _atualizar())
+		_rede = Label.new()
+		_rede.add_theme_font_size_override("font_size", 13)
+		lr.add_child(_rede)
+		for sinal in [editor.sala.conectou, editor.sala.caiu]:
+			sinal.connect(_atualizar)
+		editor.sala.entrou.connect(func(_id): _atualizar())
+		editor.sala.saiu.connect(func(_id): _atualizar())
+
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.custom_minimum_size.x = 380
@@ -155,6 +178,7 @@ func _ready() -> void:
 	editor.mudou.connect(_ao_mudar_receita)
 	editor.ferramenta_mudou.connect(_atualizar)
 	editor.modo_mudou.connect(func(_m): _atualizar())
+	editor.visao_mudou.connect(_atualizar)
 	_ao_mudar_receita()
 
 
@@ -245,6 +269,14 @@ func _atualizar() -> void:
 	var esp_sel := ferramenta.espessura_selecionada()
 	_espessura.set_value_no_signal(esp_sel if esp_sel >= 0.0 else ferramenta.espessura_m)
 	_mudando = false
+	if _rede:
+		var sa := editor.sala
+		if sa.papel == "mestre":
+			_rede.text = "mestre · %d jogador(es)" % sa.pares().size()
+		elif sa.papel == "jogador":
+			_rede.text = "conectado" if sa.conectado() else "entrando..."
+		else:
+			_rede.text = "sozinho"
 	var h := editor.historico
 	_desfazer.disabled = not h.pode_desfazer()
 	_refazer.disabled = not h.pode_refazer()
@@ -256,6 +288,10 @@ func _atualizar() -> void:
 		linhas.append(editor.medida())
 	linhas.append("%s · %s" % [_contagem, editor.caminho_atual.get_file() + (" (não gravado)" if editor.sujo else "")])
 	if editor.modo == "jogar":
+		var quem := "mestre (tudo)"
+		if editor.ver_como != "":
+			quem = "como " + _nome_token(editor.ver_como)
+		linhas.append("Visão: %s · F troca" % quem)
 		linhas.append("Jogar: abrir porta e andar não entram no Desfazer nem no arquivo")
 	else:
 		linhas.append("Shift 15° · Alt livre · G grade · Ctrl+Z/Y · Ctrl+S")
@@ -287,3 +323,10 @@ func _mostrar_medidas() -> void:
 	_peitoril.set_value_no_signal(float(m.get("peitoril_m", 0.0)))
 	_folhas.select(clampi(int(m.get("folhas", 1)), 1, 2) - 1)
 	_folhas.visible = tipo != "vao"
+
+
+func _nome_token(id: String) -> String:
+	for t in editor.dados.get("tokens_iniciais", []):
+		if String(t.get("id", "")) == id:
+			return String(t.get("nome", id))
+	return id

@@ -45,6 +45,15 @@ func registra(ops: Array, nome := "") -> Dictionary:
 	return lote
 
 
+## Aplica um lote que veio de fora (outra cópia, pela rede) sem guardar no Desfazer daqui.
+## sentido 1 = fazer, -1 = desfazer. Avisa pelo mesmo sinal "mudou". Tudo ou nada, como exec.
+func externo(lote: Dictionary, sentido := 1) -> bool:
+	if lote.get("ops", []).is_empty() or not _roda(lote, sentido):
+		return false
+	mudou.emit(lote, sentido)
+	return true
+
+
 func desfazer() -> Dictionary:
 	if _feitos.is_empty():
 		return {}

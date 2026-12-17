@@ -111,3 +111,18 @@ func o_que_barra(a: Vector2, b: Vector2, mascara := MOV, cota := 0.0) -> Diction
 
 func cruza(a: Vector2, b: Vector2, mascara := MOV, cota := 0.0) -> bool:
 	return not o_que_barra(a, b, mascara, cota).is_empty()
+
+
+## Segmentos que barram "mascara" no andar "cota" e tocam o retângulo (sem repetir).
+func perto(caixa: Rect2, mascara := VISAO, cota := 0.0) -> Array:
+	var saida: Array = []
+	var vistos := {}
+	for k in _baldes_de(caixa.position, caixa.end):
+		for i in _baldes.get(k, []):
+			if vistos.has(i):
+				continue
+			vistos[i] = true
+			var s: Dictionary = segmentos[i]
+			if (s.bloqueia & mascara) != 0 and absf(s.cota - cota) <= 0.5:
+				saida.append(s)
+	return saida

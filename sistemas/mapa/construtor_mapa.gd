@@ -25,6 +25,8 @@ var _mat_padrao: StandardMaterial3D
 var _construcoes: Dictionary = {}  # id -> Node3D
 var _folhas: Dictionary = {}  # id da abertura -> Node3D (com um pivô por folha)
 var _tokens: Dictionary = {}  # id do token -> TokenEmPe
+var _tochas: Array = []
+var _luz_pintada := false
 var _ja_montou := false
 
 ## Estado da partida (portas abertas, onde os tokens estão). Sem ele vale a receita (estado inicial).
@@ -77,6 +79,7 @@ func montar(receita_v2: Dictionary) -> void:
 	_construcoes.clear()
 	_folhas.clear()
 	_tokens.clear()
+	_tochas.clear()
 
 	_aplicar_qualidade()
 	_mats = _criar_materiais(dados.get("materiais", {}))
@@ -249,7 +252,26 @@ func _criar_luz(l: Dictionary) -> void:
 	t.omni_range = float(l.get("alcance_m", 8.0))
 	t.energia_base = float(l.get("energia", 2.0))
 	t.shadow_enabled = nivel != "baixo"
+	t.pintada = _luz_pintada
 	_raiz.add_child(t)
+	_tochas.append(t)
+
+
+## No nível baixo a CamadaVisao pinta a luz das tochas (sem vazar parede); a luz real fica apagada.
+func pintar_luzes(sim: bool) -> void:
+	_luz_pintada = sim
+	for t in _tochas:
+		if is_instance_valid(t):
+			t.pintada = sim
+
+
+func ids_tokens() -> Array:
+	return _tokens.keys()
+
+
+func token_no(id: String) -> Node3D:
+	var no: Node3D = _tokens.get(id)
+	return no if is_instance_valid(no) else null
 
 
 # ---------- estado da partida ----------

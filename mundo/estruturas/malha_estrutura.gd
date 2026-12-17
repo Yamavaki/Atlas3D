@@ -259,11 +259,12 @@ static func _material_porta() -> StandardMaterial3D:
 
 
 static func _material_vidro() -> StandardMaterial3D:
+	# opaco de propósito: transparente não escreve profundidade, ficaria fora da névoa e custa mais no celular
 	if _mat_vidro == null:
 		_mat_vidro = StandardMaterial3D.new()
-		_mat_vidro.albedo_color = Color(0.65, 0.8, 0.9, 0.3)
-		_mat_vidro.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_mat_vidro.roughness = 0.1
+		_mat_vidro.albedo_color = Color(0.42, 0.55, 0.62)
+		_mat_vidro.metallic = 0.4
+		_mat_vidro.roughness = 0.15
 		_mat_vidro.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return _mat_vidro
 

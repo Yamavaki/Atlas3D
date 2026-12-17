@@ -5,6 +5,8 @@ extends OmniLight3D
 @export var energia_base := 2.0
 @export var variacao := 0.3
 @export var velocidade := 5.0
+## true = a luz desta tocha é pintada pela CamadaVisao (nível baixo); a luz real fica apagada, a chama continua.
+var pintada := false
 
 var _ruido := FastNoiseLite.new()
 var _t := 0.0
@@ -33,4 +35,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta * velocidade
+	if pintada:
+		light_energy = 0.0
+		return
 	light_energy = energia_base * (1.0 + _ruido.get_noise_1d(_t) * variacao)

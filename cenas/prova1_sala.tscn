@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://sistemas/mapa/construtor_mapa.gd" id="1_constr"]
 [ext_resource type="Script" path="res://sistemas/camera/camera_mesa.gd" id="2_camera"]
 [ext_resource type="Script" path="res://sistemas/depuracao/painel_desempenho.gd" id="3_painel"]
+[ext_resource type="Script" path="res://sistemas/visao/camada_visao.gd" id="4_visao"]
 
 [sub_resource type="Environment" id="Environment_sala"]
 background_mode = 1
@@ -22,6 +23,10 @@ script = ExtResource("1_constr")
 
 [node name="Camera" type="Node3D" parent="."]
 script = ExtResource("2_camera")
+
+[node name="Visao" type="Node3D" parent="." node_paths=PackedStringArray("construtor")]
+script = ExtResource("4_visao")
+construtor = NodePath("../Construtor")
 
 [node name="Painel" type="CanvasLayer" parent="." node_paths=PackedStringArray("construtor", "camera")]
 script = ExtResource("3_painel")

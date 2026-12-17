@@ -1,0 +1,53 @@
+// Névoa de guerra e luz pintada, num quadro que cobre a tela (um desenho só).
+// Lê a cor e a profundidade da cena, acha o ponto do mundo de cada pixel e consulta as texturas
+// da Nevoa (visível, explorado, luz) pela posição X-Z. Funciona no Compatibility e no Mobile.
+shader_type spatial;
+render_mode unshaded, fog_disabled, depth_test_disabled, depth_draw_never, cull_disabled, blend_mix;
+
+uniform sampler2D tela : hint_screen_texture, filter_linear;
+uniform sampler2D profundidade : hint_depth_texture, filter_nearest;
+uniform sampler2D tex_visivel : filter_linear;
+uniform sampler2D tex_explorado : filter_linear;
+uniform sampler2D tex_luz : filter_linear;
+uniform vec2 origem = vec2(0.0);
+uniform vec2 tamanho = vec2(1.0);
+uniform bool com_nevoa = false;
+uniform bool com_luz = false;
+uniform float explorado_brilho = 0.4;
+uniform vec3 explorado_cor : source_color = vec3(0.62, 0.66, 0.8);
+uniform float ganho_luz = 1.5;
+
+void vertex() {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	POSITION = vec4(VERTEX.xy, 0.0, 1.0);
+#else
+	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
+#endif
+}
+
+void fragment() {
+	vec3 cor = texture(tela, SCREEN_UV).rgb;
+	float d = texture(profundidade, SCREEN_UV).x;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	vec3 ndc = vec3(SCREEN_UV, d) * 2.0 - 1.0;
+	bool fundo = d >= 0.99999;
+#else
+	vec3 ndc = vec3(SCREEN_UV * 2.0 - 1.0, d);
+	bool fundo = d <= 0.00001;
+#endif
+	vec4 w = INV_VIEW_MATRIX * INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
+	vec3 mundo = w.xyz / w.w;
+	vec2 uv = (mundo.xz - origem) / tamanho;
+	float dentro = (fundo || uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) ? 0.0 : 1.0;
+	if (com_luz) {
+		vec3 l = texture(tex_luz, uv).rgb * dentro;
+		cor += cor * l * ganho_luz;
+	}
+	if (com_nevoa) {
+		float v = texture(tex_visivel, uv).r * dentro;
+		float e = texture(tex_explorado, uv).r * dentro;
+		vec3 cinza = vec3(dot(cor, vec3(0.3, 0.59, 0.11))) * explorado_cor * explorado_brilho;
+		cor = mix(cinza * e, cor, v);
+	}
+	ALBEDO = cor;
+}

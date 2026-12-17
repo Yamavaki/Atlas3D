@@ -9,6 +9,8 @@
 [ext_resource type="Script" path="res://sistemas/editor/painel_editor.gd" id="7_painel_ed"]
 [ext_resource type="Script" path="res://sistemas/editor/ferramenta_aberturas.gd" id="8_aberturas"]
 [ext_resource type="Script" path="res://sistemas/editor/ferramenta_jogo.gd" id="9_jogo"]
+[ext_resource type="Script" path="res://sistemas/visao/camada_visao.gd" id="10_visao"]
+[ext_resource type="Script" path="res://sistemas/rede/sala.gd" id="11_sala"]
 
 [sub_resource type="Environment" id="Environment_editor"]
 background_mode = 1
@@ -35,9 +37,13 @@ receita = ""
 [node name="Camera" type="Node3D" parent="."]
 script = ExtResource("2_camera")
 
-[node name="Editor" type="Node" parent="." node_paths=PackedStringArray("construtor")]
+[node name="Rede" type="Node" parent="."]
+script = ExtResource("11_sala")
+
+[node name="Editor" type="Node" parent="." node_paths=PackedStringArray("construtor", "sala")]
 script = ExtResource("4_editor")
 construtor = NodePath("../Construtor")
+sala = NodePath("../Rede")
 
 [node name="Grade" type="MeshInstance3D" parent="." node_paths=PackedStringArray("editor", "camera")]
 script = ExtResource("6_grade")
@@ -58,6 +64,11 @@ camera = NodePath("../Camera")
 script = ExtResource("9_jogo")
 editor = NodePath("../Editor")
 camera = NodePath("../Camera")
+
+[node name="Visao" type="Node3D" parent="." node_paths=PackedStringArray("construtor", "editor")]
+script = ExtResource("10_visao")
+construtor = NodePath("../Construtor")
+editor = NodePath("../Editor")
 
 [node name="Painel" type="CanvasLayer" parent="." node_paths=PackedStringArray("construtor", "camera")]
 script = ExtResource("3_painel")

@@ -12,6 +12,13 @@ personagens em pé sobre tokens (2.5D). Arquitetura: documento "Mesa 3D — arqu
   Etapa 3: O porta, J janela, B vão (clique na parede; arraste uma que já existe; Delete apaga).
   T Jogar: N põe um token na casa do mouse, clique no token escolhe, clique numa casa anda (mostra o caminho
   e quantas casas custa), clique na porta abre e fecha. Abrir porta e andar não entram no Desfazer nem no arquivo.
+  Porta, janela e vão: clique sem arrastar escolhe; o painel muda modelo (simples, dupla, portão, janela alta),
+  largura, altura, peitoril e folhas.
+  Etapa 4: no modo Jogar, F alterna "ver como o token escolhido" (névoa: só o que ele vê, o resto explorado fica
+  apagado) e a visão do mestre; L põe uma tocha. No nível baixo a luz das tochas é pintada e não passa parede.
+- Rede (prova): no painel, uma cópia aperta Hospedar e a outra Entrar (127.0.0.1). No Godot: Depurar >
+  Personalizar instâncias de execução, 2 instâncias, argumentos `--hospedar` numa e `--entrar 127.0.0.1` na outra.
+  Sem tela: `godot --headless --path . -s res://ferramentas/prova_rede.gd -- mestre` (e `-- jogador` em outro terminal).
 - Sala de teste: abrir `res://cenas/prova1_sala.tscn` e apertar F6. Teclas 1, 2, 3 trocam o nível de qualidade
   (o 3 liga MSAA e oclusão de ambiente SSAO).
 - Testes (sem tela): `godot --headless --path . -s res://testes/rodar_testes.gd`
@@ -20,6 +27,7 @@ personagens em pé sobre tokens (2.5D). Arquitetura: documento "Mesa 3D — arqu
 - Print de uma cena (precisa de tela): `godot --path . -s res://ferramentas/foto_cena.gd -- res://cenas/prova1_sala.tscn alto foto.png`
 - Print do editor desenhando uma casa com mouse simulado: `godot --path . -s res://ferramentas/foto_editor.gd -- baixo foto.png`
 - Print da Etapa 3 (portas, janelas, token e caminho): `godot --path . -s res://ferramentas/foto_mesa.gd -- medio foto.png`
+- Print da Etapa 4 (névoa ou mestre): `godot --path . -s res://ferramentas/foto_visao.gd -- baixo foto.png token`
 
 ## Pastas
 
@@ -30,8 +38,10 @@ personagens em pé sobre tokens (2.5D). Arquitetura: documento "Mesa 3D — arqu
 | `nucleo/geometria` | Geometria 2D da planta (porte do `vetor.js` do Atlas), faces de cômodos e emendas das paredes |
 | `nucleo/estruturas` | Planta lógica de um andar, edição do grafo de paredes (desenhar, partir, apagar, mover) e encaixe |
 | `nucleo/grade` | Grade do jogo: 1 m, 1,5 m ou personalizada; casas ↔ metros, encaixe, distância |
-| `nucleo/consulta` | O que barra movimento, visão e luz (paredes, portas, janelas) e o caminho do token na grade |
-| `nucleo/jogo` | Estado da partida, separado da receita: portas abertas e onde cada token está |
+| `nucleo/consulta` | O que barra movimento, visão e luz; caminho do token na grade; polígono de visão; luz lógica |
+| `nucleo/jogo` | Estado da partida (portas abertas, tokens) e névoa (visível, explorado, luz pintada) |
+| `sistemas/visao` | Camada de visão: névoa de guerra e luz pintada num quadro de tela (um desenho só) |
+| `sistemas/rede` | Sala de rede (ENet): mestre hospeda, jogadores entram; só transporta lotes e estado |
 | `mundo/estruturas` | Construção da receita → paredes, pisos e tetos em 3D, juntados por pedaço e material |
 | `sistemas/` | Construtor da cena, câmera, token em pé, tocha, painel de desempenho |
 | `sistemas/editor` | Modo de construção: editor (modos, histórico, arquivo, estado), ferramentas de paredes, aberturas e jogo, grade visível, painel |

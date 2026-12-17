@@ -11,6 +11,7 @@ signal gravado(caminho: String)
 signal modo_mudou(modo: String)
 signal ferramenta_mudou  ## dica ou medida da ferramenta mudaram (o painel se atualiza)
 signal cancelar  ## Esc ou clique direito: a ferramenta ativa larga o que estava fazendo
+signal visao_mudou  ## porta, token ou "ver como" mudaram (a névoa se refaz)
 
 ## [modo, rótulo do botão, tecla]. Cada ferramenta age nos modos que ela lista em modos().
 const MODOS := [
@@ -20,6 +21,8 @@ const MODOS := [
 ]
 
 @export var construtor: ConstrutorMapa
+## Opcional: a sala de rede. Com ela, cada mudança daqui vai para as outras cópias e as de lá chegam aqui.
+@export var sala: Sala
 ## Arquivo da cena editada. Rodando pelo editor do Godot grava em res://; no jogo exportado, em user://.
 @export_file("*.json") var arquivo := "res://mapas/editor_paredes.json"
 
@@ -30,12 +33,17 @@ var caminho_atual := ""
 var modo := "parede"
 var ferramentas: Array = []  ## as ferramentas se registram aqui (FerramentaBase._ready)
 var estado: EstadoMesa  ## a partida: portas abertas e onde cada token está
+var ver_como := ""  ## "" = mestre (vê tudo); id de token = vê só o que esse token vê
 
 var _bloqueios: Bloqueios
+var _de_fora := false  ## aplicando algo que veio da rede: não mandar de volta
 
 
 func _ready() -> void:
 	abrir.call_deferred()
+	if sala:
+		sala.recebeu.connect(_ao_receber)
+		sala.entrou.connect(_mandar_tudo)
 
 
 var dados: Dictionary:
@@ -60,25 +68,32 @@ func abrir() -> void:
 			d = r.dados
 	if d.is_empty():
 		d = receita_nova()
+	_comecar(d)
+	sujo = false
+	mudou.emit()
+	if sala and sala.papel == "mestre":
+		_mandar_tudo(0)
+
+
+func _comecar(d: Dictionary) -> void:
 	historico = Historico.new(d)
 	historico.mudou.connect(_ao_mudar)
 	andar = EdicaoParedes.andar_ativo(d)
 	estado = EstadoMesa.da_receita(d)
 	estado.mudou.connect(_ao_mudar_estado)
 	_bloqueios = null
+	ver_como = ""
 	if construtor:
 		construtor.estado = estado
 		construtor.montar(d)
-	sujo = false
-	mudou.emit()
 
 
 ## Cena vazia com os materiais da sala de teste (as texturas aparecem se estiverem no PC).
 static func receita_nova() -> Dictionary:
 	var d := Receita.nova("Construção nova", 1.5)
-	var sala := Receita.ler("res://mapas/sala_teste.json")
-	if sala.erros.is_empty():
-		d.materiais = sala.dados.get("materiais", {}).duplicate(true)
+	var exemplo := Receita.ler("res://mapas/sala_teste.json")
+	if exemplo.erros.is_empty():
+		d.materiais = exemplo.dados.get("materiais", {}).duplicate(true)
 	return d
 
 
@@ -157,7 +172,11 @@ func medida() -> String:
 
 
 func _ao_mudar(lote: Dictionary, sentido: int) -> void:
+	if sala and not _de_fora and sentido != 0:
+		sala.enviar({"t": "lote", "ops": lote.ops, "nome": lote.get("nome", ""), "sentido": sentido})
 	estado.sincronizar(dados)  # porta ou token novo entra no estado; o que sumiu sai
+	if ver_como != "" and not estado.tokens.has(ver_como):
+		ver_como = ""
 	_bloqueios = null
 	if construtor:
 		construtor.atualizar(lote, sentido)
@@ -167,9 +186,59 @@ func _ao_mudar(lote: Dictionary, sentido: int) -> void:
 	mudou.emit()
 
 
-func _ao_mudar_estado(o_que: String, _id: String) -> void:
+func _ao_mudar_estado(o_que: String, id: String) -> void:
 	if o_que == "porta":
 		_bloqueios = null
+	if sala and not _de_fora:
+		if o_que == "porta":
+			sala.enviar({"t": "porta", "id": id, "aberta": estado.porta_aberta(id)})
+		elif o_que == "token" and estado.tokens.has(id):
+			var tk: Dictionary = estado.tokens[id]
+			sala.enviar({"t": "token", "id": id, "casa": tk.casa, "caminho": tk.get("caminho", [])})
+	visao_mudou.emit()
+
+
+# ------------------------------------------------------------------ rede
+## (mestre) Manda a receita e o estado inteiros para quem chegou (para = 0: todos).
+func _mandar_tudo(para: int) -> void:
+	if sala == null or historico == null:
+		return
+	var toks := {}
+	for id in estado.tokens:
+		toks[id] = {"casa": estado.tokens[id].casa}
+	sala.enviar({"t": "tudo", "dados": dados, "portas": estado.portas, "tokens": toks}, para)
+
+
+func _ao_receber(msg: Dictionary, _de: int) -> void:
+	if historico == null:
+		return
+	_de_fora = true
+	match String(msg.get("t", "")):
+		"tudo":
+			_comecar(msg.get("dados", {}).duplicate(true))
+			for id in msg.get("portas", {}):
+				estado.abrir_porta(String(id), bool(msg.portas[id]))
+			for id in msg.get("tokens", {}):
+				estado.por_token(String(id), msg.tokens[id].casa)
+			sujo = false
+			mudou.emit()
+		"lote":
+			historico.externo({"ops": msg.get("ops", []), "nome": msg.get("nome", "")}, int(msg.get("sentido", 1)))
+		"porta":
+			estado.abrir_porta(String(msg.get("id", "")), bool(msg.get("aberta", false)))
+		"token":
+			estado.por_token(String(msg.get("id", "")), msg.get("casa", Vector2i.ZERO), msg.get("caminho", []))
+	_de_fora = false
+
+
+## "" volta para a visão do mestre; um id de token mostra só o que ele vê (névoa).
+func ver_como_token(id: String) -> void:
+	if id != "" and (estado == null or not estado.tokens.has(id)):
+		id = ""
+	if id != ver_como:
+		ver_como = id
+		visao_mudou.emit()
+		ferramenta_mudou.emit()
 
 
 func _caminho_leitura() -> String:

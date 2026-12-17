@@ -79,3 +79,13 @@ espessuras) vira chanfro. Lado A da parede = à esquerda de quem anda de `de` pa
 
 - `EstadoMesa`: portas abertas e casa de cada token. Começa da receita (`estado_inicial`, `tokens_iniciais`) e
   acompanha a receita com `sincronizar`. Mudar o estado não mexe na receita nem no histórico.
+
+## Visão, luz e névoa (Etapa 4)
+
+- `Visao.poligono(bloqueios, origem, alcance, mascara, cota)`: até onde se vê (máscara `VISAO`) ou até onde a
+  luz chega (máscara `LUZ`). Janela deixa ver e deixa a luz passar; porta fechada e parede não.
+  `Visao.ve(bl, a, b)`, `Visao.dentro(poligono, p)`.
+- `Luz.da_receita(dados)`, `Luz.em(bl, luzes, p)` (0..1, para a regra), `Luz.poligonos(bl, luzes)`.
+- `Nevoa.cobrindo(caixa)`: grade de 0,25 m (no máximo 2048 × 2048). `ver(poligonos)` troca o visível e soma ao
+  explorado; `pintar_luz(luzes, poligonos)` pinta a luz das tochas. Os bytes viram texturas na CamadaVisao.
+- `Historico.externo(lote, sentido)`: aplica um lote que veio da rede sem entrar no Desfazer daqui.

@@ -7,6 +7,8 @@ extends FerramentaBase
 ##   Clique no token: escolhe. Com um token escolhido, o mouse mostra o caminho e quantas casas custa;
 ##   clique na casa para andar. Clique numa porta: abre ou fecha.
 ##   N: põe um token na casa do mouse.  Delete: tira o token escolhido.  Esc: solta o token.
+##   L: põe uma tocha na casa do mouse (a luz não passa parede nem porta fechada).
+##   F: ver como o token escolhido (névoa: só o que ele vê) ou voltar para a visão do mestre.
 
 var escolhido := ""  ## token escolhido
 var caminho: Array[Vector2i] = []  ## caminho até a casa do mouse
@@ -35,7 +37,7 @@ func dica() -> String:
 		if editor.estado.tokens.is_empty():
 			return "N põe um token na casa do mouse"
 		return "Clique num token para escolher (N põe outro)"
-	return "Clique numa casa para andar · Delete tira o token · Esc solta"
+	return "Clique numa casa para andar · F vê como ele · Delete tira o token · Esc solta"
 
 
 # ------------------------------------------------------------------ pedidos (também usados pelos testes)
@@ -65,6 +67,16 @@ func por_token(casa: Vector2i) -> String:
 	var item := {"id": id, "nome": "Token %d" % n, "casa": [casa.x, casa.y], "tamanho": 1}
 	if editor.aplicar({"ops": [Operacoes.cria(["tokens_iniciais"], item)], "nome": "Pôr token"}):
 		escolhido = id
+		return id
+	return ""
+
+
+## Põe uma tocha (luz da receita, entra no histórico) a 2 m do chão no meio da casa.
+func por_tocha(casa: Vector2i) -> String:
+	var c := editor.grade.centro(casa)
+	var id := Receita.novo_id(editor.dados, "l")
+	var item := {"id": id, "tipo": "tocha", "pos": [snappedf(c.x, 0.001), 2, snappedf(c.y, 0.001)], "alcance_m": 9, "cor": "#ffad5c", "energia": 2.2}
+	if editor.aplicar({"ops": [Operacoes.cria(["luzes"], item)], "nome": "Pôr tocha"}):
 		return id
 	return ""
 
@@ -103,6 +115,11 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_DELETE, KEY_BACKSPACE:
 				if escolhido != "":
 					tirar_token(escolhido)
+			KEY_L:
+				if _tem_casa:
+					por_tocha(_casa)
+			KEY_F:
+				editor.ver_como_token("" if editor.ver_como != "" else escolhido)
 			_:
 				return
 		_ao_mover()
