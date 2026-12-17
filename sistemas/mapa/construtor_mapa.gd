@@ -17,6 +17,10 @@ var dados: Dictionary = {}
 var grade: Grade = Grade.new()
 
 var _raiz: Node3D
+var _mats: Dictionary = {}
+var _mat_padrao: StandardMaterial3D
+var _construcoes: Dictionary = {}  # id -> Node3D
+var _ja_montou := false
 
 
 func _ready() -> void:
@@ -26,11 +30,16 @@ func _ready() -> void:
 func trocar_nivel(novo: String) -> void:
 	if novo in NIVEIS and novo != nivel:
 		nivel = novo
-		construir()
+		if dados.is_empty():
+			construir()
+		else:
+			montar(dados)  # mantém o que foi editado e ainda não foi gravado
 
 
 ## Lê a receita do arquivo e monta tudo.
 func construir() -> void:
+	if receita == "":
+		return  # quem monta é outro módulo (por exemplo, o editor)
 	var r := Receita.ler(receita)
 	for a in r.avisos:
 		print("Receita: ", a)
@@ -51,25 +60,13 @@ func montar(receita_v2: Dictionary) -> void:
 	_raiz = Node3D.new()
 	_raiz.name = "Mapa"
 	add_child(_raiz)
+	_construcoes.clear()
 
 	_aplicar_qualidade()
-	var mats := _criar_materiais(dados.get("materiais", {}))
-	var pedaco_m := PEDACO_CASAS * grade.lado_m
+	_mats = _criar_materiais(dados.get("materiais", {}))
 	var n_pecas := 0
-	var caixa := AABB()
-	var tem_caixa := false
 	for c in dados.get("construcoes", []):
-		var r := MalhaEstrutura.construir(c, mats, pedaco_m)
-		_raiz.add_child(r.no)
-		n_pecas += r.pecas
-		for a in c.get("andares", []):
-			for nn in a.get("nos", []):
-				var p: Vector3 = r.no.transform * Vector3(float(nn.p[0]), 0, float(nn.p[1]))
-				if tem_caixa:
-					caixa = caixa.expand(p)
-				else:
-					caixa = AABB(p, Vector3.ZERO)
-					tem_caixa = true
+		n_pecas += _montar_construcao(c)
 	var n_obj := 0
 	for o in dados.get("objetos", []):
 		if _criar_objeto(o):
@@ -78,12 +75,76 @@ func montar(receita_v2: Dictionary) -> void:
 		_criar_luz(l)
 	for t in dados.get("tokens_iniciais", []):
 		_criar_token(t)
+	var caixa := caixa_construcoes()
 	mapa_construido.emit({
 		"nivel": nivel,
 		"pedacos": n_pecas,
 		"objetos": n_obj,
-		"centro": caixa.get_center() if tem_caixa else Vector3.ZERO,
+		"centro": caixa.get_center(),
+		"primeira": not _ja_montou,
 	})
+	_ja_montou = true
+
+
+## Refaz só o que um lote do Histórico mexeu. Construções: só as tocadas; o resto: tudo.
+func atualizar(lote: Dictionary, _sentido := 1) -> void:
+	var al := Historico.alcance(lote)
+	if al.tudo or al.secoes.any(func(s): return s != "construcoes"):
+		montar(dados)
+		return
+	var ids := {}
+	for i in al.ids:
+		ids[i] = true
+	var existentes := {}
+	for c in dados.get("construcoes", []):
+		var id := String(c.get("id", ""))
+		existentes[id] = true
+		if ids.has(id) or not _construcoes.has(id):
+			_tirar_construcao(id)
+			_montar_construcao(c)
+	for id in _construcoes.keys():
+		if not existentes.has(id):
+			_tirar_construcao(id)
+
+
+## Caixa (AABB) dos nós de todas as construções, no mundo.
+func caixa_construcoes() -> AABB:
+	var caixa := AABB()
+	var tem := false
+	for c in dados.get("construcoes", []):
+		var pos: Array = c.get("pos", [0, 0, 0])
+		var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(float(c.get("giro", 0)))), Vector3(float(pos[0]), float(pos[1]), float(pos[2])))
+		for a in c.get("andares", []):
+			for nn in a.get("nos", []):
+				var p: Vector3 = xf * Vector3(float(nn.p[0]), float(a.get("cota_m", 0)), float(nn.p[1]))
+				caixa = caixa.expand(p) if tem else AABB(p, Vector3.ZERO)
+				tem = true
+	return caixa
+
+
+func _montar_construcao(c: Dictionary) -> int:
+	var r := MalhaEstrutura.construir(c, _mats, PEDACO_CASAS * grade.lado_m, _material_padrao())
+	_raiz.add_child(r.no)
+	_construcoes[String(c.get("id", ""))] = r.no
+	return r.pecas
+
+
+func _tirar_construcao(id: String) -> void:
+	if _construcoes.has(id):
+		var no: Node = _construcoes[id]
+		if is_instance_valid(no):
+			no.get_parent().remove_child(no)
+			no.queue_free()
+		_construcoes.erase(id)
+
+
+## Material de quem não tem material definido na receita: cinza neutro.
+func _material_padrao() -> StandardMaterial3D:
+	if _mat_padrao == null:
+		_mat_padrao = StandardMaterial3D.new()
+		_mat_padrao.albedo_color = Color(0.72, 0.7, 0.66)
+		_mat_padrao.roughness = 0.95
+	return _mat_padrao
 
 
 # ---------- qualidade ----------
@@ -94,6 +155,12 @@ func _aplicar_qualidade() -> void:
 	if vp:
 		vp.msaa_3d = Viewport.MSAA_4X if nivel == "alto" else Viewport.MSAA_DISABLED
 	# SSAO só no alto. No Godot 4.8 funciona no Compatibility (não no Mobile); nos outros níveis não custa nada.
+	# sol e lua da cena: sem sombra no baixo, 2 faixas no médio, 4 no alto
+	if get_parent():
+		for luz in get_parent().find_children("*", "DirectionalLight3D", true, false):
+			var d := luz as DirectionalLight3D
+			d.shadow_enabled = nivel != "baixo"
+			d.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if nivel == "alto" else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	var mundo := get_world_3d()
 	if mundo and mundo.environment:
 		mundo.environment.ssao_enabled = nivel == "alto"

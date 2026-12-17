@@ -39,3 +39,23 @@ Diferença conhecida: arcos de exatamente 90° podem sair com um segmento a meno
 
 `Grade.de_receita(dados)`: `casa_de`, `centro(casa, tamanho)`, `casas_ocupadas`, `encaixar`,
 `encaixar_no_centro`, `distancia_casas` (diagonal "1" ou "1-2-1").
+
+## Estruturas (`estruturas/`)
+
+- `Planta.do_andar(andar)` → nós, trechos, emendas, faces e cômodos. Cômodo = face fechada do grafo,
+  achada sozinha. Na receita, `comodos` guarda só o que o mestre mudou (piso, teto, tipo, nome), preso por
+  um `ponto` de dentro; sem registro vale `piso_padrao` / `teto_padrao` do andar. Ilha de paredes dentro
+  de um cômodo vira furo no piso dele.
+- `EdicaoParedes`: `desenhar`, `desenhar_linha`, `sala`, `apagar`, `mover_no`, `mudar_trecho` devolvem
+  `{ops, nome, andar}` para o `Historico` (nada é mudado na receita recebida). Parede nova parte as que
+  cruza e reaproveita nós (canto, T, cruz); parede repetida não é criada; apagar dissolve o nó que ficou
+  entre duas paredes iguais em linha; cômodo dividido herda piso, teto e tipo.
+- `Encaixe.calcular(p, andar, grade, opc)`: nó perto > parede perto > grade (inteira, meia, quarto) > livre;
+  com `angulo`, 15 em 15°.
+
+## Emendas (`geometria/emendas.gd`)
+
+`Emendas.calcular(nos, trechos)`: polígono de cada parede com as pontas cortadas no encontro (L, T, cruz,
+ângulo qualquer, espessuras diferentes) e o miolo dos nós com três ou mais paredes. Sem sobreposição nem
+fresta: os testes conferem que a soma das áreas é a área ocupada. Ângulo muito fechado (ponta maior que 8
+espessuras) vira chanfro. Lado A da parede = à esquerda de quem anda de `de` para `para` (normal (-dz, dx)).

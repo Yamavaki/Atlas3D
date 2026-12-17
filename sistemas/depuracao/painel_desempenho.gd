@@ -20,7 +20,7 @@ func _ready() -> void:
 
 
 func _ao_construir(info: Dictionary) -> void:
-	if camera and info.has("centro"):
+	if camera and info.has("centro") and info.get("primeira", true):
 		camera.centralizar(info["centro"])
 
 

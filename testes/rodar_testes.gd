@@ -7,6 +7,7 @@ const PASTA := "res://testes/unidade/"
 
 
 func _initialize() -> void:
+	await process_frame  # a raiz só entra na árvore depois do primeiro quadro
 	var filtro := ""
 	var args := OS.get_cmdline_user_args()
 	if not args.is_empty():

@@ -67,6 +67,10 @@ func _arrastar(rel: Vector2) -> void:
 
 func _process(delta: float) -> void:
 	var mov := Vector3.ZERO
+	var atalho := Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META)
+	if atalho:
+		_atualizar(1.0 - exp(-suavidade * delta))
+		return  # Ctrl+S, Ctrl+Z...: não move a câmera
 	if Input.is_physical_key_pressed(KEY_W): mov.z -= 1.0
 	if Input.is_physical_key_pressed(KEY_S): mov.z += 1.0
 	if Input.is_physical_key_pressed(KEY_A): mov.x -= 1.0

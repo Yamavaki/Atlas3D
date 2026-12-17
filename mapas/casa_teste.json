@@ -1,0 +1,187 @@
+{
+	"formato": "mesa3d-cena",
+	"versao": 2,
+	"id": "cena",
+	"nome": "Etapa 2 - casa de teste",
+	"construcoes": [
+		{
+			"id": "c1",
+			"nome": "Construção",
+			"pos": [0, 0, 0],
+			"andares": [
+				{
+					"id": "a1",
+					"aberturas": [],
+					"comodos": [
+						{ "id": "q1", "nome": "Salão", "piso": "piso", "ponto": [3, 2.25] },
+						{ "id": "q2", "piso": "piso", "ponto": [8, 3] },
+						{ "id": "q3", "piso": "piso", "ponto": [10, 6] },
+						{ "id": "q4", "piso": "piso", "ponto": [4, 7.5] },
+						{ "id": "q5", "piso": "piso", "ponto": [7.5, 7.5] }
+					],
+					"cota_m": 0,
+					"escadas": [],
+					"nos": [
+						{ "id": "n1", "p": [0, 0] },
+						{ "id": "n2", "p": [12, 0] },
+						{ "id": "n3", "p": [12, 9] },
+						{ "id": "n4", "p": [0, 9] },
+						{ "id": "n5", "p": [6, 0] },
+						{ "id": "n6", "p": [6, 9] },
+						{ "id": "n7", "p": [0, 4.5] },
+						{ "id": "n8", "p": [12, 4.5] },
+						{ "id": "n9", "p": [6, 4.5] },
+						{ "id": "n10", "p": [10.5, 9] }
+					],
+					"pe_direito_m": 3,
+					"trechos": [
+						{
+							"id": "t1",
+							"de": "n1",
+							"para": "n5",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t5",
+							"de": "n5",
+							"para": "n2",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t2",
+							"de": "n2",
+							"para": "n8",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t9",
+							"de": "n8",
+							"para": "n3",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t3",
+							"de": "n3",
+							"para": "n10",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t13",
+							"de": "n10",
+							"para": "n6",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t6",
+							"de": "n6",
+							"para": "n4",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t4",
+							"de": "n4",
+							"para": "n7",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t8",
+							"de": "n7",
+							"para": "n1",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t7",
+							"de": "n5",
+							"para": "n9",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t10",
+							"de": "n9",
+							"para": "n6",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t11",
+							"de": "n7",
+							"para": "n9",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t12",
+							"de": "n9",
+							"para": "n8",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t14",
+							"de": "n9",
+							"para": "n10",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						}
+					]
+				}
+			],
+			"giro": 0,
+			"modo": "completa"
+		}
+	],
+	"grade": { "tipo": "quadrada", "lado_m": 1.5, "origem": [0, 0] },
+	"luzes": [],
+	"materiais": {
+		"parede": {
+			"metros_por_repeticao": 3,
+			"textura": "res://assets/terceiros/texturas/parede_enxaimel",
+			"tinta": "#d8d0c4"
+		},
+		"piso": {
+			"metros_por_repeticao": 2.5,
+			"textura": "res://assets/terceiros/texturas/piso_lajota",
+			"tinta": "#e8e2d8"
+		}
+	},
+	"objetos": [],
+	"tokens_iniciais": []
+}

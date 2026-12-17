@@ -5,12 +5,17 @@ personagens em pé sobre tokens (2.5D). Arquitetura: documento "Mesa 3D — arqu
 
 ## Rodar
 
+- Editor de paredes (Etapa 2): abrir `res://cenas/editor_paredes.tscn` e apertar F6.
+  P parede, R sala, V mover canto, X apagar; Shift = ângulo de 15°, Alt = sem encaixe, G mostra a grade;
+  Ctrl+Z / Ctrl+Y desfazem e refazem, Ctrl+S grava em `mapas/editor_paredes.json`, Ctrl+O reabre.
+  Botão direito gira a câmera; clique direito sem arrastar (ou Esc) termina a linha de paredes.
 - Sala de teste: abrir `res://cenas/prova1_sala.tscn` e apertar F6. Teclas 1, 2, 3 trocam o nível de qualidade
   (o 3 liga MSAA e oclusão de ambiente SSAO).
 - Testes (sem tela): `godot --headless --path . -s res://testes/rodar_testes.gd`
   (só um arquivo: acrescente `-- comandos`). Sai com código 0 quando tudo passa.
 - Converter receita antiga: `godot --headless --path . -s res://ferramentas/migrar_receita.gd -- entrada.json [saida.json]`
 - Print de uma cena (precisa de tela): `godot --path . -s res://ferramentas/foto_cena.gd -- res://cenas/prova1_sala.tscn alto foto.png`
+- Print do editor desenhando uma casa com mouse simulado: `godot --path . -s res://ferramentas/foto_editor.gd -- baixo foto.png`
 
 ## Pastas
 
@@ -18,11 +23,13 @@ personagens em pé sobre tokens (2.5D). Arquitetura: documento "Mesa 3D — arqu
 | --- | --- |
 | `nucleo/receita` | Formato da receita (v2, em metros), texto estável, validação, ids, migração da v1 |
 | `nucleo/comandos` | Operações em dados puros e o histórico com desfazer e refazer |
-| `nucleo/geometria` | Geometria 2D da planta (porte do `vetor.js` do Atlas) e faces de cômodos |
+| `nucleo/geometria` | Geometria 2D da planta (porte do `vetor.js` do Atlas), faces de cômodos e emendas das paredes |
+| `nucleo/estruturas` | Planta lógica de um andar, edição do grafo de paredes (desenhar, partir, apagar, mover) e encaixe |
 | `nucleo/grade` | Grade do jogo: 1 m, 1,5 m ou personalizada; casas ↔ metros, encaixe, distância |
-| `mundo/estruturas` | Construção da receita → paredes, pilares e pisos em 3D |
+| `mundo/estruturas` | Construção da receita → paredes, pisos e tetos em 3D, juntados por pedaço e material |
 | `sistemas/` | Construtor da cena, câmera, token em pé, tocha, painel de desempenho |
-| `mapas/` | Receitas (`sala_teste.json` é a sala da Prova 1, já na v2) |
+| `sistemas/editor` | Modo de construção: editor (histórico e arquivo), ferramenta de paredes, grade visível, painel |
+| `mapas/` | Receitas (`sala_teste.json` é a sala da Prova 1; `casa_teste.json` é a casa da Etapa 2) |
 | `testes/` | Executor e testes; `testes/dados/` tem a v1 original e os resultados do Atlas para comparar |
 | `ferramentas/` | Scripts de linha de comando |
 

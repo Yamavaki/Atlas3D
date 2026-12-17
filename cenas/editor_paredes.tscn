@@ -1,0 +1,58 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://sistemas/mapa/construtor_mapa.gd" id="1_constr"]
+[ext_resource type="Script" path="res://sistemas/camera/camera_mesa.gd" id="2_camera"]
+[ext_resource type="Script" path="res://sistemas/depuracao/painel_desempenho.gd" id="3_painel"]
+[ext_resource type="Script" path="res://sistemas/editor/editor_cena.gd" id="4_editor"]
+[ext_resource type="Script" path="res://sistemas/editor/ferramenta_paredes.gd" id="5_ferr"]
+[ext_resource type="Script" path="res://sistemas/editor/grade_visivel.gd" id="6_grade"]
+[ext_resource type="Script" path="res://sistemas/editor/painel_editor.gd" id="7_painel_ed"]
+
+[sub_resource type="Environment" id="Environment_editor"]
+background_mode = 1
+background_color = Color(0.11, 0.12, 0.14, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.62, 0.66, 0.75, 1)
+ambient_light_energy = 0.55
+tonemap_mode = 2
+
+[node name="EditorParedes" type="Node3D"]
+
+[node name="Ambiente" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_editor")
+
+[node name="Sol" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.383022, 0.321394, 0, 0.642788, 0.766044, -0.5, -0.663414, 0.556670, 0, 10, 0)
+light_energy = 1.1
+shadow_enabled = true
+
+[node name="Construtor" type="Node3D" parent="."]
+script = ExtResource("1_constr")
+receita = ""
+
+[node name="Camera" type="Node3D" parent="."]
+script = ExtResource("2_camera")
+
+[node name="Editor" type="Node" parent="." node_paths=PackedStringArray("construtor")]
+script = ExtResource("4_editor")
+construtor = NodePath("../Construtor")
+
+[node name="Grade" type="MeshInstance3D" parent="." node_paths=PackedStringArray("editor", "camera")]
+script = ExtResource("6_grade")
+editor = NodePath("../Editor")
+camera = NodePath("../Camera")
+
+[node name="Ferramenta" type="Node3D" parent="." node_paths=PackedStringArray("editor", "camera")]
+script = ExtResource("5_ferr")
+editor = NodePath("../Editor")
+camera = NodePath("../Camera")
+
+[node name="Painel" type="CanvasLayer" parent="." node_paths=PackedStringArray("construtor", "camera")]
+script = ExtResource("3_painel")
+construtor = NodePath("../Construtor")
+camera = NodePath("../Camera")
+
+[node name="PainelEditor" type="CanvasLayer" parent="." node_paths=PackedStringArray("editor", "ferramenta")]
+script = ExtResource("7_painel_ed")
+editor = NodePath("../Editor")
+ferramenta = NodePath("../Ferramenta")
