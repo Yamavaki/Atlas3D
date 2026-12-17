@@ -85,8 +85,8 @@ static func achar_andares(bl: Bloqueios, grade: Grade, de: Vector2i, cota_de: fl
 		var nt := _nivel(niveis, float(lg.cota_topo))
 		if np < 0 or nt < 0:
 			continue
-		var cp := grade.casa_de(lg.pe)
-		var ct := grade.casa_de(lg.topo)
+		var cp := saida_da_escada(bl, grade, lg, false)
+		var ct := saida_da_escada(bl, grade, lg, true)
 		var custo_escada := float(_pulo(cp, ct))
 		var a := Vector3i(cp.x, cp.y, np)
 		var b := Vector3i(ct.x, ct.y, nt)
@@ -139,6 +139,23 @@ static func achar_andares(bl: Bloqueios, grade: Grade, de: Vector2i, cota_de: fl
 			veio[prox] = atual
 			aberto.poe(novo + _h(Vector2i(prox.x, prox.y), para, diag), prox)
 	return {}
+
+
+## A casa por onde se entra na escada (topo = false) ou se sai dela em cima (topo = true): a primeira
+## saída com piso e sem parede no caminho (reto, depois pelos lados). Escada que bate numa parede sai de lado.
+static func saida_da_escada(bl: Bloqueios, grade: Grade, lg: Dictionary, topo: bool) -> Vector2i:
+	var lista: Array = lg.get("topos" if topo else "pes", [lg.topo if topo else lg.pe])
+	var cota := float(lg.cota_topo if topo else lg.cota_pe)
+	var dentro: Vector2 = lg.get("dentro_topo" if topo else "dentro_pe", lista[0])
+	for p: Vector2 in lista:
+		var casa := grade.casa_de(p)
+		var c := grade.centro(casa)
+		var em_cima := false  # a casa não pode ficar em cima (ou embaixo) da própria escada
+		for P: PackedVector2Array in lg.get("contornos", []):
+			em_cima = em_cima or Geometry2D.is_point_in_polygon(c, P)
+		if not em_cima and bl.tem_piso(c, cota) and not bl.cruza_sem(dentro, c, String(lg.id), Bloqueios.MOV, cota):
+			return casa
+	return grade.casa_de(lista[0])
 
 
 ## O token cabe na casa (todas as casas que ocupa têm piso nesse andar)?

@@ -6,7 +6,8 @@ extends FerramentaBase
 ##
 ##   Clique no token: escolhe, e a tela passa a mostrar só o que ele vê (como no Foundry: o mestre vê
 ##   tudo sem token escolhido). Com um token escolhido, o mouse mostra o caminho e quantas casas custa;
-##   clique na casa para andar. Clique numa porta: abre ou fecha.
+##   clique na casa para andar. Clique numa porta: abre ou fecha. Clique na escada: sobe por ela (ou
+##   desce, se o token está em cima); o token sai dela onde dá (reto ou pelo lado).
 ##   N: põe um token na casa do mouse.  Delete: tira o token escolhido.  Esc: solta o token.
 ##   L: põe uma tocha na casa do mouse (a luz não passa parede nem porta fechada).
 ##   F: liga ou desliga "a visão segue o token escolhido" (desligado, o mestre vê tudo mesmo com token escolhido).
@@ -25,6 +26,9 @@ var _casa := Vector2i.ZERO  ## casa do mouse (grade do mundo)
 var _tem_casa := false
 var _porta := {}  ## porta debaixo do mouse: {id, trecho, d}
 var _caminho_para := Vector2i(1 << 30, 0)  ## para não refazer o A* a cada movimento dentro da mesma casa
+var _cota := NAN  ## andar (m) da casa do mouse: o que se vê, ou a outra ponta da escada debaixo do mouse
+var _cota_para := NAN
+var _escada := ""  ## id da escada debaixo do mouse
 
 
 func modos() -> Array:
@@ -156,8 +160,17 @@ func _ao_mover() -> void:
 		return
 	_casa = editor.grade.casa_de(w)
 	_tem_casa = true
+	_cota = editor.altura_ativa()
+	_escada = ""
 	var p = _ponto_local(mouse_tela)
 	_porta = {}
+	var esc := alvo_escada(mouse_tela)
+	if not esc.is_empty():
+		# mouse em cima de um degrau: o alvo é a outra ponta da escada
+		_casa = esc.casa
+		_cota = esc.cota
+		_escada = esc.id
+		p = null
 	if p != null:
 		# raio curto: clicar no meio da casa ao lado da porta tem que andar, não abrir a porta
 		var ab := EdicaoParedes.abertura_perto(_andar(), p, minf(_raio(), editor.grade.lado_m * 0.3))
@@ -168,12 +181,61 @@ func _ao_mover() -> void:
 	if escolhido == "" or not _porta.is_empty():
 		caminho = []
 		cotas = []
-	elif _casa != _caminho_para:
-		var r := _achar(_casa, editor.altura_ativa())
+	elif _casa != _caminho_para or not is_equal_approx(_cota, _cota_para):
+		var r := _achar(_casa, _cota)
 		caminho.assign(r.get("casas", []))
 		cotas.assign(r.get("cotas", []))
 		_caminho_para = _casa
+		_cota_para = _cota
 	_refazer_previa()
+
+
+## A escada debaixo do mouse (o raio da câmera bate num degrau ou patamar de um andar que aparece):
+## {id, casa, cota} da ponta para onde o token escolhido iria (sobe se está embaixo, desce se está em
+## cima), ou {} se não há escada ou token.
+func alvo_escada(tela: Vector2) -> Dictionary:
+	if escolhido == "" or not editor.estado.tokens.has(escolhido):
+		return {}
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return {}
+	var o := cam.project_ray_origin(tela)
+	var d := cam.project_ray_normal(tela)
+	var melhor := INF
+	var id := ""
+	for c in editor.dados.get("construcoes", []):
+		var pos: Array = c.get("pos", [0, 0, 0])
+		var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(float(c.get("giro", 0)))), Vector3(float(pos[0]), float(pos[1]), float(pos[2])))
+		var inv := xf.affine_inverse()
+		var ol := inv * o
+		var dl := inv.basis * d
+		if absf(dl.y) < 1e-6:
+			continue
+		var corte := editor.construtor.corte_de(String(c.get("id", ""))) if editor.construtor else INF
+		for a in c.get("andares", []):
+			var cota := float(a.get("cota_m", 0))
+			if float(pos[1]) + cota > corte + 0.01:
+				continue  # andar cortado: a escada dele não aparece
+			for e in a.get("escadas", []):
+				for dg in EdicaoEscadas.degraus(e, EdicaoEscadas.altura(c, a, e)):
+					var t := (cota + float(dg.y1) - ol.y) / dl.y
+					if t <= 0.0 or t >= melhor:
+						continue
+					var q := Vector2(ol.x + dl.x * t, ol.z + dl.z * t)
+					var P: PackedVector2Array = dg.poligono if dg.has("poligono") else PackedVector2Array([dg.a, dg.b, dg.c, dg.d])
+					if Geometry2D.is_point_in_polygon(q, P):
+						melhor = t
+						id = String(e.get("id", ""))
+	if id == "":
+		return {}
+	var bl := editor.bloqueios()
+	for lg in bl.ligacoes:
+		if String(lg.id) != id:
+			continue
+		var tk: Dictionary = editor.estado.tokens[escolhido]
+		var sobe := float(tk.cota) < float(lg.cota_topo) - 0.5
+		return {"id": id, "casa": Caminho.saida_da_escada(bl, editor.grade, lg, sobe), "cota": float(lg.cota_topo if sobe else lg.cota_pe)}
+	return {}
 
 
 func _ao_clicar() -> void:
@@ -182,12 +244,12 @@ func _ao_clicar() -> void:
 		editor.estado.alternar_porta(String(_porta.id))
 		_caminho_para = Vector2i(1 << 30, 0)  # a porta mudou: o caminho pode mudar
 	elif _tem_casa:
-		var t := editor.estado.token_na_casa(editor.grade, _casa, editor.altura_ativa())
+		var t := editor.estado.token_na_casa(editor.grade, _casa, _cota) if _escada == "" else ""
 		if t != "":
 			escolhido = "" if t == escolhido else t
 			_caminho_para = Vector2i(1 << 30, 0)
 		elif escolhido != "":
-			andar_ate(_casa)
+			andar_ate(_casa, _cota)
 	_ao_mover()
 
 
@@ -208,8 +270,10 @@ func _refazer_previa() -> void:
 				_linha(_local_de_mundo(g.centro(caminho[i - 1]) + meio), _local_de_mundo(g.centro(caminho[i]) + meio), CORES.ok)
 			var n := Caminho.casas_andares(g, {"casas": caminho, "cotas": cotas})
 			medida = "%d casas · %s m" % [n, _num(n * lado)]
+			if _escada != "":
+				medida += " · %s a escada" % ("sobe" if float(cotas[-1]) > float(cotas[0]) + 0.01 else "desce")
 			_rotular(_local_de_mundo(g.centro(caminho[-1]) + meio), medida)
-		elif _tem_casa and _casa != tk.casa and _porta.is_empty() and editor.estado.token_na_casa(g, _casa, editor.altura_ativa()) == "":
+		elif _tem_casa and _casa != tk.casa and _porta.is_empty() and editor.estado.token_na_casa(g, _casa, _cota) == "":
 			var c := _local_de_mundo(g.centro(_casa))
 			var r := lado * 0.3
 			_linha(c + Vector2(-r, -r), c + Vector2(r, r), CORES.nao)

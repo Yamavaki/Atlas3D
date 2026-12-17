@@ -1,0 +1,436 @@
+class_name Telhado
+extends RefCounted
+## Geometria do telhado, sem malha: as peças que aparecem (polígono + plano), os oitões e a altura num
+## ponto. Quem faz a malha é MalhaEstrutura; quem testa linha de visão é Bloqueios.
+##
+## Modelo (plano da Etapa 5): o telhado é uma lista de alas. Cada ala é um polígono convexo apoiado numa
+## altura (base_m, no espaço da construção: a altura do topo das paredes). Cada lado é água (o telhado
+## sobe a partir dele) ou oitão (parede em triângulo). A altura num ponto da ala é o perfil aplicado à
+## distância até a água mais próxima; o telhado é, em cada ponto, a ala mais alta. Empate fica com a
+## ala que vem primeiro na lista.
+##
+## Ala na receita:
+##   {id, contorno: [[x, z], ...], base_m, tipo: "quatro"|"duas"|"meia"|"plano"|"cone"|"cupula"|
+##    "mansarda"|"abobada", inclinacao_graus, beiral_m, perfil: "reta"|"mansarda"|"arco"|"sino",
+##    altura_max_m (acima da base), oitoes: [lados], lado (meia-água), material}
+## O contorno é a face de fora das paredes; o beiral passa dele e continua descendo.
+
+const TIPOS := ["quatro", "duas", "meia", "plano", "cone", "cupula", "mansarda", "abobada"]
+const PERFIS := ["reta", "mansarda", "arco", "sino"]
+const INCLINACAO := 35.0
+const BEIRAL := 0.4
+const ESPESSURA := 0.12  ## espessura do telhado (testeira e forro)
+const PLANO_ALTURA := 0.2  ## telhado plano fica esta altura acima da base (laje)
+const MIN_AREA := 0.0004  ## pano menor que 2 cm x 2 cm é descartado
+const EPS := 0.001
+const FAIXAS := 8  ## faixas de um perfil curvo (arco, sino)
+
+
+## Uma ala pronta para as contas.
+class Ala:
+	var indice := 0
+	var id := ""
+	var P := PackedVector2Array()  # contorno (anti-horário)
+	var E := PackedVector2Array()  # contorno com o beiral
+	var base := 0.0
+	var beiral := 0.0
+	var aguas: Array[int] = []
+	var oitoes: Array[int] = []
+	var n: Array[Vector2] = []  # normal de cada lado, para dentro
+	var k: Array[float] = []  # P[i]·n[i]: d_i(p) = p·n[i] - k[i]
+	var nos: Array[Vector2] = []  # perfil: (distância da água, altura acima da base)
+	var material := ""
+	var d_topo := 0.0
+	var pecas: Array = []  # peças da ala sozinha (antes de recortar pelas outras)
+
+	func d(i: int, p: Vector2) -> float:
+		return p.dot(n[i]) - k[i]
+
+
+# ------------------------------------------------------------------ consulta
+## Peças que aparecem do telhado: [{poli, plano: Vector3(c0, cx, cz) (altura = c0 + cx*x + cz*z),
+## ala (índice), lado (água ou -1), uv: {e, n, k, d0, v0, esc}, material}]. Polígonos podem ser côncavos.
+static func pecas(telhado: Dictionary, faixas := FAIXAS) -> Array:
+	var alas := alas_de(telhado, faixas)
+	return visiveis(alas)
+
+
+## As alas do telhado prontas (com as peças de cada uma).
+static func alas_de(telhado: Dictionary, faixas := FAIXAS) -> Array:
+	var saida: Array = []
+	var mat_padrao := String(telhado.get("material", "telhado"))
+	for a in telhado.get("alas", []):
+		var A := _ala(a, faixas, mat_padrao)
+		if A:
+			A.indice = saida.size()
+			for pc: Dictionary in A.pecas:
+				pc.ala = A.indice
+			saida.append(A)
+	return saida
+
+
+## Recorta as peças de cada ala onde outra ala é mais alta.
+static func visiveis(alas: Array) -> Array:
+	var saida: Array = []
+	for A: Ala in alas:
+		for pc: Dictionary in A.pecas:
+			var polis: Array = [pc.poli]
+			var cp: Vector3 = pc.plano
+			for B: Ala in alas:
+				if B == A:
+					continue
+				var limiar := EPS if B.indice > A.indice else -EPS
+				var caixa_p := Vetor2D.caixa(pc.poli)
+				for q: Dictionary in B.pecas:
+					if not Vetor2D.caixa(q.poli).intersects(caixa_p):
+						continue
+					var cq: Vector3 = q.plano
+					var w := Vector2(cq.y - cp.y, cq.z - cp.z)
+					# onde B (peça q) fica mais alta que a peça: w·p + (cq.x - cp.x) >= limiar
+					var S := corta(q.poli, -w, (cq.x - cp.x) - limiar)
+					if absf(Vetor2D.area(S)) < MIN_AREA:
+						continue
+					polis = _menos(polis, S)
+					if polis.is_empty():
+						break
+				if polis.is_empty():
+					break
+			for poli: PackedVector2Array in polis:
+				var nova := pc.duplicate()
+				nova.poli = poli
+				saida.append(nova)
+	return saida
+
+
+## Altura do telhado no ponto (espaço da construção), ou NAN fora dele.
+static func altura_em(pecas_vis: Array, p: Vector2) -> float:
+	var h := NAN
+	for pc: Dictionary in pecas_vis:
+		if Vetor2D.caixa(pc.poli, 0.001).has_point(p) and Geometry2D.is_point_in_polygon(p, pc.poli):
+			var y := altura_plano(pc.plano, p)
+			h = y if is_nan(h) else maxf(h, y)
+	return h
+
+
+static func altura_plano(c: Vector3, p: Vector2) -> float:
+	return c.x + c.y * p.x + c.z * p.y
+
+
+## Oitões de cada ala: [{a, b (o lado, na face de fora), n (para dentro), base, fora, dentro, espessura,
+## ala}]. "fora" e "dentro" são trechos [{t0, t1, h0, h1}] (t de 0 a 1 ao longo de a-b) da altura do
+## telhado da própria ala na face de fora e na de dentro; cada trecho vira um quadrilátero desde a base.
+static func oitoes(alas: Array, espessura_parede := 0.2) -> Array:
+	var saida: Array = []
+	for A: Ala in alas:
+		for i in A.oitoes:
+			var a := A.P[i]
+			var b := A.P[(i + 1) % A.P.size()]
+			var ni := A.n[i]
+			var fora := _perfil_no_lado(A, a + ni * EPS, b + ni * EPS)
+			var dentro := _perfil_no_lado(A, a + ni * espessura_parede, b + ni * espessura_parede)
+			if fora.is_empty():
+				continue
+			saida.append({"a": a, "b": b, "n": ni, "base": A.base, "fora": fora, "dentro": dentro, "espessura": espessura_parede, "ala": A.indice})
+	return saida
+
+
+## Altura da ala ao longo do segmento a-b: [{t0, t1, h0, h1}] (t de 0 a 1), só onde passa da base.
+static func _perfil_no_lado(A: Ala, a: Vector2, b: Vector2) -> Array:
+	var saida: Array = []
+	var L := a.distance_to(b)
+	if L < EPS:
+		return saida
+	for pc: Dictionary in A.pecas:
+		for linha in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([a, b]), pc.poli):
+			if linha.size() < 2:
+				continue
+			var p0: Vector2 = linha[0]
+			var p1: Vector2 = linha[linha.size() - 1]
+			var t0 := (p0 - a).dot(b - a) / (L * L)
+			var t1 := (p1 - a).dot(b - a) / (L * L)
+			if t1 < t0:
+				var x := t0
+				t0 = t1
+				t1 = x
+				var y := p0
+				p0 = p1
+				p1 = y
+			if t1 - t0 < 1e-4:
+				continue
+			var h0 := altura_plano(pc.plano, p0)
+			var h1 := altura_plano(pc.plano, p1)
+			if maxf(h0, h1) > A.base + 0.01:
+				saida.append({"t0": t0, "t1": t1, "h0": h0, "h1": h1})
+	saida.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return float(x.t0) < float(y.t0))
+	return saida
+
+
+## Base mais baixa das alas (a altura onde o telhado começa), ou INF sem alas.
+static func base_min(telhado: Dictionary) -> float:
+	var m := INF
+	for a in telhado.get("alas", []):
+		m = minf(m, float(a.get("base_m", 0)))
+	return m
+
+
+## Ponto mais alto do telhado (espaço da construção).
+static func topo(pecas_vis: Array) -> float:
+	var m := -INF
+	for pc: Dictionary in pecas_vis:
+		for p: Vector2 in pc.poli:
+			m = maxf(m, altura_plano(pc.plano, p))
+	return m
+
+
+# ------------------------------------------------------------------ ala
+static func _ala(a: Dictionary, faixas: int, mat_padrao: String) -> Ala:
+	var P := PackedVector2Array()
+	for x in a.get("contorno", []):
+		var v := Vector2(float(x[0]), float(x[1]))
+		if P.is_empty() or v.distance_to(P[P.size() - 1]) > EPS:
+			P.append(v)
+	if P.size() >= 2 and P[0].distance_to(P[P.size() - 1]) <= EPS:
+		P.remove_at(P.size() - 1)
+	if P.size() < 3 or absf(Vetor2D.area(P)) < MIN_AREA:
+		return null
+	if Vetor2D.area(P) < 0.0:
+		P.reverse()
+	var A := Ala.new()
+	A.id = String(a.get("id", ""))
+	A.P = P
+	A.base = float(a.get("base_m", 0.0))
+	A.material = String(a.get("material", mat_padrao))
+	var tipo := String(a.get("tipo", "quatro"))
+	A.beiral = maxf(0.0, float(a.get("beiral_m", 0.0 if tipo in ["cupula", "plano"] else BEIRAL)))
+	var nl := P.size()
+	for i in nl:
+		var e := (P[(i + 1) % nl] - P[i]).normalized()
+		var ni := Vector2(-e.y, e.x)
+		A.n.append(ni)
+		A.k.append(P[i].dot(ni))
+	# águas e oitões
+	var aguas: Array[int] = []
+	if a.has("oitoes"):
+		var oi: Array = a.oitoes
+		for i in nl:
+			if not (i in oi or float(i) in oi):
+				aguas.append(i)
+	else:
+		match tipo:
+			"plano":
+				pass
+			"duas", "abobada":
+				var i0 := _lado_maior(P)
+				var j0 := _oposto(P, i0)
+				aguas.append(i0)
+				if j0 >= 0 and j0 != i0:
+					aguas.append(j0)
+			"meia":
+				aguas.append(clampi(int(a.get("lado", _lado_maior(P))), 0, nl - 1))
+			_:
+				for i in nl:
+					aguas.append(i)
+	A.aguas = aguas
+	for i in nl:
+		if not i in aguas and tipo != "plano":
+			A.oitoes.append(i)
+	A.E = _com_beiral(A)
+	# regiões de cada água (onde ela é a mais perto) e a maior distância (cumeeira)
+	var regioes := {}
+	for i in aguas:
+		var R := A.E
+		for j in aguas:
+			if j != i:
+				R = corta(R, A.n[i] - A.n[j], A.k[i] - A.k[j])
+		if absf(Vetor2D.area(R)) < MIN_AREA:
+			continue
+		regioes[i] = R
+		for p in R:
+			A.d_topo = maxf(A.d_topo, A.d(i, p))
+	if aguas.is_empty() or regioes.is_empty():
+		var hp := float(a.get("altura_m", PLANO_ALTURA))
+		A.pecas = [{"poli": A.E, "plano": Vector3(A.base + hp, 0, 0), "ala": 0, "lado": -1, "uv": {}, "material": A.material}]
+		return A
+	A.nos = _perfil(a, tipo, A.d_topo, A.beiral, faixas)
+	for i: int in regioes:
+		var R: PackedVector2Array = regioes[i]
+		var e := Vector2(A.n[i].y, -A.n[i].x)
+		var v0 := 0.0
+		for f in A.nos.size() - 1:
+			var d0 := A.nos[f].x
+			var d1 := A.nos[f + 1].x
+			var h0 := A.nos[f].y
+			var h1 := A.nos[f + 1].y
+			if d1 - d0 < 1e-5:
+				continue
+			var s := (h1 - h0) / (d1 - d0)
+			var esc := sqrt(1.0 + s * s)
+			var S := R
+			if f > 0:
+				S = corta(S, -A.n[i], -A.k[i] - d0)
+			if f < A.nos.size() - 2:
+				S = corta(S, A.n[i], A.k[i] + d1)
+			if absf(Vetor2D.area(S)) >= MIN_AREA:
+				var c0 := A.base + h0 - s * (A.k[i] + d0)
+				A.pecas.append({
+					"poli": S, "plano": Vector3(c0, s * A.n[i].x, s * A.n[i].y), "ala": 0, "lado": i,
+					"uv": {"e": e, "n": A.n[i], "k": A.k[i], "d0": d0, "v0": v0, "esc": esc}, "material": A.material,
+				})
+			v0 += (d1 - d0) * esc
+	return A
+
+
+## Contorno com o beiral: cada lado anda "beiral" para fora (os oitões também: beiral de empena).
+static func _com_beiral(A: Ala) -> PackedVector2Array:
+	if A.beiral <= EPS:
+		return A.P
+	var nl := A.P.size()
+	var E := PackedVector2Array()
+	for i in nl:
+		var j := (i - 1 + nl) % nl
+		# linha j: p·n[j] = k[j] - beiral; linha i: p·n[i] = k[i] - beiral
+		var m := Transform2D(Vector2(A.n[j].x, A.n[i].x), Vector2(A.n[j].y, A.n[i].y), Vector2.ZERO)
+		if absf(m.determinant()) < 1e-6:
+			E.append(A.P[i] - A.n[i] * A.beiral)
+			continue
+		E.append(m.affine_inverse().basis_xform(Vector2(A.k[j] - A.beiral, A.k[i] - A.beiral)))
+	return E
+
+
+## Perfil da ala: pontos (distância da água, altura acima da base), do beiral até a cumeeira.
+static func _perfil(a: Dictionary, tipo: String, d_topo: float, beiral: float, faixas: int) -> Array[Vector2]:
+	var perfil := String(a.get("perfil", {"mansarda": "mansarda", "cupula": "arco", "abobada": "arco"}.get(tipo, "reta")))
+	var incl_padrao := 70.0 if perfil == "mansarda" else INCLINACAO
+	var t := tan(deg_to_rad(clampf(float(a.get("inclinacao_graus", incl_padrao)), 10.0, 85.0)))
+	var nos: Array[Vector2] = []
+	var dt := maxf(d_topo, 0.01)
+	var n := clampi(faixas, 2, 16)
+	match perfil:
+		"mansarda":
+			var t2 := tan(deg_to_rad(clampf(float(a.get("inclinacao_topo_graus", 20.0)), 5.0, 85.0)))
+			var db := dt * clampf(float(a.get("quebra", 0.35)), 0.05, 0.95)
+			nos = [Vector2(0, 0), Vector2(db, db * t), Vector2(dt, db * t + (dt - db) * t2)]
+		"arco":
+			var H := float(a.get("altura_m", dt))
+			for f in n + 1:
+				var x := float(f) / n
+				nos.append(Vector2(dt * x, H * sqrt(maxf(0.0, 1.0 - (1.0 - x) * (1.0 - x)))))
+		"sino":
+			var H := dt * t
+			for f in n + 1:
+				var x := float(f) / n
+				nos.append(Vector2(dt * x, H * (1.0 - sqrt(maxf(0.0, 1.0 - x * x)))))
+		_:
+			nos = [Vector2(0, 0), Vector2(dt, dt * t)]
+	# altura máxima: corta o topo (fica plano)
+	if a.has("altura_max_m"):
+		nos = _limita(nos, float(a.altura_max_m))
+	# beiral: continua a primeira inclinação para fora (entre 10° e 60°)
+	if beiral > EPS:
+		var s_real := (nos[1].y - nos[0].y) / maxf(nos[1].x - nos[0].x, 1e-5)
+		var s0 := clampf(s_real, tan(deg_to_rad(10.0)), tan(deg_to_rad(60.0)))
+		if is_equal_approx(s0, s_real):
+			nos[0] = Vector2(-beiral, -beiral * s0)
+		else:
+			nos.insert(0, Vector2(-beiral, -beiral * s0))
+	return nos
+
+
+static func _limita(nos: Array[Vector2], hmax: float) -> Array[Vector2]:
+	var saida: Array[Vector2] = [nos[0]]
+	for f in range(1, nos.size()):
+		var a := nos[f - 1]
+		var b := nos[f]
+		if b.y <= hmax:
+			saida.append(b)
+			continue
+		if a.y < hmax:
+			var x := a.x + (b.x - a.x) * (hmax - a.y) / (b.y - a.y)
+			saida.append(Vector2(x, hmax))
+		saida.append(Vector2(nos[nos.size() - 1].x, hmax))
+		break
+	return saida
+
+
+static func _lado_maior(P: PackedVector2Array) -> int:
+	var melhor := 0
+	var L := -1.0
+	for i in P.size():
+		var c := P[i].distance_to(P[(i + 1) % P.size()])
+		if c > L + 1e-6:
+			L = c
+			melhor = i
+	return melhor
+
+
+## O lado mais oposto (antiparalelo) ao lado i.
+static func _oposto(P: PackedVector2Array, i: int) -> int:
+	var nl := P.size()
+	var di := (P[(i + 1) % nl] - P[i]).normalized()
+	var melhor := -1
+	var m := INF
+	for j in nl:
+		if j == i:
+			continue
+		var dj := (P[(j + 1) % nl] - P[j]).normalized()
+		var x := di.dot(dj)
+		if x < m - 1e-6:
+			m = x
+			melhor = j
+	return melhor
+
+
+# ------------------------------------------------------------------ polígonos
+## Polígono convexo cortado pelo semiplano p·w - c <= 0 (fica o lado de dentro).
+static func corta(P: PackedVector2Array, w: Vector2, c: float) -> PackedVector2Array:
+	var saida := PackedVector2Array()
+	var nl := P.size()
+	for i in nl:
+		var a := P[i]
+		var b := P[(i + 1) % nl]
+		var fa := a.dot(w) - c
+		var fb := b.dot(w) - c
+		if fa <= 0.0:
+			saida.append(a)
+		if (fa < 0.0 and fb > 0.0) or (fa > 0.0 and fb < 0.0):
+			saida.append(a + (b - a) * (fa / (fa - fb)))
+	return saida
+
+
+## Polígonos menos S (convexo). Quando S fica inteiro dentro de um polígono (sairia um furo),
+## corta o polígono ao meio pelo centro de S e tira de cada metade.
+static func _menos(polis: Array, S: PackedVector2Array) -> Array:
+	var saida: Array = []
+	var cs := Vetor2D.caixa(S)
+	for v: PackedVector2Array in polis:
+		if not Vetor2D.caixa(v).intersects(cs):
+			saida.append(v)
+			continue
+		var r := Geometry2D.clip_polygons(v, S)
+		if _tem_furo(r):
+			var cx := cs.get_center().x
+			var cv := Vetor2D.caixa(v, 1.0)
+			var esq := PackedVector2Array([cv.position, Vector2(cx, cv.position.y), Vector2(cx, cv.end.y), Vector2(cv.position.x, cv.end.y)])
+			var dir := PackedVector2Array([Vector2(cx, cv.position.y), Vector2(cv.end.x, cv.position.y), cv.end, Vector2(cx, cv.end.y)])
+			r = []
+			for metade in [esq, dir]:
+				for m in Geometry2D.intersect_polygons(v, metade):
+					r.append_array(Geometry2D.clip_polygons(m, S))
+		for x: PackedVector2Array in r:
+			if absf(Vetor2D.area(x)) >= MIN_AREA and not _e_furo(x, r):
+				saida.append(x)
+	return saida
+
+
+static func _tem_furo(r: Array) -> bool:
+	for x: PackedVector2Array in r:
+		if _e_furo(x, r):
+			return true
+	return false
+
+
+static func _e_furo(x: PackedVector2Array, r: Array) -> bool:
+	for y: PackedVector2Array in r:
+		if y != x and Geometry2D.is_point_in_polygon(x[0], y):
+			return true
+	return false

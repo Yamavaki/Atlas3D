@@ -32,8 +32,11 @@ personagens em pé sobre tokens (2.5D). Arquitetura: documento "Mesa 3D — arqu
   ele vê a casa inteira (todos os andares). O andar escondido pelo corte continua fazendo sombra (o sol não
   entra no térreo pela laje de cima). A linha de visão entre andares é em 3D (Visao.ve_entre): quem está na
   varanda vê e ataca quem está no pátio, mas a laje barra quem está embaixo dela.
-  Recorte (como no Baldur's Gate 3): no Jogar, vendo como um token, o que fica entre a câmera e ele se desfaz
-  em pontinhos em volta dele na tela (shader sistemas/mapa/material_mesa.gdshader; a sombra não muda).
+  Recorte: a parede entre a câmera e o foco fica baixa (um toco) numa área grande em volta dele, com borda
+  limpa. Foco = o token que se vê, no Jogar; sem token (o mestre montando o mapa), o centro da câmera.
+  C liga e desliga. Escadas não são cortadas. Shader: sistemas/mapa/material_mesa.gdshader (a sombra não muda).
+  Escada: clique num degrau para subir (ou descer, se o token está em cima). Escada que termina numa parede
+  sai pelo lado.
 - Rede (prova): no painel, uma cópia aperta Hospedar e a outra Entrar (127.0.0.1). No Godot: Depurar >
   Personalizar instâncias de execução, 2 instâncias, argumentos `--hospedar` numa e `--entrar 127.0.0.1` na outra.
   Sem tela: `godot --headless --path . -s res://ferramentas/prova_rede.gd -- mestre` (e `-- jogador` em outro terminal).

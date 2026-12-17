@@ -59,16 +59,23 @@ func _process(_d: float) -> void:
 	_acertar_foco()
 
 
-## Recorte do foco: vendo como um token (com a visão dele), o que fica na frente dele some em volta.
-## Segue o nó do token (anda junto durante a animação). O mestre sem token vê tudo normal.
+## Recorte do foco: a parede entre a câmera e o foco fica baixa (um toco) numa área grande em volta dele.
+## Foco = os pés do token que se vê (segue o nó, anda junto na animação); sem token (o mestre montando o
+## mapa), o centro da câmera no andar ativo. A tecla C (EditorCena.recorte) liga e desliga.
 func _acertar_foco() -> void:
 	if construtor == null:
 		return
-	var no: Node3D = null
-	if editor and editor.modo == "jogar" and editor.ver_como != "":
-		no = construtor.token_no(editor.ver_como)
-	if no and no.is_visible_in_tree():
-		var p := no.global_position + Vector3(0, 1.0, 0)
+	var p := Vector3.INF
+	if editor and editor.recorte:
+		var no: Node3D = null
+		if editor.modo == "jogar" and editor.ver_como != "":
+			no = construtor.token_no(editor.ver_como)
+		if no and no.is_visible_in_tree():
+			p = no.global_position
+		elif editor.camera:
+			p = editor.camera.global_position
+			p.y = editor.altura_ativa()
+	if p != Vector3.INF:
 		if not construtor.foco_ligado or not p.is_equal_approx(_foco_visto):
 			construtor.focar(p, true)
 			_foco_visto = p

@@ -167,7 +167,7 @@ func caixa_construcoes() -> AABB:
 
 
 func _montar_construcao(c: Dictionary) -> int:
-	var r := MalhaEstrutura.construir(c, _mats, pedaco_m, _material_padrao())
+	var r := MalhaEstrutura.construir(c, _mats, pedaco_m, _material_padrao(), int(ajustes().get("faixas_telhado", Telhado.FAIXAS)))
 	_raiz.add_child(r.no)
 	_construcoes[String(c.get("id", ""))] = r.no
 	_aplicar_corte(r.no)
@@ -197,6 +197,12 @@ func _aplicar_corte(no: Node3D) -> void:
 		var andar := filho as Node3D
 		if andar and andar.name.begins_with("Andar_"):
 			var cortado := no.position.y + andar.position.y > corte + 0.01
+			andar.set_meta("cortado", cortado)
+			for g in andar.find_children("*", "GeometryInstance3D", true, false):
+				_so_sombra(g as GeometryInstance3D, cortado)
+		elif andar and andar.name.begins_with("Telhado_"):
+			# o telhado some quando o corte fica abaixo do beiral dele (olhando o último andar ou de dentro)
+			var cortado := no.position.y + float(andar.get_meta("cota", 0.0)) > corte + 0.01
 			andar.set_meta("cortado", cortado)
 			for g in andar.find_children("*", "GeometryInstance3D", true, false):
 				_so_sombra(g as GeometryInstance3D, cortado)
@@ -284,6 +290,8 @@ func _criar_materiais(defs: Dictionary) -> Dictionary:
 			normal = load(base + "_normal.jpg")
 		var tinta := Color.from_string(d.get("tinta", "#ffffff"), Color.WHITE)
 		saida[nome] = MaterialMesa.novo(cor, tinta, float(d.get("metros_por_repeticao", 2.0)), normal)
+		# o mesmo material com a textura pela UV da malha (panos de telhado: telhas paralelas ao beiral)
+		saida[nome + "@uv"] = MaterialMesa.novo(cor, tinta, float(d.get("metros_por_repeticao", 2.0)), normal, 0.9, true)
 	return saida
 
 

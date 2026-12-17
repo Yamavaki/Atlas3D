@@ -7,9 +7,11 @@ extends RefCounted
 const SHADER := preload("res://sistemas/mapa/material_mesa.gdshader")
 
 
-static func novo(cor: Texture2D, tinta: Color, metros_por_repeticao: float, normal: Texture2D = null, aspereza := 0.9) -> ShaderMaterial:
+## por_uv = true: a textura segue a UV da malha (em metros) em vez da projeção do mundo (telhados).
+static func novo(cor: Texture2D, tinta: Color, metros_por_repeticao: float, normal: Texture2D = null, aspereza := 0.9, por_uv := false) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
+	m.set_shader_parameter("por_uv", por_uv)
 	m.set_shader_parameter("tinta", tinta)
 	if cor:
 		m.set_shader_parameter("textura_cor", cor)

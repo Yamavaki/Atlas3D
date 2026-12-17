@@ -217,3 +217,29 @@ func teste_visao_3d_entre_andares() -> void:
 	# as perguntas 2D por andar continuam iguais (o pedaço de parede embaixo da janela não fecha a janela)
 	verdade(not b.cruza(Vector2(1, 5.5), Vector2(-1, 5.5), Bloqueios.VISAO, 0.0), "2D: janela deixa ver")
 	verdade(b.cruza(Vector2(1, 5.5), Vector2(-1, 5.5), Bloqueios.MOV, 0.0), "2D: janela barra o movimento")
+
+
+## Pedido do Gustavo: escada desenhada até bater na parede do fundo; o token tem que subir e andar em cima.
+func teste_escada_que_bate_na_parede_sai_de_lado() -> void:
+	var dados := Receita.nova("T", 1.0)
+	var h := Historico.new(dados)
+	var r := EdicaoParedes.sala(dados, [], Vector2(0, 0), Vector2(8, 6))
+	h.exec(r.ops, r.nome)
+	var terreo: Array = r.andar
+	var rn := EdicaoAndares.novo(dados, terreo)
+	h.exec(rn.ops, rn.nome)
+	# junto da parede da esquerda, do meio da sala até a parede do fundo
+	var re := EdicaoEscadas.por_linha(dados, terreo, [Vector2(0.6, 0.8), Vector2(0.6, 5.85)])
+	h.exec(re.ops, re.nome)
+	var b := Bloqueios.da_receita(dados)
+	var g := Grade.de_receita(dados)
+	var lg: Dictionary = b.ligacoes[0]
+	var topo := Caminho.saida_da_escada(b, g, lg, true)
+	verdade(b.tem_piso(g.centro(topo), 3.0), "a saída de cima tem piso (não fica fora da casa)")
+	verdade(not b.cruza_sem(lg.dentro_topo, g.centro(topo), String(lg.id), Bloqueios.MOV, 3.0), "sem parede entre a escada e a saída")
+	var sobe := Caminho.achar_andares(b, g, Vector2i(5, 3), 0.0, Vector2i(5, 3), 3.0)
+	verdade(not sobe.is_empty(), "sobe do térreo ao andar de cima")
+	var anda := Caminho.achar_andares(b, g, topo, 3.0, Vector2i(6, 1), 3.0)
+	verdade(not anda.is_empty(), "anda no andar de cima depois de subir")
+	var desce := Caminho.achar_andares(b, g, Vector2i(6, 1), 3.0, Vector2i(6, 1), 0.0)
+	verdade(not desce.is_empty(), "e desce de volta")

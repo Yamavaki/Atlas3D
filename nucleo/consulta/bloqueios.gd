@@ -22,7 +22,9 @@ const CELULA := 4.0  ## tamanho do balde do índice espacial (m)
 ## y0 e y1: de que altura a que altura (m, mundo) a peça vai. so_3d = pedaço que só a visão 3D usa
 ## (parede em cima da porta, embaixo da janela): as perguntas 2D por andar não olham para ele.
 var segmentos: Array = []
-## Escadas: [{id, pe: Vector2, cota_pe, topo: Vector2, cota_topo, comp (m)}] (mundo). O caminho pula do pé ao topo.
+## Escadas: [{id, pe: Vector2, cota_pe, topo: Vector2, cota_topo, comp (m), pes: [Vector2], topos: [Vector2],
+## dentro_pe, dentro_topo}] (mundo). O caminho pula do pé ao topo. "pes" e "topos" são as saídas possíveis
+## em ordem de preferência (reto, depois pelos lados): a escada que termina numa parede sai de lado.
 var ligacoes: Array = []
 var _baldes := {}
 ## Pisos dos andares de cima: cota -> [{caixa: Rect2, poli, furos: Array}] (mundo). Andar mais baixo de
@@ -49,6 +51,7 @@ static func da_receita(dados: Dictionary, portas_abertas := {}) -> Bloqueios:
 				bl._chao[_chave_cota(cota)] = true
 			else:
 				bl._pisos_do_andar(c, a, xf, cota)
+		for a in andares:  # depois dos pisos: a saída da escada confere se há piso onde ela chega
 			bl._escadas(c, a, xf, float(pos[1]))
 	return bl
 
@@ -132,7 +135,23 @@ func _escadas(c: Dictionary, a: Dictionary, xf: Transform2D, base_y: float) -> v
 					continue  # o pé fica aberto
 				_poe(xf * p, xf * q, "escada", id, cota)
 		var pt := EdicaoEscadas.pontas(esc)
-		ligacoes.append({"id": id, "pe": xf * Vector2(pt.pe), "cota_pe": cota, "topo": xf * Vector2(pt.topo), "cota_topo": cota + alt, "comp": float(pt.comp)})
+		var lg := {"id": id, "pe": xf * Vector2(pt.pe), "cota_pe": cota, "topo": xf * Vector2(pt.topo), "cota_topo": cota + alt, "comp": float(pt.comp)}
+		lg.pes = [lg.pe]
+		lg.topos = [lg.topo]
+		lg.dentro_pe = lg.pe
+		lg.dentro_topo = lg.topo
+		lg.contornos = EdicaoEscadas.contorno(esc).map(func(P: PackedVector2Array) -> PackedVector2Array: return xf * P)
+		if not caracol and L.size() >= 2:
+			var u1 := (L[-1] - L[-2]).normalized()
+			var w0 := Vector2(-u0.y, u0.x)
+			var w1 := Vector2(-u1.y, u1.x)
+			lg.dentro_pe = xf * (L[0] + u0 * 0.3)
+			lg.dentro_topo = xf * (L[-1] - u1 * 0.3)
+			for lado in [meia + 0.5, meia + 1.0]:
+				for sinal in [1.0, -1.0]:
+					lg.pes.append(xf * (L[0] + u0 * 0.5 + w0 * lado * sinal))
+					lg.topos.append(xf * (L[-1] - u1 * 0.5 + w1 * lado * sinal))
+		ligacoes.append(lg)
 
 
 func _andar(a: Dictionary, xf: Transform2D, cota: float, portas_abertas: Dictionary) -> void:
@@ -275,6 +294,14 @@ func cruza_3d(a: Vector3, b: Vector3, mascara := VISAO) -> bool:
 
 func cruza(a: Vector2, b: Vector2, mascara := MOV, cota := 0.0) -> bool:
 	return not o_que_barra(a, b, mascara, cota).is_empty()
+
+
+## O mesmo, sem contar os segmentos de um id (a própria escada, para achar a saída dela).
+func cruza_sem(a: Vector2, b: Vector2, ignora: String, mascara := MOV, cota := 0.0) -> bool:
+	for s in perto(Rect2(a, Vector2.ZERO).expand(b).grow(0.01), mascara, cota):
+		if String(s.id) != ignora and Geometry2D.segment_intersects_segment(a, b, s.a, s.b) != null:
+			return true
+	return false
 
 
 ## Segmentos que barram "mascara" no andar "cota" e tocam o retângulo (sem repetir).

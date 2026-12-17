@@ -13,12 +13,15 @@ extends RefCounted
 const PISO_Y := 0.0
 const FOLHA_ESPESSURA := 0.05
 
+## Cor de vértice dos triângulos que saem agora: r = 1 pode ser cortado pelo recorte do foco, r = 0 não
+## (escadas: o token anda nelas; cortar o degrau na frente dele confunde).
+static var _cor := Color.WHITE
 static var _mat_porta: StandardMaterial3D
 static var _mat_vidro: StandardMaterial3D
 const SOBRA := 0.6
 
 
-static func construir(c: Dictionary, mats: Dictionary, pedaco_m: float, mat_padrao: Material = null) -> Dictionary:
+static func construir(c: Dictionary, mats: Dictionary, pedaco_m: float, mat_padrao: Material = null, faixas_telhado := Telhado.FAIXAS) -> Dictionary:
 	var raiz := Node3D.new()
 	raiz.name = String(c.get("id", "construcao"))
 	var pos: Array = c.get("pos", [0, 0, 0])
@@ -76,6 +79,8 @@ static func construir(c: Dictionary, mats: Dictionary, pedaco_m: float, mat_padr
 				if f:
 					no_folhas.add_child(f)
 					folhas[v.id] = f
+	for t in c.get("telhados", []):
+		pecas += _telhado(raiz, c, t, mats, pedaco_m, mat_padrao, faixas_telhado)
 	return {"no": raiz, "pecas": pecas, "folhas": folhas}
 
 
@@ -323,12 +328,15 @@ static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3
 		var tu := ub
 		ub = uc
 		uc = tu
+	st.set_color(_cor)
 	st.set_normal(n)
 	st.set_uv(ua)
 	st.add_vertex(a)
+	st.set_color(_cor)
 	st.set_normal(n)
 	st.set_uv(ub)
 	st.add_vertex(b)
+	st.set_color(_cor)
 	st.set_normal(n)
 	st.set_uv(uc)
 	st.add_vertex(c)
@@ -399,6 +407,12 @@ static func _borda_buraco(pac: Pacote, B: PackedVector2Array, contorno: PackedVe
 ## Degraus das escadas que saem deste andar: blocos maciços do chão até o degrau (linha) ou
 ## degraus soltos com um mastro no meio (caracol). Entram no pacote das paredes (fazem sombra).
 static func _escadas(pac: Pacote, c: Dictionary, a: Dictionary) -> void:
+	_cor = Color(0, 1, 1, 1)  # escada não é cortada pelo recorte do foco
+	_escadas_malha(pac, c, a)
+	_cor = Color.WHITE
+
+
+static func _escadas_malha(pac: Pacote, c: Dictionary, a: Dictionary) -> void:
 	for esc in a.get("escadas", []):
 		var alt := EdicaoEscadas.altura(c, a, esc)
 		if alt <= 0.01:
@@ -492,6 +506,114 @@ static func _sem_furos(P: PackedVector2Array, furos: Array, nivel: int) -> Array
 
 
 ## Junta triângulos por pedaço do mapa e por material, e vira MeshInstance3D no fim.
+# ---------------------------------------------------------------- telhado
+## Um telhado (alas da receita) vira o nó "Telhado_<id>" com meta "cota" (a base mais baixa, para o
+## corte): panos com UV ao longo da água (as telhas correm paralelas ao beiral), forro por baixo,
+## testeira nas bordas e oitões com o material das paredes. Material do pano: "<nome>@uv".
+static func _telhado(raiz: Node3D, c: Dictionary, t: Dictionary, mats: Dictionary, pedaco_m: float, mat_padrao: Material, faixas: int) -> int:
+	var alas := Telhado.alas_de(t, faixas)
+	if alas.is_empty():
+		return 0
+	var vis := Telhado.visiveis(alas)
+	var no := Node3D.new()
+	no.name = "Telhado_%s" % t.get("id", "?")
+	no.set_meta("cota", Telhado.base_min(t))
+	raiz.add_child(no)
+	var pac := Pacote.new(pedaco_m)
+	var esp := Telhado.ESPESSURA
+	for pc: Dictionary in vis:
+		var poli: PackedVector2Array = pc.poli
+		var tri := Geometry2D.triangulate_polygon(poli)
+		if tri.is_empty():
+			continue
+		var cp: Vector3 = pc.plano
+		var st := pac.st(pac.chave(Vetor2D.caixa(poli).get_center()), String(pc.material) + "@uv")
+		var n := Vector3(-cp.y, 1.0, -cp.z).normalized()
+		var baixo := Vector3(0, -esp, 0)
+		for i in range(0, tri.size(), 3):
+			var P3: Array[Vector3] = []
+			var U: Array[Vector2] = []
+			for k in 3:
+				var p := poli[tri[i + k]]
+				P3.append(Vector3(p.x, Telhado.altura_plano(cp, p), p.y))
+				U.append(_uv_telhado(pc, p))
+			_tri(st, P3[0], P3[1], P3[2], n, U[0], U[1], U[2])
+			_tri(st, P3[0] + baixo, P3[1] + baixo, P3[2] + baixo, -n, U[0], U[1], U[2])
+		# testeira: a borda do pano que é borda da ala (beiral e empena)
+		var A: Telhado.Ala = alas[int(pc.ala)]
+		var sentido := 1.0 if Vetor2D.area(poli) > 0.0 else -1.0
+		for i in poli.size():
+			var p := poli[i]
+			var q := poli[(i + 1) % poli.size()]
+			if p.distance_to(q) < 0.005 or not _na_borda(A.E, p, q):
+				continue
+			var d := (q - p).normalized() * sentido
+			var nf := Vector3(d.y, 0, -d.x)
+			var hp := Telhado.altura_plano(cp, p)
+			var hq := Telhado.altura_plano(cp, q)
+			var Pa := Vector3(p.x, hp, p.y)
+			var Qa := Vector3(q.x, hq, q.y)
+			var L := p.distance_to(q)
+			_tri(st, Pa, Qa, Qa + baixo, nf, Vector2(0, 0), Vector2(L, 0), Vector2(L, esp))
+			_tri(st, Pa, Qa + baixo, Pa + baixo, nf, Vector2(0, 0), Vector2(L, esp), Vector2(0, esp))
+	# oitões: material das paredes do andar onde a ala apoia
+	for o: Dictionary in Telhado.oitoes(alas):
+		var mat := _material_parede(c, float(o.base))
+		var a: Vector2 = o.a
+		var b: Vector2 = o.b
+		var ni: Vector2 = o.n
+		var st := pac.st(pac.chave((a + b) * 0.5), mat)
+		_oitao(st, a, b, float(o.base), o.fora, Vector3(-ni.x, 0, -ni.y))
+		var dentro := ni * float(o.espessura)
+		_oitao(st, a + dentro, b + dentro, float(o.base), o.dentro, Vector3(ni.x, 0, ni.y))
+	return pac.montar(no, "Malha", mats, mat_padrao)
+
+
+## UV do pano em metros: u ao longo da água, v descendo pela água (o topo da textura fica para a cumeeira).
+static func _uv_telhado(pc: Dictionary, p: Vector2) -> Vector2:
+	var uv: Dictionary = pc.uv
+	if uv.is_empty():
+		return p
+	var e: Vector2 = uv.e
+	var nn: Vector2 = uv.n
+	var dd := p.dot(nn) - float(uv.k)
+	return Vector2(p.dot(e), -(float(uv.v0) + (dd - float(uv.d0)) * float(uv.esc)))
+
+
+static func _na_borda(E: PackedVector2Array, p: Vector2, q: Vector2) -> bool:
+	for i in E.size():
+		var a := E[i]
+		var b := E[(i + 1) % E.size()]
+		if Vetor2D.dist_seg(p, a, b) < 0.002 and Vetor2D.dist_seg(q, a, b) < 0.002:
+			return true
+	return false
+
+
+static func _oitao(st: SurfaceTool, a: Vector2, b: Vector2, base: float, trechos: Array, normal: Vector3) -> void:
+	var L := a.distance_to(b)
+	for trecho: Dictionary in trechos:
+		var p := a.lerp(b, float(trecho.t0))
+		var q := a.lerp(b, float(trecho.t1))
+		var h0 := maxf(float(trecho.h0), base)
+		var h1 := maxf(float(trecho.h1), base)
+		var u0 := float(trecho.t0) * L
+		var u1 := float(trecho.t1) * L
+		_tri(st, Vector3(p.x, base, p.y), Vector3(q.x, base, q.y), Vector3(q.x, h1, q.y), normal, Vector2(u0, base), Vector2(u1, base), Vector2(u1, h1))
+		if h0 > base + 0.001:
+			_tri(st, Vector3(p.x, base, p.y), Vector3(q.x, h1, q.y), Vector3(p.x, h0, p.y), normal, Vector2(u0, base), Vector2(u1, h1), Vector2(u0, h0))
+
+
+## Material das paredes do andar cujo topo está na altura "topo" (o oitão continua a parede dele).
+static func _material_parede(c: Dictionary, topo: float) -> String:
+	for a in c.get("andares", []):
+		if absf(float(a.get("cota_m", 0)) + float(a.get("pe_direito_m", 3.0)) - topo) < 0.05:
+			for t in a.get("trechos", []):
+				var m := String(t.get("material_a", ""))
+				if m != "":
+					return m
+	return "parede"
+
+
 ## Alturas de um andar: onde as paredes começam (base), o pé-direito e onde a parede cheia para (topo).
 class Limites:
 	var base: float

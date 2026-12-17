@@ -391,9 +391,9 @@ func _atualizar() -> void:
 			quem = "como " + _nome_token(editor.ver_como)
 		var segue := "segue o token escolhido" if editor.ferramenta_ativa() is FerramentaJogo and editor.ferramenta_ativa().seguir_visao else "fixa no mestre"
 		linhas.append("Visão: %s (%s · F troca)" % [quem, segue])
-		linhas.append("Jogar: abrir porta e andar não entram no Desfazer nem no arquivo")
+		linhas.append("Jogar: abrir porta e andar não entram no Desfazer nem no arquivo · C recorte %s" % ("ligado" if editor.recorte else "desligado"))
 	else:
-		linhas.append("Shift 15° · Alt livre · G grade · PageUp/PageDown andar · Ctrl+Z/Y · Ctrl+S")
+		linhas.append("Shift 15° · Alt livre · G grade · PageUp/PageDown andar · C recorte %s · Ctrl+Z/Y · Ctrl+S" % ("ligado" if editor.recorte else "desligado"))
 	_status.text = "\n".join(linhas)
 
 

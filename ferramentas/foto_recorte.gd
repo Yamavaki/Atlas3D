@@ -30,8 +30,35 @@ func _initialize() -> void:
 	fj.escolhido = id
 	await _foto(cam, Vector3(3.5, 0.0, 4.5), 200.0, 38.0, 13.0, prefixo + "_com.png")
 	await _foto(cam, Vector3(3.5, 1.0, 4.5), 200.0, 20.0, 10.0, prefixo + "_com_baixo.png")
+	# mestre sem token: o recorte segue o centro da câmera
+	fj.escolhido = ""
+	ed.ver_como_token("")
+	ed.trocar_modo("parede")
+	await _foto(cam, Vector3(3.5, 0.0, 4.5), 200.0, 30.0, 12.0, prefixo + "_mestre.png")
+	ed.trocar_modo("jogar")
+	fj.escolhido = id
+	# clicar num degrau da escada reta: sobe por ela
+	cam.centralizar(Vector3(1.5, 0.0, 5.0))
+	cam.giro = 200.0
+	cam.inclinacao = 45.0
+	cam.distancia = 12.0
+	cam._atualizar(1.0)
+	await process_frame
+	var c3d := root.get_viewport().get_camera_3d()
+	var degrau := c3d.unproject_position(Vector3(0.65, 1.3, 5.2))
+	var alvo := fj.alvo_escada(degrau)
+	print("escada debaixo do mouse: ", alvo)
+	if not alvo.is_empty():
+		print("subiu: ", fj.andar_ate(alvo.casa, alvo.cota))
+		for i in 60:
+			await process_frame
+		await _foto(cam, Vector3(1.5, 3.0, 4.0), 200.0, 40.0, 12.0, prefixo + "_subiu.png")
+		print("token: ", ed.estado.tokens[id])
 	ed.estado.abrir_porta("b1", true)
 	ed._bloqueios = null
+	fj.andar_ate(Vector2i(3, 4), 0.0)
+	for i in 30:
+		await process_frame
 	fj.andar_ate(Vector2i(3, -3), 0.0)
 	for i in 40:
 		await process_frame

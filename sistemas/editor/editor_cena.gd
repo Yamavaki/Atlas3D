@@ -44,6 +44,7 @@ var modo := "parede"
 var ferramentas: Array = []  ## as ferramentas se registram aqui (FerramentaBase._ready)
 var estado: EstadoMesa  ## a partida: portas abertas e onde cada token está
 var ver_como := ""  ## "" = mestre (vê tudo); id de token = vê só o que esse token vê
+var recorte := true  ## C: a parede na frente do foco (token ou centro da câmera) fica baixa
 
 var _bloqueios: Bloqueios
 var _de_fora := false  ## aplicando algo que veio da rede: não mandar de volta
@@ -413,6 +414,11 @@ func _input(e: InputEvent) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	var k := e as InputEventKey
 	if k == null or not k.pressed or k.echo or k.ctrl_pressed or k.meta_pressed or k.alt_pressed:
+		return
+	if k.physical_keycode == KEY_C:
+		recorte = not recorte
+		ferramenta_mudou.emit()
+		get_viewport().set_input_as_handled()
 		return
 	if k.physical_keycode == KEY_ESCAPE:
 		cancelar.emit()

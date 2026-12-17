@@ -1,0 +1,237 @@
+extends TesteBase
+## Etapa 5, parte 3: telhado (alas convexas, a mais alta vence), oitões, perfis e telhado automático.
+
+
+func _ala(contorno: Array, extra := {}) -> Dictionary:
+	var a := {"id": "l%d" % randi(), "contorno": contorno, "base_m": 3.0, "tipo": "quatro", "inclinacao_graus": 45.0, "beiral_m": 0.0}
+	a.merge(extra, true)
+	return a
+
+
+func _ret(x0: float, z0: float, x1: float, z1: float) -> Array:
+	return [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]
+
+
+func _area(pecas: Array) -> float:
+	var s := 0.0
+	for pc in pecas:
+		s += absf(Vetor2D.area(pc.poli))
+	return s
+
+
+## Área da união dos contornos com beiral (o que o telhado tem que cobrir sem buraco nem sobra).
+func _area_uniao(alas: Array) -> float:
+	var polis: Array = []
+	for A in alas:
+		var atual: PackedVector2Array = A.E
+		var resto: Array = []
+		for P in polis:
+			var m := Geometry2D.merge_polygons(atual, P)
+			if m.size() == 1:
+				atual = m[0]
+			else:
+				resto.append(P)
+		resto.append(atual)
+		polis = resto
+	var s := 0.0
+	for P in polis:
+		s += absf(Vetor2D.area(P))
+	return s
+
+
+func teste_quatro_aguas_num_retangulo() -> void:
+	var t := {"alas": [_ala(_ret(0, 0, 10, 6))]}
+	var pc := Telhado.pecas(t)
+	igual(pc.size(), 4, "quatro panos")
+	perto(_area(pc), 60.0, 1e-3, "cobre a casa inteira")
+	perto(Telhado.altura_em(pc, Vector2(5, 3)), 6.0, 1e-3, "cumeeira 3 m acima da base (45°, meia largura 3)")
+	perto(Telhado.altura_em(pc, Vector2(5, 0.001)), 3.0, 0.01, "na beira fica na base")
+	perto(Telhado.altura_em(pc, Vector2(1, 3)), 4.0, 1e-3, "espigão: 1 m da ponta = 1 m de altura")
+	verdade(is_nan(Telhado.altura_em(pc, Vector2(20, 3))), "fora do telhado: sem altura")
+	igual(Telhado.oitoes(Telhado.alas_de(t)).size(), 0, "quatro águas não tem oitão")
+	# com beiral: passa da parede e continua descendo
+	var tb := {"alas": [_ala(_ret(0, 0, 10, 6), {"beiral_m": 0.5})]}
+	var pb := Telhado.pecas(tb)
+	perto(_area(pb), 11.0 * 7.0, 1e-3, "beiral de 0,5 m em volta")
+	perto(Telhado.altura_em(pb, Vector2(5, -0.45)), 2.55, 0.01, "beiral desce abaixo da base")
+
+
+func teste_duas_aguas_tem_oitoes() -> void:
+	var t := {"alas": [_ala(_ret(0, 0, 10, 6), {"tipo": "duas", "beiral_m": 0.3})]}
+	var alas := Telhado.alas_de(t)
+	var pc := Telhado.visiveis(alas)
+	igual(pc.size(), 2, "dois panos")
+	perto(Telhado.altura_em(pc, Vector2(0.5, 3)), 6.0, 1e-3, "cumeeira vai até a ponta (oitão)")
+	var oi := Telhado.oitoes(alas)
+	igual(oi.size(), 2, "dois oitões nos lados curtos")
+	for o in oi:
+		perto(absf((o.b - o.a).length()), 6.0, 1e-3, "oitão no lado de 6 m")
+		var hmax := 0.0
+		for trecho in o.fora:
+			hmax = maxf(hmax, maxf(trecho.h0, trecho.h1))
+		perto(hmax, 6.0, 0.01, "oitão sobe até a cumeeira")
+	perto(_area(pc), 10.6 * 6.6, 1e-3, "beiral de empena também")
+
+
+func teste_L_sem_buraco_nem_sobra() -> void:
+	# ala principal 10 x 6 e ala do L 4 x 10 que entra até o outro lado da principal
+	var t := {"alas": [_ala(_ret(0, 0, 10, 6), {"beiral_m": 0.4}), _ala(_ret(0, 0, 4, 12), {"beiral_m": 0.4})]}
+	var alas := Telhado.alas_de(t)
+	var pc := Telhado.visiveis(alas)
+	perto(_area(pc), _area_uniao(alas), 0.01, "a soma dos panos é a área da união (nada sobra, nada falta)")
+	# em cada ponto vale a mais alta
+	for p in [Vector2(2, 3), Vector2(5, 3), Vector2(2, 9), Vector2(3.5, 5.5), Vector2(8, 1)]:
+		var h0 := NAN
+		for A in alas:
+			var h := Telhado.altura_em(Telhado.visiveis([A]), p)
+			if not is_nan(h):
+				h0 = h if is_nan(h0) else maxf(h0, h)
+		perto(Telhado.altura_em(pc, p), h0, 1e-3, "a mais alta vence em %s" % p)
+	# nenhum pano abaixo do beiral
+	for x in pc:
+		for p in x.poli:
+			verdade(Telhado.altura_plano(x.plano, p) >= 3.0 - 0.4 - 1e-3, "nada abaixo do beiral")
+
+
+func teste_larguras_diferentes_e_empate() -> void:
+	# ala estreita (4 m) entrando numa larga (8 m): a cumeeira baixa morre no pano da larga
+	var t := {"alas": [_ala(_ret(0, 0, 12, 8)), _ala(_ret(4, 0, 8, 14))]}
+	var alas := Telhado.alas_de(t)
+	var pc := Telhado.visiveis(alas)
+	perto(_area(pc), _area_uniao(alas), 0.01, "sem buraco")
+	perto(Telhado.altura_em(pc, Vector2(6, 11)), 5.0, 1e-3, "cumeeira da estreita: 2 m")
+	perto(Telhado.altura_em(pc, Vector2(6, 4)), 7.0, 1e-3, "dentro da larga vale a larga (4 m)")
+	# duas alas iguais lado a lado no mesmo plano: a primeira fica com o empate
+	var t2 := {"alas": [_ala(_ret(0, 0, 10, 6), {"tipo": "duas"}), _ala(_ret(0, 0, 10, 6), {"tipo": "duas"})]}
+	var p2 := Telhado.pecas(t2)
+	perto(_area(p2), 60.0, 1e-3, "sem pano dobrado")
+	verdade(p2.all(func(x): return int(x.ala) == 0), "nada da segunda ala aparece")
+
+
+func teste_patio_e_U() -> void:
+	# pátio: quatro alas em volta de um buraco
+	var t := {"alas": [_ala(_ret(0, 0, 12, 3)), _ala(_ret(0, 9, 12, 12)), _ala(_ret(0, 0, 3, 12)), _ala(_ret(9, 0, 12, 12))]}
+	var alas := Telhado.alas_de(t)
+	var pc := Telhado.visiveis(alas)
+	perto(_area(pc), 144.0 - 36.0, 0.01, "cobre tudo menos o pátio")
+	verdade(is_nan(Telhado.altura_em(pc, Vector2(6, 6))), "o pátio fica aberto")
+	perto(Telhado.altura_em(pc, Vector2(1.5, 1.5)), 4.5, 1e-3, "canto: cumeeiras se cruzam")
+
+
+func teste_cone_cupula_mansarda_e_topo_plano() -> void:
+	var oito: Array = []
+	for i in 8:
+		var ang := TAU * i / 8.0
+		oito.append([5 + 3 * cos(ang), 5 + 3 * sin(ang)])
+	var cone := Telhado.pecas({"alas": [_ala(oito, {"tipo": "cone", "inclinacao_graus": 70.0})]})
+	igual(cone.size(), 8, "cone de 8 lados = 8 panos")
+	var apotema := 3.0 * cos(PI / 8.0)
+	perto(Telhado.altura_em(cone, Vector2(5, 5)), 3.0 + apotema * tan(deg_to_rad(70.0)), 0.01, "ponta do cone")
+	var cup := Telhado.pecas({"alas": [_ala(oito, {"tipo": "cupula"})]}, 6)
+	igual(cup.size(), 8 * 6, "cúpula: 6 faixas por lado")
+	perto(Telhado.altura_em(cup, Vector2(5, 5)), 3.0 + apotema, 0.01, "cúpula: meia esfera (altura = raio)")
+	var man := Telhado.pecas({"alas": [_ala(_ret(0, 0, 10, 10), {"tipo": "mansarda", "inclinacao_graus": 70.0})]})
+	igual(man.size(), 8, "mansarda: 2 trechos em cada um dos 4 lados")
+	var db := 5.0 * 0.35
+	perto(Telhado.altura_em(man, Vector2(5, db)), 3.0 + db * tan(deg_to_rad(70.0)), 0.01, "quebra da mansarda")
+	verdade(Telhado.altura_em(man, Vector2(5, 5)) < 3.0 + 5.0 * tan(deg_to_rad(70.0)), "o topo é mais baixo que se fosse todo íngreme")
+	var corte := Telhado.pecas({"alas": [_ala(_ret(0, 0, 10, 10), {"altura_max_m": 2.0})]})
+	perto(Telhado.altura_em(corte, Vector2(5, 5)), 5.0, 1e-3, "altura máxima: topo plano")
+	perto(Telhado.topo(corte), 5.0, 1e-3, "nada passa da altura máxima")
+	var pl := Telhado.pecas({"alas": [_ala(_ret(0, 0, 4, 4), {"tipo": "plano"})]})
+	perto(Telhado.altura_em(pl, Vector2(2, 2)), 3.0 + Telhado.PLANO_ALTURA, 1e-3, "plano = laje em cima da parede")
+	var meia := Telhado.pecas({"alas": [_ala(_ret(0, 0, 6, 3), {"tipo": "meia", "lado": 0})]})
+	perto(Telhado.altura_em(meia, Vector2(3, 2.9)), 3.0 + 2.9, 0.01, "meia-água sobe do lado 0 até o outro")
+	igual(Telhado.oitoes(Telhado.alas_de({"alas": [_ala(_ret(0, 0, 6, 3), {"tipo": "meia", "lado": 0})]})).size(), 3, "meia-água: 3 lados fechados")
+
+
+# ------------------------------------------------------------------ automático
+func _casa(retangulos: Array, pe := 3.0) -> Dictionary:
+	var dados := Receita.nova("T", 1.0)
+	var h := Historico.new(dados)
+	var cam: Array = []
+	for r in retangulos:
+		var res := EdicaoParedes.sala(dados, cam, Vector2(r[0], r[1]), Vector2(r[2], r[3]))
+		h.exec(res.ops, res.nome)
+		if cam.is_empty():
+			cam = res.andar
+	if absf(pe - 3.0) > 0.01:
+		h.exec(EdicaoAndares.mudar(dados, cam, {"pe_direito_m": pe}).ops, "pe")
+	return {"dados": dados, "h": h, "cam": cam}
+
+
+func _auto(retangulos: Array, descobertos := []) -> Dictionary:
+	var k := _casa(retangulos)
+	for p in descobertos:
+		var rd := EdicaoTelhado.alternar_descoberto(k.dados, k.cam, p)
+		k.h.exec(rd.ops, rd.nome)
+	var r := EdicaoTelhado.automatico(k.dados, k.cam, {"beiral_m": 0.0})
+	k.h.exec(r.ops, r.nome)
+	var c: Dictionary = Receita.resolver(k.dados, k.cam.slice(0, 2))
+	k["c"] = c
+	k["alas"] = c.telhados[0].alas if c.has("telhados") else []
+	return k
+
+
+func teste_automatico_L_T_U_cruz_e_patio() -> void:
+	var L := _auto([[0, 0, 10, 6], [0, 6, 4, 12]])
+	igual(L.alas.size(), 2, "L: duas alas")
+	var cobre := func(alas: Array) -> float:
+		return _area(Telhado.pecas({"alas": alas}))
+	# as alas se cruzam: a do L entra na principal até o outro lado
+	var maior := 0.0
+	for a in L.alas:
+		var cx := Vetor2D.caixa(EdicaoTelhado._poli(a.contorno))
+		maior = maxf(maior, cx.size.y)
+	perto(maior, 12.0 + 0.2, 0.01, "ala do L esticada até a outra ponta (12 m + parede)")
+	perto(cobre.call(L.alas), 10.2 * 6.2 + 4.2 * 6.0, 0.05, "L coberto inteiro")
+	perto(float(L.alas[0].base_m), 3.0, 1e-6, "apoiado no topo das paredes")
+	var T := _auto([[0, 0, 12, 4], [4, 4, 8, 10]])
+	igual(T.alas.size(), 2, "T: duas alas")
+	var U := _auto([[0, 0, 12, 4], [0, 4, 4, 10], [8, 4, 12, 10]])
+	igual(U.alas.size(), 3, "U: três alas")
+	var cruz := _auto([[4, 0, 8, 4], [0, 4, 12, 8], [4, 8, 8, 12]])
+	igual(cruz.alas.size(), 2, "cruz: duas alas")
+	var fechado := _auto([[0, 0, 12, 3], [0, 9, 12, 12], [0, 3, 3, 9], [9, 3, 12, 9]])
+	igual(fechado.alas.size(), 1, "pátio sem marcar: o miolo fechado conta como cômodo")
+	var patio := _auto([[0, 0, 12, 3], [0, 9, 12, 12], [0, 3, 3, 9], [9, 3, 12, 9]], [Vector2(6, 6)])
+	igual(patio.alas.size(), 4, "pátio: quatro alas")
+	verdade(is_nan(Telhado.altura_em(Telhado.pecas({"alas": patio.alas}), Vector2(6, 6))), "pátio sem telhado")
+	# desfazer tira o telhado
+	patio.h.desfazer()
+	verdade(not Receita.resolver(patio.dados, patio.cam.slice(0, 2)).has("telhados"), "desfazer tira o telhado")
+	igual(Receita.validar(L.dados).erros.size(), 0, "receita válida com telhado")
+
+
+func teste_automatico_planta_torta_e_casa_de_dois_andares() -> void:
+	var girada := _casa([[0, 0, 6, 4]])
+	var c: Dictionary = Receita.resolver(girada.dados, girada.cam.slice(0, 2))
+	# gira a planta 30° dentro da construção: continua um retângulo (uma ala só)
+	var A: Dictionary = c.andares[0]
+	for n in A.nos:
+		var v := Vector2(float(n.p[0]), float(n.p[1])).rotated(deg_to_rad(30))
+		n.p = [v.x, v.y]
+	var alas := EdicaoTelhado.alas_automaticas(c)
+	igual(alas.size(), 1, "retângulo girado: uma ala")
+	# sobrado: o telhado vai em cima do andar de cima, sem cobrir a varanda
+	var Sob := preload("res://testes/apoio/sobrado.gd")
+	var s := Sob.montar()
+	var ra := EdicaoTelhado.automatico(s.dados, s.terreo)
+	s.h.exec(ra.ops, ra.nome)
+	var cs: Dictionary = Receita.resolver(s.dados, s.terreo.slice(0, 2))
+	igual(cs.telhados[0].alas.size(), 1, "sobrado: uma ala")
+	perto(float(cs.telhados[0].alas[0].base_m), 6.0, 1e-6, "em cima do segundo andar")
+	var pc := Telhado.pecas(cs.telhados[0])
+	verdade(is_nan(Telhado.altura_em(pc, Vector2(11.5, 2))), "varanda (guarda-corpo) sem telhado")
+	verdade(not is_nan(Telhado.altura_em(pc, Vector2(3, 5.5))), "mezanino fica coberto")
+	# casa com ala térrea: o térreo que sobra ganha telhado mais baixo
+	var k := _casa([[0, 0, 6, 6], [6, 0, 10, 6]])
+	var rn := EdicaoAndares.novo(k.dados, k.cam, false)
+	k.h.exec(rn.ops, rn.nome)
+	k.h.exec(EdicaoParedes.sala(k.dados, rn.andar, Vector2(0, 0), Vector2(6, 6)).ops, "sala")
+	var al := EdicaoTelhado.alas_automaticas(Receita.resolver(k.dados, k.cam.slice(0, 2)))
+	igual(al.size(), 2, "um telhado alto e um baixo")
+	perto(float(al[0].base_m), 6.0, 1e-6, "o alto primeiro")
+	perto(float(al[1].base_m), 3.0, 1e-6, "o baixo em cima do térreo")
+	var cx := Vetor2D.caixa(EdicaoTelhado._poli(al[1].contorno))
+	verdade(cx.position.x > 5.0, "o baixo só na parte sem andar em cima")
