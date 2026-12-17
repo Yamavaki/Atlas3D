@@ -18,7 +18,9 @@ const PERFIL_BAIXO := {"guarda_corpo": "guarda_corpo", "ameia": "guarda_corpo"}
 const SOBRA := 0.002  ## a parede passa 2 mm do nó: fecha os cantos contra erro de arredondamento
 const CELULA := 4.0  ## tamanho do balde do índice espacial (m)
 
-## [{a: Vector2, b: Vector2, tipo, id (trecho ou abertura), bloqueia: int, cota: float}]
+## [{a: Vector2, b: Vector2, tipo, id (trecho ou abertura), bloqueia: int, cota: float, y0, y1: float}]
+## y0 e y1: de que altura a que altura (m, mundo) a peça vai. so_3d = pedaço que só a visão 3D usa
+## (parede em cima da porta, embaixo da janela): as perguntas 2D por andar não olham para ele.
 var segmentos: Array = []
 ## Escadas: [{id, pe: Vector2, cota_pe, topo: Vector2, cota_topo, comp (m)}] (mundo). O caminho pula do pé ao topo.
 var ligacoes: Array = []
@@ -118,6 +120,7 @@ func _escadas(c: Dictionary, a: Dictionary, xf: Transform2D, base_y: float) -> v
 		var L := EdicaoEscadas.linha(esc)
 		var meia := float(esc.get("largura_m", EdicaoEscadas.LARGURA)) * 0.5
 		var caracol := String(esc.get("tipo", "linha")) == "caracol"
+		_altura = Vector2(cota, cota + alt)
 		var u0 := (L[1] - L[0]).normalized() if L.size() >= 2 else Vector2.RIGHT
 		var pe_a := L[0] - Vector2(-u0.y, u0.x) * meia
 		var pe_b := L[0] + Vector2(-u0.y, u0.x) * meia
@@ -134,6 +137,7 @@ func _escadas(c: Dictionary, a: Dictionary, xf: Transform2D, base_y: float) -> v
 
 func _andar(a: Dictionary, xf: Transform2D, cota: float, portas_abertas: Dictionary) -> void:
 	var nos := Planta.pontos(a)
+	var pe := float(a.get("pe_direito_m", EdicaoAndares.PE_DIREITO))
 	var por_trecho := {}
 	for ab in a.get("aberturas", []):
 		var tid := String(ab.get("trecho", ""))
@@ -153,6 +157,8 @@ func _andar(a: Dictionary, xf: Transform2D, cota: float, portas_abertas: Diction
 		var u := (p1 - p0) / comp
 		var id := String(t.get("id", ""))
 		var tipo_parede := String(PERFIL_BAIXO.get(String(t.get("perfil", "cheia")), "parede"))
+		var alt := EdicaoAndares.altura_trecho(t, pe)
+		_altura = Vector2(cota, cota + alt)
 		var furos: Array = por_trecho.get(id, []).duplicate()
 		furos.sort_custom(func(x, y): return float(x.get("d", 0)) < float(y.get("d", 0)))
 		var cursor := -SOBRA
@@ -167,17 +173,35 @@ func _andar(a: Dictionary, xf: Transform2D, cota: float, portas_abertas: Diction
 			if tipo == "porta":
 				var aberta: bool = portas_abertas.get(String(ab.id), String(ab.get("estado_inicial", "fechada")) == "aberta")
 				tipo = "porta_aberta" if aberta else "porta_fechada"
+			var y0 := cota + float(ab.get("peitoril_m", 0.0))
+			var y1 := minf(y0 + float(ab.get("altura_m", 2.1)), cota + alt)
+			_altura = Vector2(y0, y1)
 			_poe(p0 + u * s0, p0 + u * s1, tipo, String(ab.get("id", "")), cota)
+			# parede embaixo e em cima do buraco: só para a visão 3D
+			_altura = Vector2(cota, y0)
+			if y0 > cota + 0.01:
+				_poe(p0 + u * s0, p0 + u * s1, tipo_parede, id, cota, true)
+			_altura = Vector2(y1, cota + alt)
+			if y1 < cota + alt - 0.01:
+				_poe(p0 + u * s0, p0 + u * s1, tipo_parede, id, cota, true)
+			_altura = Vector2(cota, cota + alt)
 			cursor = s1 - SOBRA
 		_poe(p0 + u * cursor, p0 + u * (comp + SOBRA), tipo_parede, id, cota)
+	_altura = Vector2(cota, cota + pe)
 	for pil in a.get("pilares", []):
 		var P := EdicaoAndares.contorno_pilar(pil)
 		for i in P.size():
 			_poe(xf * P[i], xf * P[(i + 1) % P.size()], "pilar", String(pil.get("id", "")), cota)
 
 
-func _poe(a: Vector2, b: Vector2, tipo: String, id: String, cota: float) -> void:
-	var s := {"a": a, "b": b, "tipo": tipo, "id": id, "bloqueia": int(POR_TIPO.get(tipo, TUDO)), "cota": cota}
+var _altura := Vector2(0, 3)  ## y0, y1 da próxima peça (quem monta acerta antes de pôr)
+
+
+func _poe(a: Vector2, b: Vector2, tipo: String, id: String, cota: float, so_3d := false) -> void:
+	var s := {"a": a, "b": b, "tipo": tipo, "id": id, "bloqueia": int(POR_TIPO.get(tipo, TUDO)), "cota": cota,
+		"y0": _altura.x, "y1": _altura.y}
+	if so_3d:
+		s["so_3d"] = true
 	var i := segmentos.size()
 	segmentos.append(s)
 	for k in _baldes_de(a, b):
@@ -207,11 +231,46 @@ func o_que_barra(a: Vector2, b: Vector2, mascara := MOV, cota := 0.0) -> Diction
 				continue
 			vistos[i] = true
 			var s: Dictionary = segmentos[i]
-			if (s.bloqueia & mascara) == 0 or absf(s.cota - cota) > 0.5:
+			if (s.bloqueia & mascara) == 0 or absf(s.cota - cota) > 0.5 or s.has("so_3d"):
 				continue
 			if Geometry2D.segment_intersects_segment(a, b, s.a, s.b) != null:
 				return s
 	return {}
+
+
+## Linha de visão em 3D (de olho a olho, em andares diferentes ou de fora para dentro): a reta de a até b
+## passa por alguma parede, pilar, porta fechada (na altura certa) ou atravessa uma laje com piso?
+## Janela, guarda-corpo baixo e vão deixam ver; o vazio do mezanino e o buraco da escada também.
+## Primeiro passo para atacar de um andar no outro; o telhado entra aqui quando existir.
+func cruza_3d(a: Vector3, b: Vector3, mascara := VISAO) -> bool:
+	var a2 := Vector2(a.x, a.z)
+	var b2 := Vector2(b.x, b.z)
+	var comp := a2.distance_to(b2)
+	var vistos := {}
+	for k in _baldes_de(a2, b2):
+		for i in _baldes.get(k, []):
+			if vistos.has(i):
+				continue
+			vistos[i] = true
+			var s: Dictionary = segmentos[i]
+			if (s.bloqueia & mascara) == 0:
+				continue
+			var p = Geometry2D.segment_intersects_segment(a2, b2, s.a, s.b)
+			if p == null:
+				continue
+			var t: float = a2.distance_to(p) / comp if comp > 1e-6 else 0.0
+			var h := lerpf(a.y, b.y, t)
+			if h >= float(s.get("y0", s.cota)) - 1e-3 and h <= float(s.get("y1", s.cota + 3.0)) + 1e-3:
+				return true
+	# lajes: a reta passa pela altura de um andar de cima num lugar onde há piso
+	for k in _pisos:
+		var y := float(k) / 10.0
+		if (a.y - y) * (b.y - y) >= 0.0:
+			continue
+		var t := (y - a.y) / (b.y - a.y)
+		if tem_piso(a2.lerp(b2, t), y):
+			return true
+	return false
 
 
 func cruza(a: Vector2, b: Vector2, mascara := MOV, cota := 0.0) -> bool:
@@ -228,6 +287,6 @@ func perto(caixa: Rect2, mascara := VISAO, cota := 0.0) -> Array:
 				continue
 			vistos[i] = true
 			var s: Dictionary = segmentos[i]
-			if (s.bloqueia & mascara) != 0 and absf(s.cota - cota) <= 0.5:
+			if (s.bloqueia & mascara) != 0 and absf(s.cota - cota) <= 0.5 and not s.has("so_3d"):
 				saida.append(s)
 	return saida

@@ -213,6 +213,24 @@ func ir_para_cota(cota: float) -> bool:
 	return true
 
 
+## O corte vale só para uma casa: no Jogar, a casa onde está o token que se vê (fora de casa: nenhuma,
+## todas aparecem inteiras); no resto, a casa que se edita, no andar ativo.
+func _atualizar_corte() -> void:
+	if construtor == null:
+		return
+	var novos := {}
+	if historico != null:
+		if modo == "jogar" and ver_como != "" and estado and estado.tokens.has(ver_como):
+			var tk: Dictionary = estado.tokens[ver_como]
+			var cid := EdicaoAndares.construcao_em(dados, grade.centro(tk.casa, int(tk.tamanho)))
+			if cid != "":
+				novos[cid] = float(tk.cota)
+		elif andar.size() >= 4:
+			novos[String(andar[1])] = _altura
+	construtor.corte_m = INF
+	construtor.cortes = novos
+
+
 func _atualizar_andar() -> void:
 	var h := 0.0
 	if historico != null and andar.size() >= 4:
@@ -221,8 +239,7 @@ func _atualizar_andar() -> void:
 		if typeof(c) == TYPE_DICTIONARY and typeof(a) == TYPE_DICTIONARY:
 			h = float(c.get("pos", [0, 0, 0])[1]) + float(a.get("cota_m", 0))
 	_altura = h
-	if construtor:
-		construtor.corte_m = h if historico != null and andar.size() >= 4 else INF
+	_atualizar_corte()
 	if camera:
 		camera.mudar_altura(h)
 	andar_mudou.emit()
@@ -259,6 +276,7 @@ func trocar_modo(novo: String) -> void:
 		return
 	cancelar.emit()
 	modo = novo
+	_atualizar_corte()
 	modo_mudou.emit(modo)
 	ferramenta_mudou.emit()
 
@@ -299,6 +317,8 @@ func _ao_mudar(lote: Dictionary, sentido: int) -> void:
 func _ao_mudar_estado(o_que: String, id: String) -> void:
 	if o_que == "porta":
 		_bloqueios = null
+	elif o_que == "token" and id == ver_como:
+		_atualizar_corte()  # entrou ou saiu de casa, subiu ou desceu
 	if sala and not _de_fora:
 		if o_que == "porta":
 			sala.enviar({"t": "porta", "id": id, "aberta": estado.porta_aberta(id)})
@@ -347,6 +367,7 @@ func ver_como_token(id: String) -> void:
 		id = ""
 	if id != ver_como:
 		ver_como = id
+		_atualizar_corte()
 		visao_mudou.emit()
 		ferramenta_mudou.emit()
 

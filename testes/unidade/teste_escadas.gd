@@ -162,6 +162,21 @@ func teste_token_sobe_pelo_modo_jogar() -> void:
 	verdade(cm.token_no(id).visible, "token aparece no andar de cima")
 	verdade(fj.andar_ate(Vector2i(3, 6), 0.0), "e desce de volta")
 	perto(ed.altura_ativa(), 0.0, 1e-6, "vista desce junto")
+	# dentro de casa no térreo: o andar de cima sai da tela, mas continua fazendo sombra do sol
+	igual(cm.andares_visiveis().size(), 1, "dentro de casa: só o térreo aparece")
+	var cima: Node3D = cm.find_child("Andar_%s" % s.cima[3], true, false)
+	var so_sombra := 0
+	for g in cima.find_children("*", "GeometryInstance3D", true, false):
+		if (g as GeometryInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+			so_sombra += 1
+	verdade(so_sombra > 0, "andar de cima cortado ainda faz sombra (%d malhas só de sombra)" % so_sombra)
+	# saiu de casa pela porta da frente: a casa aparece inteira
+	ed.estado.abrir_porta("b1", true)
+	ed._bloqueios = null
+	verdade(fj.andar_ate(Vector2i(3, -2), 0.0), "sai pela porta da frente")
+	igual(cm.andares_visiveis().size(), 2, "de fora: todos os andares aparecem")
+	verdade(fj.andar_ate(Vector2i(3, 6), 0.0), "volta para dentro")
+	igual(cm.andares_visiveis().size(), 1, "dentro de novo: corte volta")
 	# escada pelo modo H: reta com dois cliques do painel (pedido direto)
 	ed.trocar_modo("escada")
 	var fa: FerramentaAndar = cena.get_node("Andar")
@@ -183,3 +198,22 @@ func _area_piso(no: Node) -> float:
 				if n[i].y > 0.9 and absf(v[i].y) < 1e-4:
 					area += (v[i + 1] - v[i]).cross(v[i + 2] - v[i]).length() * 0.5
 	return area
+
+
+func teste_visao_3d_entre_andares() -> void:
+	var s: Dictionary = Sobrado.montar()
+	var b := Bloqueios.da_receita(s.dados)
+	# da varanda (andar de cima) vê quem está longe no chão, por cima do guarda-corpo
+	verdade(Visao.ve_entre(b, Vector2(11, 2), 3.0, Vector2(20, 2), 0.0), "varanda vê o chão lá fora")
+	# do chão lá fora não se vê dentro do quarto de cima (parede e porta fechada)
+	verdade(not Visao.ve_entre(b, Vector2(20, 2), 0.0, Vector2(8, 2), 3.0), "não vê dentro do quarto fechado")
+	# do mezanino, junto do guarda-corpo, vê o salão lá embaixo pelo vazio
+	verdade(Visao.ve_entre(b, Vector2(3, 2.8), 3.0, Vector2(3, 6), 0.0), "mezanino vê o salão pelo vazio")
+	# do quarto de cima não se vê o cômodo de baixo: a laje está no meio
+	verdade(not Visao.ve_entre(b, Vector2(8, 2), 3.0, Vector2(8, 6), 0.0), "laje barra a visão")
+	# janela deixa ver (vidro); a parede embaixo dela não
+	verdade(Visao.ve_entre(b, Vector2(1, 5.5), 0.0, Vector2(-6, 5.5), 0.0), "pela janela do salão se vê lá fora")
+	verdade(not Visao.ve_entre(b, Vector2(1, 5.5), 0.0, Vector2(-6, 5.5), 0.0, 0.5), "agachado, abaixo do peitoril, não")
+	# as perguntas 2D por andar continuam iguais (o pedaço de parede embaixo da janela não fecha a janela)
+	verdade(not b.cruza(Vector2(1, 5.5), Vector2(-1, 5.5), Bloqueios.VISAO, 0.0), "2D: janela deixa ver")
+	verdade(b.cruza(Vector2(1, 5.5), Vector2(-1, 5.5), Bloqueios.MOV, 0.0), "2D: janela barra o movimento")

@@ -23,7 +23,7 @@ var grade: Grade = Grade.new()
 
 var _raiz: Node3D
 var _mats: Dictionary = {}
-var _mat_padrao: StandardMaterial3D
+var _mat_padrao: ShaderMaterial
 var _construcoes: Dictionary = {}  # id -> Node3D
 var _folhas: Dictionary = {}  # id da abertura -> Node3D (com um pivô por folha)
 var _tokens: Dictionary = {}  # id do token -> TokenEmPe
@@ -31,17 +31,24 @@ var _tochas: Array = []
 var _luz_pintada := false
 var _ja_montou := false
 
-## Corte de visão: altura (m, no mundo) do andar que se vê. Andares acima dela ficam escondidos,
-## com as portas e janelas deles. INF = tudo aparece. Esconder não refaz malha nenhuma.
+## Corte de visão: altura (m, no mundo) do andar que se vê. Andares acima dela somem da tela, com as
+## portas e janelas deles, mas continuam fazendo sombra (o sol não entra pelo andar de cima cortado).
+## INF = tudo aparece. Vale para as construções sem corte próprio em "cortes". Não refaz malha nenhuma.
 var corte_m := INF:
 	set(v):
 		if is_equal_approx(v, corte_m):
 			return
 		corte_m = v
-		for id in _construcoes:
-			_aplicar_corte(_construcoes[id])
-		for id in _tokens:
-			_corte_token(id)
+		_reaplicar_cortes()
+
+## Corte por construção: {id da construção: altura (m)}. Só a casa onde o token (ou o mestre) está
+## é cortada; de fora, as outras aparecem inteiras, com todos os andares.
+var cortes := {}:
+	set(v):
+		if v == cortes:
+			return
+		cortes = v
+		_reaplicar_cortes()
 
 ## Estado da partida (portas abertas, onde os tokens estão). Sem ele vale a receita (estado inicial).
 var estado: EstadoMesa:
@@ -97,6 +104,7 @@ func montar(receita_v2: Dictionary) -> void:
 
 	_aplicar_qualidade()
 	_mats = _criar_materiais(dados.get("materiais", {}))
+	focar(_foco_ponto, foco_ligado)  # materiais novos: o recorte continua como estava
 	var n_pecas := 0
 	for c in dados.get("construcoes", []):
 		n_pecas += _montar_construcao(c)
@@ -169,13 +177,44 @@ func _montar_construcao(c: Dictionary) -> int:
 	return r.pecas
 
 
+func _reaplicar_cortes() -> void:
+	for id in _construcoes:
+		_aplicar_corte(_construcoes[id])
+	for id in _tokens:
+		_corte_token(id)
+
+
+## Altura do corte de uma construção (a dela, senão o corte geral).
+func corte_de(id_construcao: String) -> float:
+	return float(cortes.get(id_construcao, corte_m))
+
+
 func _aplicar_corte(no: Node3D) -> void:
 	if not is_instance_valid(no):
 		return
+	var corte := corte_de(String(no.name))
 	for filho in no.get_children():
 		var andar := filho as Node3D
 		if andar and andar.name.begins_with("Andar_"):
-			andar.visible = no.position.y + andar.position.y <= corte_m + 0.01
+			var cortado := no.position.y + andar.position.y > corte + 0.01
+			andar.set_meta("cortado", cortado)
+			for g in andar.find_children("*", "GeometryInstance3D", true, false):
+				_so_sombra(g as GeometryInstance3D, cortado)
+
+
+## Cortado: some da tela, mas quem fazia sombra continua fazendo (só sombra). Volta como era.
+static func _so_sombra(g: GeometryInstance3D, cortado: bool) -> void:
+	if not g.has_meta("sombra"):
+		g.set_meta("sombra", g.cast_shadow)
+	var antes := g.get_meta("sombra") as GeometryInstance3D.ShadowCastingSetting
+	if not cortado:
+		g.cast_shadow = antes
+		g.visible = true
+	elif antes == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+		g.visible = false
+	else:
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		g.visible = true
 
 
 ## Andares que aparecem com o corte atual (para os testes e o painel): nomes dos nós.
@@ -185,7 +224,7 @@ func andares_visiveis() -> Array:
 		var no: Node3D = _construcoes[id]
 		if is_instance_valid(no):
 			for filho in no.get_children():
-				if filho.name.begins_with("Andar_") and (filho as Node3D).visible:
+				if filho.name.begins_with("Andar_") and not bool(filho.get_meta("cortado", false)):
 					saida.append("%s/%s" % [id, filho.name])
 	return saida
 
@@ -200,11 +239,9 @@ func _tirar_construcao(id: String) -> void:
 
 
 ## Material de quem não tem material definido na receita: cinza neutro.
-func _material_padrao() -> StandardMaterial3D:
+func _material_padrao() -> ShaderMaterial:
 	if _mat_padrao == null:
-		_mat_padrao = StandardMaterial3D.new()
-		_mat_padrao.albedo_color = Color(0.72, 0.7, 0.66)
-		_mat_padrao.roughness = 0.95
+		_mat_padrao = MaterialMesa.novo(null, Color(0.72, 0.7, 0.66), 2.0, null, 0.95)
 	return _mat_padrao
 
 
@@ -240,21 +277,28 @@ func _criar_materiais(defs: Dictionary) -> Dictionary:
 	for nome in defs:
 		var d: Dictionary = defs[nome]
 		var base: String = d.get("textura", "")
-		var m := StandardMaterial3D.new()
 		var arq_cor := base + String(ajustes().textura_cor)
-		if ResourceLoader.exists(arq_cor):
-			m.albedo_texture = load(arq_cor)
-		m.albedo_color = Color.from_string(d.get("tinta", "#ffffff"), Color.WHITE)
-		m.roughness = 0.9
-		m.uv1_triplanar = true
-		m.uv1_world_triplanar = true
-		m.uv1_scale = Vector3.ONE / float(d.get("metros_por_repeticao", 2.0))
-		if ajustes().normal and ResourceLoader.exists(base + "_normal.jpg"):
-			m.normal_enabled = true
-			m.normal_texture = load(base + "_normal.jpg")
-			m.normal_scale = 1.0
-		saida[nome] = m
+		var cor: Texture2D = load(arq_cor) if base != "" and ResourceLoader.exists(arq_cor) else null
+		var normal: Texture2D = null
+		if ajustes().normal and base != "" and ResourceLoader.exists(base + "_normal.jpg"):
+			normal = load(base + "_normal.jpg")
+		var tinta := Color.from_string(d.get("tinta", "#ffffff"), Color.WHITE)
+		saida[nome] = MaterialMesa.novo(cor, tinta, float(d.get("metros_por_repeticao", 2.0)), normal)
 	return saida
+
+
+## Recorte do foco (como no Baldur's Gate 3): o que está entre a câmera e "ponto" (mundo, no peito do
+## token) some em pontinhos perto dele na tela. ligado = false desliga. Muda só uniformes: não refaz nada.
+func focar(ponto: Vector3, ligado: bool) -> void:
+	for nome in _mats:
+		MaterialMesa.focar(_mats[nome], ponto, ligado)
+	MaterialMesa.focar(_material_padrao(), ponto, ligado)
+	foco_ligado = ligado
+	_foco_ponto = ponto
+
+
+var foco_ligado := false  ## o recorte do foco está ligado (para testes e painel)
+var _foco_ponto := Vector3.ZERO
 
 
 static func _vec3(a: Variant, padrao := Vector3.ZERO) -> Vector3:
@@ -377,11 +421,21 @@ func _pos_token(casa: Vector2i, tamanho: int, cota := 0.0) -> Vector3:
 	return Vector3(c.x, cota, c.y)
 
 
-## Token num andar acima do corte fica escondido (junto com o andar).
+## Token num andar acima do corte da casa em que ele está fica escondido (junto com o andar).
 func _corte_token(id: String) -> void:
 	var tk: Node3D = _tokens.get(id)
 	if is_instance_valid(tk) and estado and estado.tokens.has(id):
-		tk.visible = float(estado.tokens[id].cota) <= corte_m + 0.01
+		tk.visible = token_no_corte(id)
+
+
+## O token está abaixo do corte (da casa onde ele está; fora de casa, do corte geral)?
+func token_no_corte(id: String) -> bool:
+	if estado == null or not estado.tokens.has(id):
+		return true
+	var e: Dictionary = estado.tokens[id]
+	var casa := EdicaoAndares.construcao_em(dados, grade.centro(e.casa, int(e.tamanho)))
+	var corte := corte_de(casa) if casa != "" else corte_m
+	return float(e.cota) <= corte + 0.01
 
 
 ## A cota (m) do token no estado, ou 0.

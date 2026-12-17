@@ -72,3 +72,11 @@ static func ve(bl: Bloqueios, a: Vector2, b: Vector2, mascara := Bloqueios.VISAO
 ## O ponto está dentro do polígono (de visão ou de luz)?
 static func dentro(poli: PackedVector2Array, p: Vector2) -> bool:
 	return poli.size() >= 3 and Geometry2D.is_point_in_polygon(p, poli)
+
+
+## Um vê o outro? Olho a "olho" m acima do piso de cada um (andares diferentes, de fora para dentro).
+## Usa Bloqueios.cruza_3d. Serve para ataque e para "quem está à vista" entre andares.
+static func ve_entre(bl: Bloqueios, a: Vector2, cota_a: float, b: Vector2, cota_b: float, olho := 1.6) -> bool:
+	if bl == null:
+		return true
+	return not bl.cruza_3d(Vector3(a.x, cota_a + olho, a.y), Vector3(b.x, cota_b + olho, b.y))

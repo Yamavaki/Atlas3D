@@ -22,6 +22,7 @@ var _sujo := true
 var _luz_suja := true
 var _explorados := {}  ## cota*10 -> explorado guardado de cada andar
 var _andar_nevoa := 0
+var _foco_visto := Vector3.INF
 
 
 func _ready() -> void:
@@ -55,6 +56,24 @@ func marcar(luz := false) -> void:
 func _process(_d: float) -> void:
 	if _sujo:
 		refazer()
+	_acertar_foco()
+
+
+## Recorte do foco: vendo como um token (com a visão dele), o que fica na frente dele some em volta.
+## Segue o nó do token (anda junto durante a animação). O mestre sem token vê tudo normal.
+func _acertar_foco() -> void:
+	if construtor == null:
+		return
+	var no: Node3D = null
+	if editor and editor.modo == "jogar" and editor.ver_como != "":
+		no = construtor.token_no(editor.ver_como)
+	if no and no.is_visible_in_tree():
+		var p := no.global_position + Vector3(0, 1.0, 0)
+		if not construtor.foco_ligado or not p.is_equal_approx(_foco_visto):
+			construtor.focar(p, true)
+			_foco_visto = p
+	elif construtor.foco_ligado:
+		construtor.focar(Vector3.ZERO, false)
 
 
 ## Refaz névoa e luz agora (os testes chamam direto).
@@ -144,7 +163,7 @@ func _esconder_tokens(quem: String) -> void:
 		var no: Node3D = construtor.token_no(id)
 		if no == null:
 			continue
-		var no_corte := construtor.cota_token(id) <= construtor.corte_m + 0.01  # andar de cima cortado: some
+		var no_corte := construtor.token_no_corte(id)  # andar de cima cortado: some
 		if not com_nevoa or id == quem or not editor.estado.tokens.has(id):
 			no.visible = no_corte
 		else:

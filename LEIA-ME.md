@@ -28,6 +28,12 @@ personagens em pé sobre tokens (2.5D). Arquitetura: documento "Mesa 3D — arqu
   novo no último ponto (ou Enter). Caracol: clique no centro e depois no tamanho/começo. A escada sobe até o
   andar de cima e abre o buraco no piso dele; Delete (ou X) apaga. No Jogar, o token sobe e desce escadas
   sozinho pelo caminho e a vista acompanha o andar dele; cada andar guarda a sua névoa.
+  Corte por casa: com o token escolhido no Jogar, só a casa onde ele está é cortada na altura dele; de fora,
+  ele vê a casa inteira (todos os andares). O andar escondido pelo corte continua fazendo sombra (o sol não
+  entra no térreo pela laje de cima). A linha de visão entre andares é em 3D (Visao.ve_entre): quem está na
+  varanda vê e ataca quem está no pátio, mas a laje barra quem está embaixo dela.
+  Recorte (como no Baldur's Gate 3): no Jogar, vendo como um token, o que fica entre a câmera e ele se desfaz
+  em pontinhos em volta dele na tela (shader sistemas/mapa/material_mesa.gdshader; a sombra não muda).
 - Rede (prova): no painel, uma cópia aperta Hospedar e a outra Entrar (127.0.0.1). No Godot: Depurar >
   Personalizar instâncias de execução, 2 instâncias, argumentos `--hospedar` numa e `--entrar 127.0.0.1` na outra.
   Sem tela: `godot --headless --path . -s res://ferramentas/prova_rede.gd -- mestre` (e `-- jogador` em outro terminal).
@@ -46,6 +52,7 @@ personagens em pé sobre tokens (2.5D). Arquitetura: documento "Mesa 3D — arqu
 - Print da Etapa 3 (portas, janelas, token e caminho): `godot --path . -s res://ferramentas/foto_mesa.gd -- medio foto.png`
 - Print da Etapa 4 (névoa ou mestre): `godot --path . -s res://ferramentas/foto_visao.gd -- baixo foto.png token`
 - Print da Etapa 5 (sobrado por fora, térreo cortado, andar de cima, varanda): `godot --path . -s res://ferramentas/foto_andares.gd -- medio /tmp/andares`
+- Print do recorte e do corte por casa: `godot --path . -s res://ferramentas/foto_recorte.gd -- medio /tmp/recorte`
 
 ## Pastas
 

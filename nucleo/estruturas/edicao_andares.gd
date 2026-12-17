@@ -239,6 +239,19 @@ static func contorno_pilar(pil: Dictionary) -> PackedVector2Array:
 	return saida
 
 
+## Id da construção em cuja planta (algum andar, cômodo com ou sem piso) o ponto p (mundo) está, ou "".
+static func construcao_em(dados: Dictionary, p: Vector2) -> String:
+	for c in dados.get("construcoes", []):
+		var pos: Array = c.get("pos", [0, 0, 0])
+		var xf := Transform2D(-deg_to_rad(float(c.get("giro", 0))), Vector2(float(pos[0]), float(pos[2])))
+		var local := xf.affine_inverse() * p
+		for a in c.get("andares", []):
+			for q in Planta.do_andar(a).comodos:
+				if Geometry2D.is_point_in_polygon(local, q.contorno):
+					return String(c.get("id", ""))
+	return ""
+
+
 static func _vazio() -> Dictionary:
 	return {"ops": [], "nome": "", "andar": []}
 

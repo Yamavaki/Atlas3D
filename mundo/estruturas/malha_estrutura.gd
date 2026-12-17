@@ -62,7 +62,8 @@ static func construir(c: Dictionary, mats: Dictionary, pedaco_m: float, mat_padr
 					_borda_buraco(pisos, B, q.contorno, q.piso)
 			if not tem_cima:
 				_plano(tetos, q.contorno, q.furos, pe, false, q.teto)
-		pecas += pisos.montar(no_andar, "Piso", mats, mat_padrao, true, false)  # piso não faz sombra: está embaixo de tudo
+		# piso do chão não faz sombra (está embaixo de tudo); laje de andar de cima faz: é o teto de baixo
+		pecas += pisos.montar(no_andar, "Piso", mats, mat_padrao, true, de_cima)
 		# teto só no andar mais alto (embaixo de outro andar, o fundo da laje faz o papel dele).
 		# Fica pronto e escondido: a vista de cima não precisa dele.
 		tetos.montar(no_andar, "Teto", mats, mat_padrao, false)
