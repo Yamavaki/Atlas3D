@@ -65,10 +65,12 @@ func _ready() -> void:
 	_grade_outra = _numero(lg, 0.25, 10.0, 0.05, 1.5, " m")
 	_grade_outra.visible = false
 	_grade_outra.value_changed.connect(func(x): if not _mudando: editor.mudar_grade(x))
+	_grade_outra.get_line_edit().text_submitted.connect(func(_t): _grade_outra.get_line_edit().release_focus())
 
 	var le := _linha(v, "Espessura")
 	_espessura = _numero(le, 0.05, 1.5, 0.05, ferramenta.espessura_m, " m")
-	_espessura.value_changed.connect(func(x): ferramenta.espessura_m = x)
+	_espessura.value_changed.connect(func(x): if not _mudando: ferramenta.mudar_espessura(x))
+	_espessura.get_line_edit().text_submitted.connect(func(_t): _espessura.get_line_edit().release_focus())
 
 	var lc := _linha(v, "Encaixe")
 	_encaixe = CheckBox.new()
@@ -103,6 +105,7 @@ func _ready() -> void:
 	_status.add_theme_color_override("font_color", Color(0.85, 0.85, 0.85))
 	v.add_child(_status)
 
+	get_viewport().gui_release_focus.call_deferred()  # nada da interface começa com o teclado
 	editor.mudou.connect(_ao_mudar_receita)
 	ferramenta.mudou_estado.connect(_atualizar)
 	_ao_mudar_receita()
@@ -182,6 +185,8 @@ func _atualizar() -> void:
 		_grade.select(achou)
 	_grade_outra.visible = _grade.selected == GRADES.size() - 1
 	_grade_outra.set_value_no_signal(lado)
+	var esp_sel := ferramenta.espessura_selecionada()
+	_espessura.set_value_no_signal(esp_sel if esp_sel >= 0.0 else ferramenta.espessura_m)
 	_mudando = false
 	var h := editor.historico
 	_desfazer.disabled = not h.pode_desfazer()

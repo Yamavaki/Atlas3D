@@ -7,7 +7,8 @@ extends Node3D
 ##   Parede (P): clique, clique, clique... cada clique fecha uma parede. Clicar num canto que já existe
 ##               termina a linha. Esc ou clique direito (sem arrastar) também.
 ##   Sala (R):   aperte num canto e solte no canto oposto.
-##   Mover (V):  arraste um canto. Delete apaga a parede debaixo do mouse.
+##   Mover (V):  arraste um canto; clique numa parede para escolhê-la (o painel muda a espessura).
+##               Delete apaga a parede escolhida ou a que está debaixo do mouse.
 ##   Apagar (X): clique na parede.
 ##   Shift: ângulo de 15 em 15°.   Alt: sem encaixe.
 
@@ -29,6 +30,7 @@ var subdiv := 1  ## 1 = casa inteira, 2 = meia casa, 4 = quarto de casa
 var material_a := "parede"
 var material_b := "parede"
 var medida := ""  ## texto da medida atual (comprimento ou tamanho da sala)
+var selecionado := ""  ## parede escolhida no modo Mover (o painel muda a espessura dela)
 
 var _inicio: Variant = null  ## onde a parede (ou a sala) começou
 var _cursor := {}  ## resultado do Encaixe no mouse
@@ -82,6 +84,7 @@ func trocar_modo(novo: String) -> void:
 
 func cancelar() -> void:
 	_inicio = null
+	selecionado = ""
 	_soltar_arrasto(false)
 	_refazer_previa()
 
@@ -93,7 +96,9 @@ func dica() -> String:
 		"sala":
 			return "Aperte num canto e solte no canto oposto"
 		"mover":
-			return "Arraste um canto. Delete apaga a parede debaixo do mouse"
+			if selecionado != "":
+				return "Parede escolhida: mude a espessura no painel, Delete apaga, Esc solta"
+			return "Arraste um canto ou clique numa parede para escolher"
 		"apagar":
 			return "Clique na parede para apagar"
 	return ""
@@ -108,6 +113,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		_ao_mover()
 	elif e is InputEventMouseButton:
 		_mouse = e.position
+		if e.pressed:
+			get_viewport().gui_release_focus()  # clicou no mapa: o teclado volta para as ferramentas
 		if e.button_index == MOUSE_BUTTON_LEFT:
 			if e.pressed:
 				_ao_apertar()
@@ -188,6 +195,8 @@ func _ao_apertar() -> void:
 				_arrasto = _sob.id
 				_arrasto_de = _sob.p
 				_arrasto_vivo = _sob.p
+			else:
+				selecionado = String(_sob.get("trecho", ""))
 		"apagar":
 			_apagar_sob_mouse()
 	_ao_mover()
@@ -207,9 +216,31 @@ func _ao_soltar() -> void:
 
 
 func _apagar_sob_mouse() -> void:
-	if _sob.has("trecho"):
-		editor.aplicar(EdicaoParedes.apagar(editor.dados, editor.andar, _sob.trecho))
+	var alvo := String(_sob.get("trecho", ""))
+	if alvo == "" and modo == "mover":
+		alvo = selecionado
+	if alvo != "":
+		editor.aplicar(EdicaoParedes.apagar(editor.dados, editor.andar, alvo))
 		_sob = {}
+		if alvo == selecionado:
+			selecionado = ""
+
+
+## Espessura da parede escolhida, ou -1 se nenhuma.
+func espessura_selecionada() -> float:
+	for t in _andar().get("trechos", []):
+		if String(t.id) == selecionado:
+			return float(t.get("espessura_m", EdicaoParedes.PADRAO.espessura_m))
+	return -1.0
+
+
+## Muda a espessura: da parede escolhida (vira um passo do histórico) e das próximas.
+func mudar_espessura(x: float) -> void:
+	espessura_m = x
+	if selecionado != "" and espessura_selecionada() >= 0.0 and not is_equal_approx(espessura_selecionada(), x):
+		var r := EdicaoParedes.mudar_trecho(editor.dados, editor.andar, selecionado, {"espessura_m": snappedf(x, 0.001)})
+		r["junta"] = "espessura:" + selecionado
+		editor.aplicar(r)
 
 
 # ------------------------------------------------------------------ arrastar canto
@@ -335,16 +366,21 @@ func _refazer_previa() -> void:
 			var z := absf(c.y - a.y)
 			medida = "%s × %s m  ·  %s × %s casas" % [_num(w), _num(z), _num(w / lado), _num(z / lado)]
 			_rotular((a + c) * 0.5, medida)
+	var marcar: Array = []
 	if _sob.has("trecho"):
+		marcar.append([_sob.trecho, CORES.apagar if modo == "apagar" else CORES.trecho])
+	if selecionado != "":
+		marcar.append([selecionado, CORES.angulo])
+	for par in marcar:
 		var A := _andar()
 		var nos := Planta.pontos(A)
 		for t in A.get("trechos", []):
-			if String(t.id) == _sob.trecho:
+			if String(t.id) == par[0]:
 				var p0: Vector2 = nos[String(t.de)]
 				var p1: Vector2 = nos[String(t.para)]
 				var v := (p1 - p0).normalized()
 				var n := Vector2(-v.y, v.x) * float(t.get("espessura_m", 0.2)) * 0.5
-				var cor: Color = CORES.apagar if modo == "apagar" or modo == "mover" else CORES.trecho
+				var cor: Color = par[1]
 				_contorno(PackedVector2Array([p0 + n, p1 + n, p1 - n, p0 - n]), cor)
 				tem = true
 	if _sob.has("p"):

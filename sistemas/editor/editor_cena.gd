@@ -65,7 +65,7 @@ static func receita_nova() -> Dictionary:
 func aplicar(r: Dictionary) -> bool:
 	if historico == null or r.is_empty() or r.get("ops", []).is_empty():
 		return false
-	var lote := historico.exec(r.ops, String(r.get("nome", "")))
+	var lote := historico.exec(r.ops, String(r.get("nome", "")), String(r.get("junta", "")))
 	if lote.is_empty():
 		return false
 	if not r.get("andar", []).is_empty():
@@ -126,7 +126,8 @@ func _caminho_usuario() -> String:
 	return "user://mapas/" + arquivo.get_file()
 
 
-func _unhandled_key_input(e: InputEvent) -> void:
+## Ctrl+Z/Y/S/O vêm antes da interface: valem mesmo com um campo de número em foco.
+func _input(e: InputEvent) -> void:
 	var k := e as InputEventKey
 	if k == null or not k.pressed or k.echo or not (k.ctrl_pressed or k.meta_pressed):
 		return
