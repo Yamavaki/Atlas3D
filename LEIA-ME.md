@@ -8,6 +8,7 @@ personagens em pé sobre tokens (2.5D). Arquitetura: documento "Mesa 3D — arqu
 - Editor de paredes (Etapa 2): abrir `res://cenas/editor_paredes.tscn` e apertar F6.
   P parede, R sala, V mover canto, X apagar; Shift = ângulo de 15°, Alt = sem encaixe, G mostra a grade;
   Ctrl+Z / Ctrl+Y desfazem e refazem, Ctrl+S grava em `mapas/editor_paredes.json`, Ctrl+O reabre.
+  O botão Limpar tira tudo para começar do zero (Ctrl+Z desfaz; o arquivo só muda ao gravar).
   Botão direito gira a câmera; clique direito sem arrastar (ou Esc) termina a linha de paredes.
   Etapa 3: O porta, J janela, B vão (clique na parede; arraste uma que já existe; Delete apaga).
   T Jogar: N põe um token na casa do mouse, clique no token escolhe, clique numa casa anda (mostra o caminho

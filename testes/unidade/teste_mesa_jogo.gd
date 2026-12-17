@@ -211,3 +211,38 @@ func teste_porta_dupla_e_medidas_pelo_painel() -> void:
 		m.tecla(KEY_Z, true)
 	igual(Receita.para_texto(ed.dados), antes, "Ctrl+Z desfaz janela, folhas e medidas")
 	_fechar(cena)
+
+
+func teste_limpar_o_mapa_e_desfazer() -> void:
+	var cena := _abrir_cena()
+	var ed: EditorCena = cena.get_node("Editor")
+	var co: ConstrutorMapa = cena.get_node("Construtor")
+	var m := MouseSimulado.new(arvore.root)
+	_duas_salas(ed, m)
+	m.tecla(KEY_T)
+	m.mover(Vector3(1.5, 0, 1.5))
+	m.tecla(KEY_N)
+	m.mover(Vector3(4.5, 0, 1.5))
+	m.tecla(KEY_L)
+	var antes := Receita.para_texto(ed.dados)
+	var botao: Button = null
+	for b in cena.get_node("PainelEditor").find_children("*", "Button", true, false):
+		if b.text == "Limpar":
+			botao = b
+	verdade(botao != null, "o painel tem o botão Limpar")
+	if botao:
+		botao.pressed.emit()
+	igual(ed.dados.construcoes.size(), 0, "sem construções")
+	igual(ed.dados.tokens_iniciais.size(), 0, "sem tokens")
+	igual(ed.dados.luzes.size(), 0, "sem tochas")
+	verdade(ed.estado.tokens.is_empty() and co.ids_tokens().is_empty(), "o estado e a cena acompanham")
+	verdade(ed.andar.is_empty(), "sem andar ativo")
+	# depois de limpar dá para desenhar de novo
+	m.tecla(KEY_R)
+	m.arrastar(Vector3(0, 0, 0), Vector3(3, 0, 3))
+	igual(ed.dados.construcoes.size(), 1, "desenha do zero")
+	m.tecla(KEY_Z, true)
+	m.tecla(KEY_Z, true)
+	igual(Receita.para_texto(ed.dados), antes, "Ctrl+Z devolve o mapa inteiro")
+	verdade(not ed.andar.is_empty(), "e o andar ativo volta")
+	_fechar(cena)

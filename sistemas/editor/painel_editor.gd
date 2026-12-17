@@ -142,6 +142,9 @@ func _ready() -> void:
 	_refazer.pressed.connect(func(): editor.refazer())
 	_gravar = _botao("Gravar", acoes)
 	_gravar.pressed.connect(func(): editor.gravar())
+	var limpar := _botao("Limpar", acoes)
+	limpar.tooltip_text = "Apaga paredes, tokens e luzes para começar do zero (Ctrl+Z desfaz; o arquivo só muda ao gravar)"
+	limpar.pressed.connect(func(): editor.limpar())
 	var reabrir := _botao("Reabrir", acoes)
 	reabrir.tooltip_text = "Abre de novo o arquivo gravado (Ctrl+O)"
 	reabrir.pressed.connect(func(): editor.abrir())

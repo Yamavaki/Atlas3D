@@ -109,6 +109,24 @@ func aplicar(r: Dictionary) -> bool:
 	return true
 
 
+## Começa do zero: tira construções, tokens, luzes e objetos (a grade e os materiais ficam).
+## É um passo só do histórico: Ctrl+Z devolve tudo. O arquivo só muda quando gravar.
+func limpar() -> bool:
+	if historico == null:
+		return false
+	var ops: Array = []
+	for lista in ["construcoes", "tokens_iniciais", "luzes", "objetos"]:
+		var itens: Array = dados.get(lista, [])
+		for i in range(itens.size() - 1, -1, -1):
+			ops.append(Operacoes.apaga(dados, [lista], String(itens[i].get("id", ""))))
+	if not aplicar({"ops": ops, "nome": "Limpar o mapa"}):
+		return false
+	andar = []
+	ver_como = ""
+	cancelar.emit()
+	return true
+
+
 func desfazer() -> void:
 	if historico:
 		historico.desfazer()
