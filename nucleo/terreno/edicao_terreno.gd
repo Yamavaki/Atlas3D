@@ -215,7 +215,10 @@ static func apagar_camada(dados: Dictionary, id: String) -> Dictionary:
 		if typeof(pin) == TYPE_DICTIONARY and pin.has(id):
 			var novo: Dictionary = pin.duplicate()
 			novo.erase(id)
-			ops.append(Operacoes.muda(dados, ["terreno", "blocos", String(b.id)], {"pintura": novo if not novo.is_empty() else null}))
+			var valor: Variant = null
+			if not novo.is_empty():
+				valor = novo
+			ops.append(Operacoes.muda(dados, ["terreno", "blocos", String(b.id)], {"pintura": valor}))
 	ops.append(Operacoes.apaga(dados, ["terreno", "camadas"], id))
 	return {"ops": ops, "nome": "Apagar camada"}
 
