@@ -16,6 +16,7 @@ const ALTURA_TOPO := 38
 const ALTURA_STATUS := 26
 const LARGURA_FERRAMENTAS := 150
 const LARGURA_PROPRIEDADES := 340
+const ALTURA_NAVEGADOR := 150  ## navegador de assets (Decorar), em cima do rodapé
 const ESCALA_MINIMA_AUTO := 0.9  ## notebook de 768 px: a letra não fica menor que isto
 const ARQUIVO_CONFIG := "user://interface.cfg"
 
@@ -167,7 +168,8 @@ static func marca(pai: Node, texto: String, dica := "") -> CheckBox:
 	return c
 
 
-## Prende o controle numa faixa da tela: "topo", "status", "esquerda" (ferramentas), "direita" (propriedades).
+## Prende o controle numa faixa da tela: "topo", "status", "esquerda" (ferramentas), "direita" (propriedades),
+## "navegador" (assets, entre as duas colunas, em cima do rodapé).
 static func faixa(c: Control, lado: String) -> void:
 	match lado:
 		"topo":
@@ -181,6 +183,12 @@ static func faixa(c: Control, lado: String) -> void:
 			c.offset_top = ALTURA_TOPO
 			c.offset_bottom = -ALTURA_STATUS
 			c.offset_right = LARGURA_FERRAMENTAS
+		"navegador":
+			c.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+			c.offset_left = LARGURA_FERRAMENTAS
+			c.offset_right = -LARGURA_PROPRIEDADES
+			c.offset_bottom = -ALTURA_STATUS
+			c.offset_top = -ALTURA_STATUS - ALTURA_NAVEGADOR
 		"direita":
 			c.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
 			c.offset_top = ALTURA_TOPO

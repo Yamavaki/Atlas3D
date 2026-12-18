@@ -6,6 +6,7 @@ extends CanvasLayer
 ##   Propriedades (direita): as seções que servem agora (casa, andar, parede, peça, telhado, terreno,
 ##     grupos, token), cada uma dobrável.
 ##   BarraStatus (rodapé): dica da ferramenta, medida, contagem, arquivo.
+##   NavegadorAssets (em cima do rodapé, só no Decorar): os assets com miniatura.
 ## Aqui só se monta e se junta tudo; cada parte (sistemas/editor/painel/) cuida dos próprios controles.
 ## Entrada: cliques. Saída: chama o EditorCena e as ferramentas. Não tem regra.
 
@@ -28,6 +29,9 @@ var pecas: SecaoPecas
 var terreno: SecaoTerreno
 var grupos: SecaoGrupos
 var token: SecaoToken
+var objeto: SecaoObjeto
+var objetos: FerramentaObjetos
+var navegador: NavegadorAssets
 var topo: BarraTopo
 var ferramentas: BarraFerramentas
 var propriedades: Propriedades
@@ -39,6 +43,7 @@ var _contagem := ""
 func _ready() -> void:
 	ferr_terreno = _do_tipo(editor.ferramentas, "FerramentaTerreno") as FerramentaTerreno
 	desempenho = _do_tipo(get_parent().get_children(), "PainelDesempenho") as PainelDesempenho
+	objetos = _do_tipo(editor.ferramentas, "FerramentaObjetos") as FerramentaObjetos
 	# a coluna da direita primeiro (os campos dela vêm antes na árvore)
 	propriedades = Propriedades.new(self)
 	_por(propriedades)
@@ -50,12 +55,15 @@ func _ready() -> void:
 	terreno = SecaoTerreno.new(self)
 	grupos = SecaoGrupos.new(self)
 	token = SecaoToken.new(self)
-	for s: SecaoPainel in [casa, andar, parede, pecas, telhado, terreno, grupos, token]:
+	objeto = SecaoObjeto.new(self)
+	for s: SecaoPainel in [casa, andar, parede, pecas, telhado, terreno, grupos, token, objeto]:
 		propriedades.por(s)
 	topo = BarraTopo.new(self)
 	_por(topo)
 	ferramentas = BarraFerramentas.new(self)
 	_por(ferramentas)
+	navegador = NavegadorAssets.new(self)
+	_por(navegador)
 	status = BarraStatus.new(self)
 	_por(status)
 
@@ -70,6 +78,9 @@ func _ready() -> void:
 	editor.andar_mudou.connect(_ao_mudar_receita)
 	editor.casa_do_mouse_mudou.connect(func(): status.atualizar(_contagem))  # o rodapé diz o andar da casa
 	editor.pedir_arquivo.connect(escolher_arquivo)
+	if objetos:
+		objetos.selecao_mudou.connect(atualizar)
+		objetos.asset_mudou.connect(atualizar)
 	_ao_mudar_receita()
 
 
@@ -161,6 +172,7 @@ func atualizar() -> void:
 	mudando = true
 	topo.atualizar()
 	ferramentas.atualizar()
+	navegador.atualizar()
 	propriedades.atualizar()
 	mudando = false
 	status.atualizar(_contagem)

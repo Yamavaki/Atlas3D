@@ -30,11 +30,12 @@ const MODOS := [
 	["telhado", "Telhado", KEY_Y, "construir", "Telhado"],
 	["terreno", "Terreno", KEY_F2, "terreno", ""],
 	["grupos", "Grupos", KEY_F3, "grupos", ""],
+	["objetos", "Objetos", KEY_F4, "decorar", "Decorar"],
 	["jogar", "Jogar", KEY_T, "jogar", ""],
 ]
 ## Espaços de trabalho (barra de cima): [id, nome, modo em que entra da primeira vez].
 const ESPACOS := [["construir", "Construir", "parede"], ["terreno", "Terreno", "terreno"],
-	["grupos", "Grupos", "grupos"], ["jogar", "Jogar", "jogar"]]
+	["grupos", "Grupos", "grupos"], ["decorar", "Decorar", "objetos"], ["jogar", "Jogar", "jogar"]]
 
 @export var construtor: ConstrutorMapa
 ## Opcional: a câmera sobe e desce junto com o andar ativo.
@@ -93,6 +94,12 @@ func _ready() -> void:
 	destaque.name = "DestaqueCasas"
 	destaque.editor = self
 	add_child(destaque)
+	# ferramentas criadas aqui (a cena do editor pode ter sido regravada pelo Godot de cada máquina)
+	var objetos := FerramentaObjetos.new()
+	objetos.name = "Objetos"
+	objetos.editor = self
+	objetos.camera = camera
+	add_child(objetos)
 	if sala:
 		sala.recebeu.connect(_ao_receber)
 		sala.entrou.connect(_mandar_tudo)
