@@ -149,12 +149,12 @@ static func rio(dados: Dictionary, linha: PackedVector2Array, largura := 4.0, pr
 	for n in L.size():
 		var d := (L[mini(n + 1, L.size() - 1)] - L[maxi(n - 1, 0)]).normalized()
 		var lado := Vector2(-d.y, d.x)
-		var menor := INF
+		var baixo := INF
 		var k := -(meia + 1.0)
 		while k <= meia + 1.0:
-			menor = minf(menor, t.altura_em(L[n] + lado * k))
+			baixo = minf(baixo, t.altura_em(L[n] + lado * k))
 			k += 0.5
-		hs.append(menor)
+		hs.append(baixo)
 	var ordem := range(L.size())
 	if hs[-1] > hs[0]:
 		ordem.reverse()
