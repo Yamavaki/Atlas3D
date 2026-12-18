@@ -23,6 +23,8 @@ var _botoes_modo := {}
 var _grade: OptionButton
 var _grade_outra: SpinBox
 var _espessura: SpinBox
+var _curva: SpinBox
+var _curva_botao: CheckBox
 var _encaixe: CheckBox
 var _subdiv: OptionButton
 var _desfazer: Button
@@ -211,6 +213,19 @@ func _ready() -> void:
 	_espessura = _numero(le, 0.05, 1.5, 0.05, ferramenta.espessura_m, " m")
 	_espessura.value_changed.connect(func(x): if not _mudando: ferramenta.mudar_espessura(x))
 	_espessura.get_line_edit().text_submitted.connect(func(_t): _espessura.get_line_edit().release_focus())
+
+	var lcv := _linha(v, "Curva")
+	_linhas_parede.append(lcv)
+	_curva_botao = CheckBox.new()
+	_curva_botao.text = "curva (M)"
+	_curva_botao.focus_mode = Control.FOCUS_NONE
+	_curva_botao.tooltip_text = "Parede: desenha parede curva. Sala: sala redonda. Mover: a alça do meio curva a parede escolhida."
+	_curva_botao.toggled.connect(func(x): if not _mudando and x != ferramenta.curva: ferramenta.alternar_curva())
+	lcv.add_child(_curva_botao)
+	_curva = _numero(lcv, -50.0, 50.0, 0.05, 0.0, " m")
+	_curva.tooltip_text = "Flecha da parede escolhida: do meio da corda até o meio da parede (0 = reta; o sinal troca o lado)"
+	_curva.value_changed.connect(func(x): if not _mudando: ferramenta.mudar_curva(x))
+	_curva.get_line_edit().text_submitted.connect(func(_t): _curva.get_line_edit().release_focus())
 
 	var lt := _linha(v, "Tipo")
 	_linhas_parede.append(lt)
@@ -430,6 +445,11 @@ func _atualizar() -> void:
 		c.visible = de_abertura
 	if de_abertura:
 		_mostrar_medidas()
+	_curva_botao.set_pressed_no_signal(ferramenta.curva)
+	var cv_sel := ferramenta.curva_selecionada()
+	_curva.visible = not is_nan(cv_sel)
+	if not is_nan(cv_sel):
+		_curva.set_value_no_signal(cv_sel)
 	var esp_sel := ferramenta.espessura_selecionada()
 	_espessura.set_value_no_signal(esp_sel if esp_sel >= 0.0 else ferramenta.espessura_m)
 	var perf := ferramenta.perfil_selecionado()

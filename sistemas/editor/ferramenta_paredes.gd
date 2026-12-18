@@ -10,6 +10,9 @@ extends FerramentaBase
 ##   Mover (V):  arraste um canto; clique numa parede para escolhê-la (o painel muda a espessura).
 ##               Delete apaga a parede escolhida ou a que está debaixo do mouse.
 ##   Apagar (X): clique na parede (porta, janela ou vão debaixo do mouse saem primeiro).
+##   M (Parede/Sala): alterna reta/curva. Parede curva: clique no começo, no fim e depois na curvatura.
+##               Sala redonda: aperte no centro e solte no raio (4 quartos de círculo).
+##   Mover: a parede escolhida ganha uma alça no meio; arrastar a alça curva a parede (Shift: de 0,25 em 0,25 m).
 ##   Shift: ângulo de 15 em 15°.   Alt: sem encaixe.
 ## As letras dos modos ficam no EditorCena (valem para todas as ferramentas).
 
@@ -20,6 +23,7 @@ var material_a := "parede"
 var material_b := "parede"
 var perfil := "cheia"  ## "cheia" (parede do pé-direito) ou "guarda_corpo" (parede baixa: só barra o movimento)
 var selecionado := ""  ## parede escolhida no modo Mover (o painel muda a espessura dela)
+var curva := false  ## M: parede curva (modo Parede) ou sala redonda (modo Sala)
 
 ## O modo é do editor; fica aqui também para quem lê a ferramenta (painel, testes).
 var modo: String:
@@ -32,6 +36,10 @@ var _sob := {}  ## nó, parede ou abertura debaixo do mouse (mover / apagar)
 var _arrasto := ""  ## id do nó sendo arrastado
 var _arrasto_de := Vector2.ZERO
 var _arrasto_vivo := Vector2.ZERO
+var _fim: Variant = null  ## parede curva: o fim já escolhido (falta a curvatura)
+var _alca := ""  ## parede cuja alça do meio está sendo arrastada
+var _alca_f0 := 0.0
+var _alca_f := 0.0
 
 
 func modos() -> Array:
@@ -45,6 +53,8 @@ func trocar_modo(novo: String) -> void:
 
 func cancelar() -> void:
 	_inicio = null
+	_fim = null
+	_soltar_alca(false)
 	selecionado = ""
 	_cursor = {}
 	_sob = {}
@@ -54,12 +64,20 @@ func cancelar() -> void:
 func dica() -> String:
 	match modo:
 		"parede":
-			return "Clique para começar a parede" if _inicio == null else "Clique no fim da parede (Esc termina)"
+			if curva:
+				if _inicio == null:
+					return "Parede curva: clique no começo (M volta para reta)"
+				return "Clique no fim da parede curva" if _fim == null else "Mova para curvar e clique (Esc cancela)"
+			return "Clique para começar a parede (M: curva)" if _inicio == null else "Clique no fim da parede (Esc termina)"
 		"sala":
-			return "Aperte num canto e solte no canto oposto"
+			if curva:
+				return "Sala redonda: aperte no centro e solte no raio (M volta para retângulo)"
+			return "Aperte num canto e solte no canto oposto (M: sala redonda)"
 		"mover":
+			if _alca != "":
+				return "Solte para curvar a parede (Shift: de 0,25 em 0,25 m; de volta ao meio fica reta)"
 			if selecionado != "":
-				return "Parede escolhida: mude espessura e tipo no painel, Delete apaga, Esc solta"
+				return "Parede escolhida: arraste a alça do meio para curvar · painel muda espessura e tipo · Delete apaga"
 			return "Arraste um canto ou clique numa parede para escolher"
 		"apagar":
 			return "Clique na parede, porta, janela, pilar ou escada para apagar"
@@ -92,6 +110,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif e.physical_keycode in [KEY_SHIFT, KEY_ALT]:
 			_ao_mover()
+		elif e.physical_keycode == KEY_M and modo in ["parede", "sala"]:
+			alternar_curva()
+			get_viewport().set_input_as_handled()
 
 
 func _ao_mover() -> void:
@@ -107,11 +128,18 @@ func _ao_mover() -> void:
 		"sala":
 			_cursor = _encaixar(p, null)
 		"mover":
-			if _arrasto != "":
+			if _alca != "":
+				_curvar_ao_vivo(p)
+			elif _arrasto != "":
 				_cursor = _encaixar(p, null, _arrasto)
 				_mover_ao_vivo(_cursor.p)
 			else:
 				_cursor = {}
+				var al := _alca_perto(A, p, raio)
+				if not al.is_empty():
+					_sob = al
+					_refazer_previa()
+					return
 				_sob = EdicaoParedes.no_perto(A, p, raio)
 				if _sob.is_empty():
 					var t := EdicaoParedes.trecho_perto(A, p, raio)
@@ -141,6 +169,20 @@ func _ao_apertar() -> void:
 			if _cursor.is_empty():
 				return
 			var p: Vector2 = _cursor.p
+			if curva:
+				if _inicio == null:
+					_inicio = p
+				elif _fim == null:
+					if p.distance_to(_inicio) > 0.2:
+						_fim = p
+				else:
+					var o := _opcoes()
+					o["curva_m"] = _flecha_do_mouse()
+					editor.aplicar(EdicaoParedes.desenhar(editor.dados, editor.andar, _inicio, _fim, o))
+					_inicio = _fim  # continua a linha do fim (Esc termina)
+					_fim = null
+				_ao_mover()
+				return
 			if _inicio == null:
 				_inicio = p
 			else:
@@ -155,7 +197,12 @@ func _ao_apertar() -> void:
 			if not _cursor.is_empty():
 				_inicio = _cursor.p
 		"mover":
-			if _sob.has("p") and _sob.has("id"):
+			if _sob.has("alca"):
+				_alca = String(_sob.alca)
+				_alca_f0 = float(_sob.f)
+				_alca_f = _alca_f0
+				selecionado = _alca
+			elif _sob.has("p") and _sob.has("id"):
 				_arrasto = _sob.id
 				_arrasto_de = _sob.p
 				_arrasto_vivo = _sob.p
@@ -170,9 +217,13 @@ func _ao_soltar() -> void:
 	match modo:
 		"sala":
 			if _inicio != null and not _cursor.is_empty():
-				editor.aplicar(EdicaoParedes.sala(editor.dados, editor.andar, _inicio, _cursor.p, _opcoes()))
+				if curva:
+					editor.aplicar(EdicaoParedes.sala_redonda(editor.dados, editor.andar, _inicio, _raio_redonda(), _opcoes()))
+				else:
+					editor.aplicar(EdicaoParedes.sala(editor.dados, editor.andar, _inicio, _cursor.p, _opcoes()))
 			_inicio = null
 		"mover":
+			_soltar_alca(true)
 			_soltar_arrasto(true)
 	_ao_mover()
 
@@ -260,6 +311,119 @@ func _por_no(id: String, p: Vector2) -> void:
 		editor.construtor.atualizar({"ops": [op]})
 
 
+# ------------------------------------------------------------------ curvas
+## M: parede reta/curva (modo Parede) e sala retângulo/redonda (modo Sala).
+func alternar_curva() -> void:
+	curva = not curva
+	_inicio = null
+	_fim = null
+	_ao_mover()
+
+
+## Flecha da parede curva sendo desenhada: o arco passa pelo mouse (Shift: de 0,25 em 0,25 m).
+func _flecha_do_mouse() -> float:
+	if _inicio == null or _fim == null:
+		return 0.0
+	var p = _ponto_local(mouse_tela)
+	if p == null:
+		return 0.0
+	var f := Arco.flecha_por_ponto(_inicio, _fim, p)
+	return _passo_flecha(f)
+
+
+func _passo_flecha(f: float) -> float:
+	if Input.is_key_pressed(KEY_SHIFT):
+		f = snappedf(f, 0.25)
+	return 0.0 if absf(f) < 0.05 else snappedf(f, 0.01)
+
+
+## Raio da sala redonda: do centro até o mouse; com a grade, de meia em meia casa.
+func _raio_redonda() -> float:
+	var p = _ponto_local(mouse_tela)  # o raio sai do mouse (o encaixe do ponto prenderia na grade)
+	if _inicio == null or p == null:
+		return 0.0
+	var r: float = (p as Vector2).distance_to(_inicio)
+	if na_grade and not Input.is_key_pressed(KEY_ALT):
+		var meia := editor.grade.lado_m * 0.5
+		r = maxf(meia, roundf(r / meia) * meia)
+	return r
+
+
+## A alça do meio da parede escolhida (ou da que está debaixo do mouse) perto de p: {alca, p, f} ou {}.
+func _alca_perto(A: Dictionary, p: Vector2, raio: float) -> Dictionary:
+	var nos := Planta.pontos(A)
+	var candidatos: Array = []
+	if selecionado != "":
+		candidatos.append(selecionado)
+	var t_mouse := EdicaoParedes.trecho_perto(A, p, raio)
+	if not t_mouse.is_empty():
+		candidatos.append(String(t_mouse.id))
+	for id in candidatos:
+		for t in A.get("trechos", []):
+			if String(t.id) != id or not nos.has(String(t.de)) or not nos.has(String(t.para)):
+				continue
+			var f := float(t.get("curva_m", 0.0))
+			var m := Arco.ponto(nos[String(t.de)], nos[String(t.para)], f, 0.5)
+			if m.distance_to(p) <= raio * 0.8:
+				return {"alca": id, "p": m, "f": f}
+	return {}
+
+
+## Durante o arrasto da alça a curva muda direto na receita (sem histórico); ao soltar entra como um passo.
+func _curvar_ao_vivo(p: Vector2) -> void:
+	var t := EdicaoParedes._trecho(_andar(), _alca)
+	if t.is_empty():
+		return
+	var nos := Planta.pontos(_andar())
+	var f := _passo_flecha(Arco.flecha_pela_alca(nos[String(t.de)], nos[String(t.para)], p))
+	if is_equal_approx(f, _alca_f):
+		return
+	_alca_f = f
+	_por_curva(_alca, f)
+
+
+func _soltar_alca(aplicar: bool) -> void:
+	if _alca == "":
+		return
+	var id := _alca
+	var f := _alca_f
+	_alca = ""
+	_por_curva(id, _alca_f0)
+	if aplicar and not is_equal_approx(f, _alca_f0):
+		var r := EdicaoParedes.mudar_trecho(editor.dados, editor.andar, id, {"curva_m": _valor_curva(f)})
+		r.nome = "Curvar parede"
+		editor.aplicar(r)
+
+
+func _por_curva(id: String, f: float) -> void:
+	var op := Operacoes.muda(editor.dados, editor.andar + ["trechos", id], {"curva_m": _valor_curva(f)})
+	if not op.is_empty() and Operacoes.aplicar(editor.dados, op, 1):
+		editor.construtor.atualizar({"ops": [op]})
+
+
+## Valor de curva_m na receita: null (tira o campo) quando a parede fica reta.
+static func _valor_curva(f: float) -> Variant:
+	if absf(f) < Arco.RETA:
+		return null
+	return f
+
+
+## Curva (flecha, m) da parede escolhida, ou NAN se nenhuma.
+func curva_selecionada() -> float:
+	var t := EdicaoParedes._trecho(_andar(), selecionado)
+	return NAN if t.is_empty() else float(t.get("curva_m", 0.0))
+
+
+## Muda a curva da parede escolhida pelo painel (um passo do histórico).
+func mudar_curva(f: float) -> void:
+	if selecionado == "" or is_nan(curva_selecionada()) or is_equal_approx(curva_selecionada(), f):
+		return
+	var r := EdicaoParedes.mudar_trecho(editor.dados, editor.andar, selecionado, {"curva_m": _valor_curva(snappedf(f, 0.01))})
+	r["junta"] = "curva:" + selecionado
+	r.nome = "Curvar parede"
+	editor.aplicar(r)
+
+
 # ------------------------------------------------------------------ pontos
 func _opcoes() -> Dictionary:
 	return {"espessura_m": espessura_m, "material_a": material_a, "material_b": material_b, "perfil": perfil}
@@ -285,7 +449,20 @@ func _refazer_previa() -> void:
 	if not _cursor.is_empty():
 		var c: Vector2 = _cursor.p
 		_circulo(c, 0.12, CORES.get(_cursor.tipo, Color.WHITE))
-		if _inicio != null and modo == "parede":
+		if _inicio != null and modo == "parede" and curva and _fim != null:
+			var a2: Vector2 = _inicio
+			var b2: Vector2 = _fim
+			var f := _flecha_do_mouse()
+			_marcar_arco(a2, b2, f, h, Color(1, 1, 1, 0.9))
+			medida = "%s m  ·  curva %s m" % [_num(Arco.comprimento(a2, b2, f)), _num(absf(f))]
+			_rotular(Arco.ponto(a2, b2, f, 0.5), medida)
+		elif _inicio != null and modo == "sala" and curva:
+			var rr := _raio_redonda()
+			_circulo(_inicio, rr, Color(1, 1, 1, 0.9))
+			_circulo(_inicio, 0.08, CORES.angulo)
+			medida = "raio %s m  ·  %s casas de diâmetro" % [_num(rr), _num(rr * 2.0 / lado)]
+			_rotular(_inicio, medida)
+		elif _inicio != null and modo == "parede":
 			var a: Vector2 = _inicio
 			var v := c - a
 			if v.length() > 1e-3:
@@ -317,6 +494,14 @@ func _refazer_previa() -> void:
 		_marcar_trecho(A, String(_sob.trecho), CORES.apagar if modo == "apagar" else CORES.trecho)
 	if selecionado != "":
 		_marcar_trecho(A, selecionado, CORES.angulo)
-	if _sob.has("p"):
+	if modo == "mover":
+		# alças do meio: da parede escolhida e da que está debaixo do mouse
+		var nos := Planta.pontos(A)
+		for id in [selecionado, String(_sob.get("trecho", _sob.get("alca", "")))]:
+			var t := EdicaoParedes._trecho(A, String(id))
+			if not t.is_empty() and nos.has(String(t.de)) and nos.has(String(t.para)):
+				var m := Arco.ponto(nos[String(t.de)], nos[String(t.para)], float(t.get("curva_m", 0.0)), 0.5)
+				_circulo(m, 0.15, CORES.ok if (_sob.has("alca") or _alca != "") else CORES.angulo)
+	if _sob.has("p") and not _sob.has("alca"):
 		_circulo(_sob.p, 0.2, CORES.no)
 	_fechar_previa()

@@ -42,6 +42,18 @@ static func sala(dados: Dictionary, andar: Array, a: Vector2, b: Vector2, opc :=
 	return _linha(dados, andar, P, true, opc, "Desenhar sala")
 
 
+## Sala redonda: círculo de centro c e raio r em 4 paredes curvas (quartos de círculo) presas em 4 nós.
+## Cada uma é parede comum: leva porta, pode ser apagada, e mover um nó deixa a sala oval.
+static func sala_redonda(dados: Dictionary, andar: Array, c: Vector2, r: float, opc := {}) -> Dictionary:
+	if r < 0.5:
+		return _vazio()
+	var P: Array = [c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0), c + Vector2(0, -r)]
+	var o := opc.duplicate()
+	# de um nó ao próximo o centro fica à esquerda (sentido anti-horário): a barriga vai para a direita
+	o["curva_m"] = -snappedf(r * (1.0 - sqrt(0.5)), 0.0001)
+	return _linha(dados, andar, P, true, o, "Desenhar sala redonda")
+
+
 static func apagar(dados: Dictionary, andar: Array, id_trecho: String) -> Dictionary:
 	var w := Trabalho.new(dados, andar)
 	var A := w.do_andar()
@@ -232,10 +244,11 @@ static func abertura_perto(andar_d: Dictionary, p: Vector2, raio: float) -> Dict
 			continue
 		var a: Vector2 = nos[String(t.de)]
 		var b: Vector2 = nos[String(t.para)]
-		var u := (b - a).normalized()
+		var f := float(t.get("curva_m", 0.0))
 		var meia := float(ab.get("largura_m", 1.0)) * 0.5
-		var c := a + u * float(ab.get("d", 0))
-		var q := Geometry2D.get_closest_point_to_segment(p, c - u * meia, c + u * meia)
+		var d0 := float(ab.get("d", 0))
+		var c := Arco.ponto_na_distancia(a, b, f, d0)
+		var q := Geometry2D.get_closest_point_to_segment(p, Arco.ponto_na_distancia(a, b, f, d0 - meia), Arco.ponto_na_distancia(a, b, f, d0 + meia))
 		var dist := q.distance_to(p)
 		if dist <= dmin:
 			dmin = dist
@@ -257,7 +270,8 @@ static func no_perto(andar_d: Dictionary, p: Vector2, raio: float) -> Dictionary
 	return melhor
 
 
-## Trecho mais perto de p dentro do raio: {id, p (ponto mais perto na linha), d (distância)} ou {}.
+## Trecho mais perto de p dentro do raio: {id, p (ponto mais perto na parede), d (distância),
+## s (metros desde o começo da parede, ao longo dela)} ou {}.
 static func trecho_perto(andar_d: Dictionary, p: Vector2, raio: float) -> Dictionary:
 	var nos := Planta.pontos(andar_d)
 	var melhor := {}
@@ -267,11 +281,11 @@ static func trecho_perto(andar_d: Dictionary, p: Vector2, raio: float) -> Dictio
 			continue
 		var a: Vector2 = nos[String(t.de)]
 		var b: Vector2 = nos[String(t.para)]
-		var q := Geometry2D.get_closest_point_to_segment(p, a, b)
-		var d := q.distance_to(p)
+		var pr := Arco.projeta(a, b, float(t.get("curva_m", 0.0)), p)  # parede curva: pelo arco
+		var d := float(pr.dist)
 		if d <= dmin:
 			dmin = d
-			melhor = {"id": String(t.id), "p": q, "d": d}
+			melhor = {"id": String(t.id), "p": pr.ponto, "d": d, "s": float(pr.d)}
 	return melhor
 
 
@@ -307,6 +321,11 @@ static func _segmento(w: Trabalho, a: Vector2, b: Vector2, opc: Dictionary) -> v
 	var dir := pb - pa
 	var L2 := dir.length_squared()
 	var paradas: Array = [[0.0, na], [1.0, nb]]
+	if absf(float(opc.get("curva_m", 0.0))) >= Arco.RETA:
+		# parede curva: liga só as pontas (não parte o que passa por baixo da corda)
+		if _ligacao(A, na, nb).is_empty():
+			_cria_trecho(w, na, nb, opc)
+		return
 	# nós que já estão no caminho
 	for id in nos:
 		if id == na or id == nb:
@@ -323,9 +342,10 @@ static func _segmento(w: Trabalho, a: Vector2, b: Vector2, opc: Dictionary) -> v
 			continue
 		var p0: Vector2 = nos[de]
 		var p1: Vector2 = nos[para]
-		var x = Geometry2D.segment_intersects_segment(pa, pb, p0, p1)
-		if x == null:
+		var cruza := Arco.cruzamentos(p0, p1, float(t.get("curva_m", 0.0)), pa, pb)
+		if cruza.is_empty():
 			continue
+		var x: Vector2 = cruza[0]  # parede curva cruzada duas vezes: parte na primeira (a outra fica)
 		if x.distance_to(p0) < TOL or x.distance_to(p1) < TOL or x.distance_to(pa) < TOL or x.distance_to(pb) < TOL:
 			continue
 		var m := _parte_trecho(w, String(t.id), x)
@@ -384,7 +404,19 @@ static func _parte_trecho(w: Trabalho, id_trecho: String, p: Vector2) -> String:
 	novo.id = Receita.novo_id(w.dados, "t")
 	novo.de = m
 	novo.para = fim
-	w.faz(Operacoes.muda(w.dados, w.cam + ["trechos", id_trecho], {"para": m}))
+	var muda := {"para": m}
+	var f := float(t.get("curva_m", 0.0))
+	if absf(f) >= Arco.RETA:
+		# parede curva: os dois pedaços continuam no mesmo círculo (o nó novo vai para cima do arco)
+		var a: Vector2 = nos[String(t.de)]
+		var b: Vector2 = nos[fim]
+		var pr := Arco.projeta(a, b, f, nos[m])
+		var tt := float(pr.t)
+		corte = float(pr.d)
+		w.faz(Operacoes.muda(w.dados, w.cam + ["nos", m], {"p": [snappedf(pr.ponto.x, 0.0001), snappedf(pr.ponto.y, 0.0001)]}))
+		muda["curva_m"] = snappedf(Arco.flecha_parte(a, b, f, 0.0, tt), 0.0001)
+		novo["curva_m"] = snappedf(Arco.flecha_parte(a, b, f, tt, 1.0), 0.0001)
+	w.faz(Operacoes.muda(w.dados, w.cam + ["trechos", id_trecho], muda))
 	w.faz(Operacoes.cria(w.cam + ["trechos"], novo, i + 1))
 	for ab in A.get("aberturas", []).duplicate():
 		if String(ab.get("trecho", "")) == id_trecho and float(ab.get("d", 0)) > corte:
@@ -411,6 +443,8 @@ static func _arruma_no(w: Trabalho, id_no: String) -> void:
 	var Y := String(t2.para) if String(t2.de) == id_no else String(t2.de)
 	if X == Y:
 		return
+	if absf(float(t1.get("curva_m", 0.0))) >= Arco.RETA or absf(float(t2.get("curva_m", 0.0))) >= Arco.RETA:
+		return  # parede curva: o nó fica
 	var pn: Vector2 = nos[id_no]
 	var px: Vector2 = nos[X]
 	var py: Vector2 = nos[Y]

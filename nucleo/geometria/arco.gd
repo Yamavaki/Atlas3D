@@ -155,3 +155,26 @@ static func projeta(a: Vector2, b: Vector2, flecha: float, p: Vector2) -> Dictio
 			t = 0.0 if p.distance_to(a) <= p.distance_to(b) else 1.0
 	var q := ponto(a, b, flecha, t)
 	return {"t": t, "d": t * comprimento(a, b, flecha), "ponto": q, "dist": q.distance_to(p)}
+
+
+## Flecha do pedaço do arco entre as frações t0 e t1 (o mesmo círculo). Reta continua reta.
+static func flecha_parte(a: Vector2, b: Vector2, flecha: float, t0: float, t1: float) -> float:
+	var k := circulo(a, b, flecha)
+	if k.is_empty():
+		return 0.0
+	var R := float(k.raio)
+	var c := ponto(a, b, flecha, t0).distance_to(ponto(a, b, flecha, t1))
+	var s := R - sqrt(maxf(R * R - c * c * 0.25, 0.0))
+	return s * signf(flecha)
+
+
+## Pontos onde o segmento p-q cruza a parede (arco ou reta), em ordem ao longo de p-q.
+static func cruzamentos(a: Vector2, b: Vector2, flecha: float, p: Vector2, q: Vector2) -> Array[Vector2]:
+	var saida: Array[Vector2] = []
+	var P := pontos_por_metro(a, b, flecha, 0.25)
+	for i in P.size() - 1:
+		var x = Geometry2D.segment_intersects_segment(p, q, P[i], P[i + 1])
+		if x != null and (saida.is_empty() or (x as Vector2).distance_to(saida[-1]) > 1e-4):
+			saida.append(x)
+	saida.sort_custom(func(u: Vector2, v: Vector2) -> bool: return u.distance_squared_to(p) < v.distance_squared_to(p))
+	return saida

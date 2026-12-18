@@ -245,9 +245,21 @@ func _marcar_trecho(A: Dictionary, id: String, cor: Color) -> void:
 		if String(t.id) == id and nos.has(String(t.de)) and nos.has(String(t.para)):
 			var p0: Vector2 = nos[String(t.de)]
 			var p1: Vector2 = nos[String(t.para)]
-			var v := (p1 - p0).normalized()
-			var n := Vector2(-v.y, v.x) * float(t.get("espessura_m", 0.2)) * 0.5
-			_contorno(PackedVector2Array([p0 + n, p1 + n, p1 - n, p0 - n]), cor)
+			_marcar_arco(p0, p1, float(t.get("curva_m", 0.0)), float(t.get("espessura_m", 0.2)) * 0.5, cor)
+
+
+## Contorno de uma parede de a até b (reta ou curva, flecha f) com meia espessura h.
+func _marcar_arco(a: Vector2, b: Vector2, f: float, h: float, cor: Color) -> void:
+	var P := Arco.pontos(a, b, f, 8)
+	var fora := PackedVector2Array()
+	var dentro := PackedVector2Array()
+	for i in P.size():
+		var tg := Arco.tangente(a, b, f, float(i) / maxf(P.size() - 1, 1))
+		var n := Vector2(-tg.y, tg.x) * h
+		fora.append(P[i] + n)
+		dentro.append(P[i] - n)
+	dentro.reverse()
+	_contorno(fora + dentro, cor)
 
 
 ## Contorno de uma abertura de largura "larg" com centro a "d" m do começo da parede.
@@ -256,9 +268,12 @@ func _marcar_abertura(A: Dictionary, id_trecho: String, d: float, larg: float, c
 	for t in A.get("trechos", []):
 		if String(t.id) == id_trecho and nos.has(String(t.de)) and nos.has(String(t.para)):
 			var p0: Vector2 = nos[String(t.de)]
-			var u := (Vector2(nos[String(t.para)]) - p0).normalized()
+			var p1: Vector2 = nos[String(t.para)]
+			var f := float(t.get("curva_m", 0.0))
+			var c := Arco.ponto_na_distancia(p0, p1, f, d)
+			var L := Arco.comprimento(p0, p1, f)
+			var u := Arco.tangente(p0, p1, f, 0.0 if L < 1e-6 else d / L)
 			var n := Vector2(-u.y, u.x) * (float(t.get("espessura_m", 0.2)) * 0.5 + 0.06)
-			var c := p0 + u * d
 			var m := u * larg * 0.5
 			_contorno(PackedVector2Array([c - m + n, c + m + n, c + m - n, c - m - n]), cor)
 			_linha(c + n, c - n, cor)

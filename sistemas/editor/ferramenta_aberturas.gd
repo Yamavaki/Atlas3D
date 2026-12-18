@@ -159,21 +159,24 @@ func lugar(A: Dictionary, p: Vector2, larg: float, ignorar := "") -> Dictionary:
 	var nos := Planta.pontos(A)
 	var de := Vector2.ZERO
 	var para := Vector2.ZERO
+	var f := 0.0
 	for tt in A.get("trechos", []):
 		if String(tt.id) == String(t.id):
 			de = nos[String(tt.de)]
 			para = nos[String(tt.para)]
-	var u := (para - de).normalized()
-	var q: Vector2 = t.p
-	if na_grade and not Input.is_key_pressed(KEY_ALT):
+			f = float(tt.get("curva_m", 0.0))
+	var d := float(t.s)
+	if absf(f) < Arco.RETA and na_grade and not Input.is_key_pressed(KEY_ALT):
 		# largura de 1, 3, 5... casas: centra no meio da casa; de 2, 4... casas: centra na linha da grade
+		# (parede curva não encaixa na grade: a abertura corre livre pelo arco)
 		var g := _grade_local()
 		var n := roundi(larg / g.lado_m)
+		var q: Vector2 = t.p
 		q = g.encaixar(q) if n >= 2 and n % 2 == 0 else g.encaixar_no_centro(q)
-	var d := (q - de).dot(u)
+		d = (q - de).dot((para - de).normalized())
 	var certo := EdicaoParedes.lugar_da_abertura(A, String(t.id), d, larg, ignorar)
 	if certo < 0.0:
-		return {"trecho": String(t.id), "d": clampf(d, 0.0, de.distance_to(para)), "ok": false}
+		return {"trecho": String(t.id), "d": clampf(d, 0.0, Arco.comprimento(de, para, f)), "ok": false}
 	return {"trecho": String(t.id), "d": certo, "ok": true}
 
 
