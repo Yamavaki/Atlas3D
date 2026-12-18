@@ -531,6 +531,30 @@ func teste_agua_furtada_lanternim_e_chamine() -> void:
 	verdade(topo > topo_antes + 0.4, "lanternim acima da cumeeira (%.2f > %.2f)" % [topo, topo_antes])
 	var saia_vidro := Telhado.saias(c.telhados[0]).filter(func(s): return s.material == "vidro")
 	igual(saia_vidro.size(), 4, "saia de vidro do lanternim")
+	# o pé da saia fica no telhado de baixo, e o vidro começa numa mureta acima dele
+	var vis_l := Telhado.pecas(c.telhados[0], 4)
+	for sv: Dictionary in saia_vidro:
+		var pe: PackedVector2Array = sv.pe
+		var meio_pe: Vector2 = (sv.a as Vector2).lerp(sv.b, pe[1].x * 0.5)
+		verdade(float(sv.vidro_de) > pe[0].y + 0.1, "mureta embaixo do vidro")
+		verdade(float(sv.vidro_de) < float(sv.y1) - 0.2, "vidro com altura")
+		var y_pe := lerpf(pe[0].y, pe[1].y, 0.5)
+		var sem_lanternim: Dictionary = c.telhados[0].duplicate(true)
+		sem_lanternim.alas = sem_lanternim.alas.filter(func(a): return String(a.id) != String(rl.ala))
+		perto(y_pe, Telhado.altura_em(Telhado.pecas(sem_lanternim, 4), meio_pe), 0.02, "pé da saia no telhado de baixo")
+	# o beiral do lanternim não esconde o telhado de baixo (sem buraco em volta dele)
+	var A_l: Dictionary = c.telhados[0].alas.filter(func(a): return String(a.id) == String(rl.ala))[0]
+	var p0 := Vector2(float(A_l.contorno[0][0]), float(A_l.contorno[0][1]))
+	var p1 := Vector2(float(A_l.contorno[1][0]), float(A_l.contorno[1][1]))
+	var centro_l := Vector2.ZERO
+	for q in A_l.contorno:
+		centro_l += Vector2(float(q[0]), float(q[1])) / A_l.contorno.size()
+	var fora_l := (p0 + p1) * 0.5 + ((p0 + p1) * 0.5 - centro_l).normalized() * 0.12
+	var embaixo := 0
+	for pc: Dictionary in vis_l:
+		if String(pc.get("material", "")) != "" and int(pc.ala) != c.telhados[0].alas.size() - 1 and Geometry2D.is_point_in_polygon(fora_l, pc.poli):
+			embaixo += 1
+	verdade(embaixo >= 1, "telhado de baixo continua embaixo do beiral do lanternim")
 	# chaminé: aparece e barra quem anda no telhado
 	var rc := EdicaoTelhado.chamine(k.dados, k.cam, tid, Vector2(2.5, 2.0))
 	k.h.exec(rc.ops, rc.nome)

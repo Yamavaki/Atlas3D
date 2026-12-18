@@ -48,11 +48,13 @@ func _initialize() -> void:
 		(ct as Control).visible = false
 	var cam: CameraMesa = cena.get_node("Camera")
 	var i := 0
-	for giro in [200.0, 20.0]:
-		cam.centralizar(Vector3(9, 2, 4))
-		cam.giro = giro
-		cam.inclinacao = 38.0
-		cam.distancia = 20.0
+	# [centro, giro, inclinação, distância]: duas vistas gerais e dois closes (furo e lanternim)
+	for v in [[Vector3(9, 2, 4), 200.0, 38.0, 20.0], [Vector3(9, 2, 4), 20.0, 38.0, 20.0],
+			[Vector3(9.5, 4, 5.2), 20.0, 45.0, 7.0], [Vector3(6, 5, 3.5), 15.0, 25.0, 9.0]]:
+		cam.centralizar(v[0])
+		cam.giro = v[1]
+		cam.inclinacao = v[2]
+		cam.distancia = v[3]
 		cam._atualizar(1.0)
 		for k in 12:
 			await process_frame

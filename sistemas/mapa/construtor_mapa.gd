@@ -285,6 +285,7 @@ func _aplicar_qualidade() -> void:
 const MATERIAIS_PADRAO := {
 	"telhado": {"textura": "res://assets/terceiros/texturas/telhado_telhas", "metros_por_repeticao": 2.0, "tinta": "#e6d8cc"},
 	"vidro": {"vidro": true, "tinta": "#9fc3d1"},
+	"madeira": {"tinta": "#6b452a"},  # caixilho do lanternim, borda do furo no telhado
 }
 
 

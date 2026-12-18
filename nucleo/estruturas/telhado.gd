@@ -46,6 +46,7 @@ class Ala:
 	var k: Array[float] = []  # P[i]·n[i]: d_i(p) = p·n[i] - k[i]
 	var nos: Array[Vector2] = []  # perfil: (distância da água, altura acima da base)
 	var material := ""
+	var saia := 0.0  # ala em pé sobre o telhado (lanternim, água-furtada): o beiral não esconde o de baixo
 	var d_topo := 0.0
 	var pecas: Array = []  # peças da ala sozinha (antes de recortar pelas outras)
 
@@ -151,6 +152,10 @@ static func visiveis(alas: Array) -> Array:
 					var w := Vector2(cq.y - cp.y, cq.z - cp.z)
 					# onde B (peça q) fica mais alta que a peça: w·p + (cq.x - cp.x) >= limiar
 					var S := corta(q.poli, -w, (cq.x - cp.x) - limiar)
+					if B.saia > 0.01 and A.saia <= 0.01:
+						# o beiral da ala em pé passa por cima do telhado de baixo sem esconder o que fica embaixo
+						var dentro := Geometry2D.intersect_polygons(S, B.P)
+						S = dentro[0] if dentro.size() > 0 else PackedVector2Array()
 					if absf(Vetor2D.area(S)) < MIN_AREA:
 						continue
 					polis = _menos(polis, S)
@@ -236,20 +241,77 @@ static func base_min(telhado: Dictionary) -> float:
 	return m
 
 
-## Saias das alas: [{a, b (lado do contorno), y0, y1, material ("" = parede)}] (espaço da construção).
+## Saias das alas: [{a, b (lado do contorno), y0, y1, material ("" = parede), pe: PackedVector2Array [(t, y)]
+## (o pé da faixa de a (t=0) a b (t=1): a altura do telhado das outras alas embaixo, entre y0 e y1; reta
+## entre as amostras), vidro_de (só saia de vidro: altura onde a mureta acaba e o vidro começa)}]
+## (espaço da construção). O pé segue o telhado de baixo: a saia não fica pendurada nem atravessa o forro.
 static func saias(telhado: Dictionary) -> Array:
 	var saida: Array = []
+	var alas := alas_de(telhado)
+	var por_id := {}
+	for A: Ala in alas:
+		por_id[A.id] = A
 	for a in telhado.get("alas", []):
 		var s := float(a.get("saia_m", 0.0))
-		if s <= 0.01:
+		if s <= 0.01 or not por_id.has(String(a.get("id", ""))):
 			continue
-		var A := _ala(a, 1, "")
-		if A == null:
-			continue
+		var A: Ala = por_id[String(a.get("id", ""))]
+		var y0 := A.base - s
+		var vidro := String(a.get("saia_material", "")) == "vidro"
 		for i in A.P.size():
-			saida.append({"a": A.P[i], "b": A.P[(i + 1) % A.P.size()], "y0": A.base - s, "y1": A.base,
-				"material": String(a.get("saia_material", ""))})
+			var pa := A.P[i]
+			var pb := A.P[(i + 1) % A.P.size()]
+			var pe := _pe_da_saia(alas, A, pa, pb, y0, A.base)
+			var lado := {"a": pa, "b": pb, "y0": y0, "y1": A.base, "pe": pe,
+				"material": String(a.get("saia_material", ""))}
+			if vidro:
+				# mureta do telhado de baixo até um pouco acima do ponto mais alto do pé neste lado
+				var pe_max := y0
+				for q in pe:
+					pe_max = maxf(pe_max, q.y)
+				lado["vidro_de"] = maxf(minf(pe_max + MURETA, A.base - 0.25), y0)
+			saida.append(lado)
 	return saida
+
+
+const MURETA := 0.18  ## mureta embaixo do vidro do lanternim, acima do telhado
+
+
+## O pé de uma saia no lado a-b: amostras (t, y) da altura das outras alas, presa entre y0 e y1. As
+## amostras caem nas bordas das peças das outras alas (entre elas a altura varia em linha reta).
+static func _pe_da_saia(alas: Array, A: Ala, a: Vector2, b: Vector2, y0: float, y1: float) -> PackedVector2Array:
+	var L := a.distance_to(b)
+	var ts: Array[float] = [0.0, 1.0]
+	if L > EPS:
+		for B: Ala in alas:
+			if B == A:
+				continue
+			for pc: Dictionary in B.pecas:
+				for linha in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([a, b]), pc.poli):
+					for q: Vector2 in linha:
+						ts.append(clampf((q - a).dot(b - a) / (L * L), 0.0, 1.0))
+	ts.sort()
+	var pe := PackedVector2Array()
+	for t in ts:
+		if not pe.is_empty() and t - pe[pe.size() - 1].x < 1e-4:
+			continue
+		var p := a.lerp(b, t)
+		var h := _altura_das_outras(alas, A, p)
+		pe.append(Vector2(t, clampf(h, y0, y1) if not is_nan(h) else y0))
+	return pe
+
+
+## Altura mais alta das alas (menos A) no ponto, ou NAN.
+static func _altura_das_outras(alas: Array, A: Ala, p: Vector2) -> float:
+	var h := NAN
+	for B: Ala in alas:
+		if B == A:
+			continue
+		for pc: Dictionary in B.pecas:
+			if Vetor2D.caixa(pc.poli, 0.002).has_point(p) and (Geometry2D.is_point_in_polygon(p, pc.poli) or Vetor2D.dist_poli(pc.poli, p, true) < 0.002):
+				var y := altura_plano(pc.plano, p)
+				h = y if is_nan(h) else maxf(h, y)
+	return h
 
 
 ## Chaminés: [{id, poli (planta, quadrado), y0 (um pouco abaixo do telhado), y1 (topo)}].
@@ -301,6 +363,7 @@ static func _ala(a: Dictionary, faixas: int, mat_padrao: String) -> Ala:
 	A.id = String(a.get("id", ""))
 	A.P = P
 	A.base = float(a.get("base_m", 0.0))
+	A.saia = float(a.get("saia_m", 0.0))
 	A.material = String(a.get("material", mat_padrao))
 	var tipo := String(a.get("tipo", "quatro"))
 	A.beiral = maxf(0.0, float(a.get("beiral_m", 0.0 if tipo in ["cupula", "plano"] else BEIRAL)))

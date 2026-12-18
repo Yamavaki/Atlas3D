@@ -610,40 +610,67 @@ static func _telhado(raiz: Node3D, c: Dictionary, t: Dictionary, mats: Dictionar
 			var L := p.distance_to(q)
 			_tri(st, Pa, Qa, Qa + baixo, nf, Vector2(0, 0), Vector2(L, 0), Vector2(L, esp))
 			_tri(st, Pa, Qa + baixo, Pa + baixo, nf, Vector2(0, 0), Vector2(L, esp), Vector2(0, esp))
-	# saias (lanternim, água-furtada): faixa em pé (o material mostra o avesso; uma face só, sem brigar)
+	# saias (lanternim, água-furtada): faixa em pé com o pé no telhado de baixo (uma face só, sem brigar).
+	# Saia de vidro: mureta da parede até vidro_de, vidro em cima e montantes de madeira.
 	for sa: Dictionary in Telhado.saias(t):
-		var mat_s := String(sa.material) if String(sa.material) != "" else _material_parede(c, float(sa.y1))
+		var vidro := sa.has("vidro_de")
+		var mat_parede := _material_parede(c, float(sa.y1))
+		var mat_s := String(sa.material) if String(sa.material) != "" else mat_parede
 		var a2: Vector2 = sa.a
 		var b2: Vector2 = sa.b
-		var st_s := pac.st(pac.chave((a2 + b2) * 0.5), mat_s)
+		var chave := pac.chave((a2 + b2) * 0.5)
 		var d := (b2 - a2).normalized()
 		var nf := Vector3(d.y, 0, -d.x)  # contorno anti-horário: para fora
-		var L := a2.distance_to(b2)
-		var h := float(sa.y1) - float(sa.y0)
-		var A0 := Vector3(a2.x, float(sa.y0), a2.y)
-		var B0 := Vector3(b2.x, float(sa.y0), b2.y)
-		var A1 := Vector3(a2.x, float(sa.y1), a2.y)
-		var B1 := Vector3(b2.x, float(sa.y1), b2.y)
-		_tri(st_s, A0, B0, B1, nf, Vector2(0, h), Vector2(L, h), Vector2(L, 0))
-		_tri(st_s, A0, B1, A1, nf, Vector2(0, h), Vector2(L, 0), Vector2(0, 0))
-	# furos: a borda do pano em volta (testeira), na altura do telhado inteiro
+		var y1 := float(sa.y1)
+		var meio := float(sa.vidro_de) if vidro else -INF
+		var pe: PackedVector2Array = sa.pe
+		for k in pe.size() - 1:
+			var t0 := pe[k].x
+			var t1 := pe[k + 1].x
+			if vidro:
+				_faixa(pac.st(chave, mat_parede), a2, b2, t0, t1, pe[k].y, pe[k + 1].y, meio, meio, nf)
+				_faixa(pac.st(chave, mat_s), a2, b2, t0, t1, maxf(pe[k].y, meio), maxf(pe[k + 1].y, meio), y1, y1, nf)
+			else:
+				_faixa(pac.st(chave, mat_s), a2, b2, t0, t1, pe[k].y, pe[k + 1].y, y1, y1, nf)
+		if vidro:
+			# montantes: um em cada ponta e a cada ~0,9 m, e uma travessa em cima e embaixo do vidro
+			var st_m := pac.st(chave, "madeira")
+			var L := a2.distance_to(b2)
+			var n_vaos := maxi(1, roundi(L / 0.9))
+			var nv := Vector2(nf.x, nf.z)
+			for k in n_vaos + 1:
+				var q := a2.lerp(b2, float(k) / n_vaos) + nv * 0.02
+				_caixa_em_pe(st_m, _quadrado(q, d, 0.06, 0.06), meio, y1 - 0.04)
+			for yy in [meio, y1 - 0.1]:
+				_caixa_em_pe(st_m, _retangulo(a2 + nv * 0.02, b2 + nv * 0.02, 0.06), yy, yy + 0.06)
+	# furos: moldura de madeira em volta, que acompanha o telhado (amostras a cada 0,2 m: o furo pode
+	# pegar duas águas ou uma água-furtada) e desce a espessura do telhado
 	for F: PackedVector2Array in Telhado.furos_de(t):
-		var st_f := pac.st(pac.chave(Vetor2D.caixa(F).get_center()), String(t.get("material", "telhado")) + "@uv")
+		var st_f := pac.st(pac.chave(Vetor2D.caixa(F).get_center()), "madeira")
 		for i in F.size():
 			var p := F[i]
 			var q := F[(i + 1) % F.size()]
-			var hp := Telhado.altura_em(inteiro, p)
-			var hq := Telhado.altura_em(inteiro, q)
-			if is_nan(hp) or is_nan(hq):
-				continue
 			var d := (q - p).normalized()
 			var nf := Vector3(-d.y, 0, d.x)  # furo anti-horário: a borda olha para dentro do furo
-			var L := p.distance_to(q)
-			var Pa := Vector3(p.x, hp, p.y)
-			var Qa := Vector3(q.x, hq, q.y)
-			var bx := Vector3(0, -esp, 0)
-			_tri(st_f, Pa, Qa + bx, Qa, nf, Vector2(0, 0), Vector2(L, esp), Vector2(L, 0))
-			_tri(st_f, Pa, Pa + bx, Qa + bx, nf, Vector2(0, 0), Vector2(0, esp), Vector2(L, esp))
+			var n_pass := maxi(1, ceili(p.distance_to(q) / 0.2))
+			for k in n_pass:
+				var t0 := float(k) / n_pass
+				var t1 := float(k + 1) / n_pass
+				var hp := Telhado.altura_em(inteiro, p.lerp(q, t0))
+				var hq := Telhado.altura_em(inteiro, p.lerp(q, t1))
+				if is_nan(hp) or is_nan(hq):
+					continue
+				# face de dentro (toda a espessura), face de fora (só a sobra acima das telhas) e o topo
+				_faixa(st_f, p, q, t0, t1, hp - esp - 0.03, hq - esp - 0.03, hp + 0.05, hq + 0.05, nf)
+				var fora := Vector2(d.y, -d.x) * 0.07
+				_faixa(st_f, p + fora, q + fora, t0, t1, hp - 0.02, hq - 0.02, hp + 0.05, hq + 0.05, -nf)
+				var pa := p.lerp(q, t0)
+				var pb := p.lerp(q, t1)
+				var A0 := Vector3(pa.x, hp + 0.05, pa.y)
+				var B0 := Vector3(pb.x, hq + 0.05, pb.y)
+				var f3 := Vector3(fora.x, 0, fora.y)
+				_tri(st_f, A0, B0, B0 + f3, Vector3.UP, Vector2.ZERO, Vector2(0.2, 0), Vector2(0.2, 0.07))
+				_tri(st_f, A0, B0 + f3, A0 + f3, Vector3.UP, Vector2.ZERO, Vector2(0.2, 0.07), Vector2(0, 0.07))
 	# janelas das águas-furtadas: vidro e moldura na frente da saia
 	for j: Dictionary in Telhado.janelas(t):
 		no.add_child(_janela_telhado(j, mats))
@@ -663,6 +690,34 @@ static func _telhado(raiz: Node3D, c: Dictionary, t: Dictionary, mats: Dictionar
 		var dentro := ni * float(o.espessura)
 		_oitao(st, a + dentro, b + dentro, float(o.base), o.dentro, Vector3(ni.x, 0, ni.y))
 	return pac.montar(no, "Malha", mats, mat_padrao)
+
+
+## Faixa em pé no lado a-b, de t0 a t1, com o pé em (ya0, yb0) e o topo em (ya1, yb1). Pula se não tem altura.
+static func _faixa(st: SurfaceTool, a: Vector2, b: Vector2, t0: float, t1: float, ya0: float, yb0: float, ya1: float, yb1: float, nf: Vector3) -> void:
+	if ya1 - ya0 < 0.005 and yb1 - yb0 < 0.005:
+		return
+	var p := a.lerp(b, t0)
+	var q := a.lerp(b, t1)
+	var L0 := a.distance_to(b) * t0
+	var L1 := a.distance_to(b) * t1
+	var A0 := Vector3(p.x, ya0, p.y)
+	var B0 := Vector3(q.x, yb0, q.y)
+	var A1 := Vector3(p.x, maxf(ya1, ya0), p.y)
+	var B1 := Vector3(q.x, maxf(yb1, yb0), q.y)
+	_tri(st, A0, B0, B1, nf, Vector2(L0, -ya0), Vector2(L1, -yb0), Vector2(L1, -B1.y))
+	_tri(st, A0, B1, A1, nf, Vector2(L0, -ya0), Vector2(L1, -B1.y), Vector2(L0, -A1.y))
+
+
+## Quadrado de lado l (ao longo de d) por w, centrado em c (planta).
+static func _quadrado(c: Vector2, d: Vector2, l: float, w: float) -> PackedVector2Array:
+	var n := d.orthogonal()
+	return PackedVector2Array([c - d * l * 0.5 - n * w * 0.5, c + d * l * 0.5 - n * w * 0.5, c + d * l * 0.5 + n * w * 0.5, c - d * l * 0.5 + n * w * 0.5])
+
+
+## Retângulo de a até b com largura w (planta).
+static func _retangulo(a: Vector2, b: Vector2, w: float) -> PackedVector2Array:
+	var n := (b - a).normalized().orthogonal() * w * 0.5
+	return PackedVector2Array([a - n, b - n, b + n, a + n])
 
 
 ## Janela da água-furtada: vidro um pouco para fora da saia, com moldura de madeira (4 réguas).
