@@ -110,6 +110,7 @@ func montar(receita_v2: Dictionary) -> void:
 	_raiz.add_child(folhas_lote)
 	_camadas_sujas = true
 	_construcoes.clear()
+	_objetos.clear()
 	_versao_partes += 1
 	_folhas.clear()
 	_tokens.clear()
@@ -157,7 +158,7 @@ var _escondidas := {}  ## peças de grupos desligados (Grupos.escondidas): não 
 func atualizar(lote: Dictionary, _sentido := 1) -> void:
 	var al := Historico.alcance(lote)
 	_casa_do_token.clear()
-	if al.tudo or al.secoes.any(func(x): return not x in ["construcoes", "tokens_iniciais", "terreno", "grupos"]):
+	if al.tudo or al.secoes.any(func(x): return not x in ["construcoes", "tokens_iniciais", "terreno", "grupos", "objetos"]):
 		montar(dados)
 		return
 	if "terreno" in al.secoes:
@@ -170,17 +171,24 @@ func atualizar(lote: Dictionary, _sentido := 1) -> void:
 		ids[i] = true
 	if "grupos" in al.secoes:  # grupo ligado ou desligado: só as peças que mudaram
 		var novas := Grupos.escondidas(dados)
-		for lista in ["objetos", "luzes"]:
-			for it in dados.get(lista, []):
-				if novas.has(String(it.get("id", ""))) != _escondidas.has(String(it.get("id", ""))):
-					montar(dados)
-					return
+		for it in dados.get("luzes", []):
+			if novas.has(String(it.get("id", ""))) != _escondidas.has(String(it.get("id", ""))):
+				montar(dados)
+				return
+		for it in dados.get("objetos", []):
+			var oid := String(it.get("id", ""))
+			if novas.has(oid) != _escondidas.has(oid):
+				ids[oid] = true
+				if not "objetos" in al.secoes:
+					al.secoes.append("objetos")
 		for c in dados.get("construcoes", []):
 			var cid := String(c.get("id", ""))
 			if novas.has(cid) != _escondidas.has(cid):
 				ids[cid] = true
 		_escondidas = novas
-	elif not "construcoes" in al.secoes:
+	if "objetos" in al.secoes:
+		_atualizar_objetos(ids)
+	if not "construcoes" in al.secoes and not "grupos" in al.secoes:
 		return
 	if ids.is_empty():
 		return
@@ -524,24 +532,69 @@ static func _vec3(a: Variant, padrao := Vector3.ZERO) -> Vector3:
 
 
 # ---------- objetos ----------
+var _objetos := {}  ## id do objeto -> Node3D (a peça de origem; o lote desenha)
+
+
+## Nó do objeto (para o editor: seleção, prévia ao arrastar), ou null.
+func objeto_no(id: String) -> Node3D:
+	var no: Node3D = _objetos.get(id)
+	return no if is_instance_valid(no) else null
+
+
 func _criar_objeto(o: Dictionary) -> bool:
-	var base: String = o.get("modelo", "")
-	var arq := base + ".glb"
-	if ajustes().modelo_baixo and ResourceLoader.exists(base + "_baixo.glb"):
-		arq = base + "_baixo.glb"
-	if not ResourceLoader.exists(arq):
-		push_warning("Modelo não encontrado: %s" % arq)
+	var id := String(o.get("id", "objeto"))
+	var asset: String = Catalogo.asset_de(o)
+	var mod := BibliotecaAssets.modelo(asset, bool(ajustes().modelo_baixo))
+	if mod.is_empty():
+		push_warning("Asset não encontrado: %s" % asset)
 		return false
-	var cena: PackedScene = load(arq)
-	var inst := cena.instantiate() as Node3D
-	inst.name = String(o.get("id", "objeto"))
-	inst.position = _vec3(o.get("pos"))
-	inst.rotation_degrees.y = float(o.get("giro", 0.0))
-	inst.scale = Vector3.ONE * float(o.get("escala", 1.0))
+	var inst := Node3D.new()
+	inst.name = id
+	aplicar_lugar(inst, o)
+	var custom := PaletaCores.padrao().custom_de(o.get("cores"))
+	for p in mod.pecas:
+		var mi := MeshInstance3D.new()
+		mi.mesh = p.malha
+		mi.transform = p.xf
+		mi.set_meta("custom", custom)
+		inst.add_child(mi)
 	_raiz.add_child(inst)
 	_camadas_de_objeto(inst)
-	folhas_lote.registrar_no(inst.name, inst)
+	folhas_lote.registrar_no(id, inst)
+	_objetos[id] = inst
 	return true
+
+
+## Posição, giro e escala do objeto da receita no nó (escala do catálogo x a do objeto).
+static func aplicar_lugar(no: Node3D, o: Dictionary) -> void:
+	var e: Dictionary = Catalogo.padrao().de(Catalogo.asset_de(o))
+	no.position = _vec3(o.get("pos"))
+	no.rotation_degrees = Vector3(0, float(o.get("giro", 0.0)), 0)
+	no.scale = Catalogo.escala_de(o) * float(e.get("escala", 1.0))
+
+
+func _tirar_objeto(id: String) -> void:
+	folhas_lote.tirar(id)
+	var no: Node3D = _objetos.get(id)
+	if is_instance_valid(no):
+		no.queue_free()
+	_objetos.erase(id)
+
+
+## Refaz só os objetos tocados (o resto do mapa fica): mudou lugar, cor ou asset, entrou ou saiu.
+func _atualizar_objetos(ids: Dictionary) -> void:
+	var existem := {}
+	for o in dados.get("objetos", []):
+		var id := String(o.get("id", ""))
+		existem[id] = true
+		if not ids.has(id) and _objetos.has(id):
+			continue
+		_tirar_objeto(id)
+		if not _escondidas.has(id):
+			_criar_objeto(o)
+	for id in _objetos.keys():
+		if not existem.has(id):
+			_tirar_objeto(id)
 
 
 ## Objeto e chama de tocha não tapam a visão do token (as câmeras do olho não os desenham).

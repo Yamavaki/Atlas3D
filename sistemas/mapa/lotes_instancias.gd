@@ -80,7 +80,8 @@ func _por_no(id: String, no: Node3D) -> bool:
 		if not _lotes.has(chave):
 			_lotes[chave] = {"no": null, "itens": [], "mat": m.material_override, "sombra": m.cast_shadow, "reg": chave[0], "malha": malha, "camadas": camadas}
 		var lote: Dictionary = _lotes[chave]
-		var item := {"mi": m, "tamanho": (m.mesh as BoxMesh).size if caixa else Vector3.ONE, "folha": id}
+		var item := {"mi": m, "tamanho": (m.mesh as BoxMesh).size if caixa else Vector3.ONE, "folha": id,
+			"custom": m.get_meta("custom", Color(0, 0, 0, 0))}  # cores das partes (PaletaCores)
 		lote.itens.append(item)
 		lote["refazer"] = true
 		lista.append(item)
@@ -149,6 +150,7 @@ func _process(_d: float) -> void:
 
 ## Leva ao desenho o que mudou (o ConstrutorMapa chama a cada quadro; os testes, quando querem).
 func atualizar() -> void:
+	PaletaCores.padrao().subir()
 	for k in _lotes.keys():
 		var lote: Dictionary = _lotes[k]
 		if lote.get("refazer", false):
@@ -190,6 +192,7 @@ func _montar(k: Variant, lote: Dictionary) -> void:
 		no.layers = lote.camadas
 		no.multimesh = MultiMesh.new()
 		no.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		no.multimesh.use_custom_data = true  # números das cores das partes dos objetos (material_asset)
 		no.multimesh.mesh = lote.malha
 		add_child(no)
 		lote.no = no
@@ -206,6 +209,7 @@ func _por_todas(lote: Dictionary) -> void:
 	for item in lote.itens:
 		if item.has("mm"):
 			(item.mm as MultiMesh).set_instance_transform(int(item.i), _xf(item))
+			(item.mm as MultiMesh).set_instance_custom_data(int(item.i), item.custom)
 
 
 ## Onde a caixa vai: a da folha de origem, na medida dela; escondida ou cortada (só sombra) = some.

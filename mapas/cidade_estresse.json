@@ -37259,370 +37259,350 @@
 		{
 			"id": "o1",
 			"pos": [172.69, 6.64, 56.62],
-			"giro": 317,
-			"modelo": "res://assets/gerados/modelos/barril"
+			"asset": "res://assets/gerados/modelos/barril",
+			"giro": 317
 		},
 		{
 			"id": "o2",
 			"pos": [157.8, 7.98, 57.34],
-			"giro": 75,
-			"modelo": "res://assets/terceiros/modelos/caixote"
+			"asset": "res://assets/terceiros/modelos/caixote",
+			"giro": 75
 		},
 		{
 			"id": "o3",
 			"pos": [29.96, 0.16, 16.46],
-			"giro": 358,
-			"modelo": "res://assets/terceiros/modelos/entulho"
+			"asset": "res://assets/terceiros/modelos/entulho",
+			"giro": 358
 		},
 		{
 			"id": "o4",
 			"pos": [30.92, -1.31, 199.44],
-			"giro": 343,
-			"modelo": "res://assets/gerados/modelos/barril"
+			"asset": "res://assets/gerados/modelos/barril",
+			"giro": 343
 		},
 		{
 			"id": "o5",
 			"pos": [169.3, 9.93, 23.21],
-			"giro": 162,
-			"modelo": "res://assets/terceiros/modelos/caixote"
+			"asset": "res://assets/terceiros/modelos/caixote",
+			"giro": 162
 		},
 		{
 			"id": "o6",
 			"pos": [61.18, -0.72, 136.02],
-			"giro": 153,
-			"modelo": "res://assets/gerados/modelos/barril"
+			"asset": "res://assets/gerados/modelos/barril",
+			"giro": 153
 		},
 		{
 			"id": "o7",
 			"pos": [108.51, -1.06, 171.64],
-			"giro": 205,
-			"modelo": "res://assets/terceiros/modelos/caixote"
+			"asset": "res://assets/terceiros/modelos/caixote",
+			"giro": 205
 		},
 		{
 			"id": "o8",
 			"pos": [88.2, 0.74, 62.91],
-			"giro": 122,
-			"modelo": "res://assets/terceiros/modelos/entulho"
+			"asset": "res://assets/terceiros/modelos/entulho",
+			"giro": 122
 		},
-		{
-			"id": "o9",
-			"pos": [62.3, 0.99, 30.4],
-			"giro": 294,
-			"modelo": "res://assets/gerados/modelos/barril"
-		},
+		{ "id": "o9", "pos": [62.3, 0.99, 30.4], "asset": "res://assets/gerados/modelos/barril", "giro": 294 },
 		{
 			"id": "o10",
 			"pos": [170.79, -1.07, 80.88],
-			"giro": 38,
-			"modelo": "res://assets/terceiros/modelos/caixote"
+			"asset": "res://assets/terceiros/modelos/caixote",
+			"giro": 38
 		},
 		{
 			"id": "o11",
 			"pos": [42.61, 1.25, 115.29],
-			"giro": 113,
-			"modelo": "res://assets/terceiros/modelos/entulho"
+			"asset": "res://assets/terceiros/modelos/entulho",
+			"giro": 113
 		},
 		{
 			"id": "o12",
 			"pos": [200.37, 0.35, 85.4],
-			"giro": 68,
-			"modelo": "res://assets/gerados/modelos/barril"
+			"asset": "res://assets/gerados/modelos/barril",
+			"giro": 68
 		},
 		{
 			"id": "o13",
 			"pos": [34.87, -1.5, 173.05],
-			"giro": 185,
-			"modelo": "res://assets/terceiros/modelos/caixote"
+			"asset": "res://assets/terceiros/modelos/caixote",
+			"giro": 185
 		},
 		{
 			"id": "o14",
 			"pos": [57.94, -0.82, 193.03],
-			"giro": 310,
-			"modelo": "res://assets/terceiros/modelos/entulho"
+			"asset": "res://assets/terceiros/modelos/entulho",
+			"giro": 310
 		},
 		{
 			"id": "o15",
 			"pos": [114.34, 2.02, 30.34],
-			"giro": 3,
-			"modelo": "res://assets/gerados/modelos/barril"
+			"asset": "res://assets/gerados/modelos/barril",
+			"giro": 3
 		},
 		{
 			"id": "o16",
 			"pos": [30.56, -1.24, 95.82],
-			"giro": 230,
-			"modelo": "res://assets/terceiros/modelos/caixote"
+			"asset": "res://assets/terceiros/modelos/caixote",
+			"giro": 230
 		},
 		{
 			"id": "o17",
 			"pos": [104.9, -0.53, 144.34],
-			"giro": 314,
-			"modelo": "res://assets/terceiros/modelos/entulho"
+			"asset": "res://assets/terceiros/modelos/entulho",
+			"giro": 314
 		},
 		{
 			"id": "o18",
 			"pos": [199.69, -0.06, 169.88],
-			"giro": 296,
-			"modelo": "res://assets/gerados/modelos/barril"
+			"asset": "res://assets/gerados/modelos/barril",
+			"giro": 296
 		},
 		{
 			"id": "o19",
 			"pos": [145.46, -1.35, 196.88],
-			"giro": 3,
-			"modelo": "res://assets/terceiros/modelos/caixote"
+			"asset": "res://assets/terceiros/modelos/caixote",
+			"giro": 3
 		},
 		{
 			"id": "o20",
 			"pos": [4.8, 1.29, 160.77],
-			"giro": 290,
-			"modelo": "res://assets/terceiros/modelos/entulho"
+			"asset": "res://assets/terceiros/modelos/entulho",
+			"giro": 290
 		},
 		{
 			"id": "o21",
 			"pos": [90.54, -2.49, 113.39],
-			"giro": 242,
-			"modelo": "res://assets/gerados/modelos/barril"
+			"asset": "res://assets/gerados/modelos/barril",
+			"giro": 242
 		},
 		{
 			"id": "o22",
 			"pos": [3.32, 0.14, 43.51],
-			"giro": 114,
-			"modelo": "res://assets/terceiros/modelos/caixote"
+			"asset": "res://assets/terceiros/modelos/caixote",
+			"giro": 114
 		},
 		{
 			"id": "o23",
 			"pos": [180.28, -0.09, 141.3],
-			"giro": 227,
-			"modelo": "res://assets/terceiros/modelos/entulho"
+			"asset": "res://assets/terceiros/modelos/entulho",
+			"giro": 227
 		},
 		{
 			"id": "o24",
 			"pos": [2.19, 0.42, 135.63],
-			"giro": 113,
-			"modelo": "res://assets/gerados/modelos/barril"
+			"asset": "res://assets/gerados/modelos/barril",
+			"giro": 113
 		},
 		{
 			"id": "o25",
 			"pos": [106.74, 2.44, 31.76],
-			"giro": 34,
-			"modelo": "res://assets/terceiros/modelos/caixote"
+			"asset": "res://assets/terceiros/modelos/caixote",
+			"giro": 34
 		},
 		{
 			"id": "o26",
 			"pos": [85.12, 1.52, 55.94],
-			"giro": 160,
-			"modelo": "res://assets/terceiros/modelos/entulho"
+			"asset": "res://assets/terceiros/modelos/entulho",
+			"giro": 160
 		},
 		{
 			"id": "o27",
 			"pos": [189.01, 4.39, 32.62],
-			"giro": 194,
-			"modelo": "res://assets/gerados/modelos/barril"
+			"asset": "res://assets/gerados/modelos/barril",
+			"giro": 194
 		},
 		{
 			"id": "o28",
 			"pos": [197.39, -1.3, 189.24],
-			"giro": 141,
-			"modelo": "res://assets/terceiros/modelos/caixote"
+			"asset": "res://assets/terceiros/modelos/caixote",
+			"giro": 141
 		},
 		{
 			"id": "o29",
 			"pos": [43.87, -2.01, 3.49],
-			"giro": 66,
-			"modelo": "res://assets/terceiros/modelos/entulho"
+			"asset": "res://assets/terceiros/modelos/entulho",
+			"giro": 66
 		},
 		{
 			"id": "o30",
 			"pos": [60.95, 0.39, 53.36],
-			"giro": 107,
-			"modelo": "res://assets/gerados/modelos/barril"
+			"asset": "res://assets/gerados/modelos/barril",
+			"giro": 107
 		},
 		{
 			"id": "o31",
 			"pos": [27.43, 2.78, 171.86],
-			"giro": 150,
-			"modelo": "res://assets/terceiros/modelos/caixote"
+			"asset": "res://assets/terceiros/modelos/caixote",
+			"giro": 150
 		},
 		{
 			"id": "o32",
 			"pos": [168.98, 9.86, 49.64],
-			"giro": 261,
-			"modelo": "res://assets/terceiros/modelos/entulho"
+			"asset": "res://assets/terceiros/modelos/entulho",
+			"giro": 261
 		},
 		{
 			"id": "o33",
 			"pos": [132.54, -0.44, 2.1],
-			"giro": 329,
-			"modelo": "res://assets/gerados/modelos/barril"
+			"asset": "res://assets/gerados/modelos/barril",
+			"giro": 329
 		},
 		{
 			"id": "o34",
 			"pos": [1.46, -1.05, 88.51],
-			"giro": 19,
-			"modelo": "res://assets/terceiros/modelos/caixote"
+			"asset": "res://assets/terceiros/modelos/caixote",
+			"giro": 19
 		},
 		{
 			"id": "o35",
 			"pos": [73.15, -2.33, 87.53],
-			"giro": 111,
-			"modelo": "res://assets/terceiros/modelos/entulho"
+			"asset": "res://assets/terceiros/modelos/entulho",
+			"giro": 111
 		},
 		{
 			"id": "o36",
 			"pos": [175.15, 4.99, 60.33],
-			"giro": 195,
-			"modelo": "res://assets/terceiros/modelos/caixote"
+			"asset": "res://assets/terceiros/modelos/caixote",
+			"giro": 195
 		},
 		{
 			"id": "o37",
 			"pos": [116.3, -0.37, 121.27],
-			"giro": 212,
-			"modelo": "res://assets/terceiros/modelos/entulho"
+			"asset": "res://assets/terceiros/modelos/entulho",
+			"giro": 212
 		},
 		{
 			"id": "o38",
 			"pos": [191.47, -0.06, 0.98],
-			"giro": 337,
-			"modelo": "res://assets/gerados/modelos/barril"
+			"asset": "res://assets/gerados/modelos/barril",
+			"giro": 337
 		},
 		{
 			"id": "o39",
 			"pos": [142.9, 4.78, 14.23],
-			"giro": 191,
-			"modelo": "res://assets/terceiros/modelos/caixote"
+			"asset": "res://assets/terceiros/modelos/caixote",
+			"giro": 191
 		},
 		{
 			"id": "o40",
 			"pos": [20.14, 1.28, 59.45],
-			"giro": 343,
-			"modelo": "res://assets/terceiros/modelos/entulho"
+			"asset": "res://assets/terceiros/modelos/entulho",
+			"giro": 343
 		},
 		{
 			"id": "o41",
 			"pos": [31.75, -0.57, 12.48],
-			"giro": 304,
-			"modelo": "res://assets/gerados/modelos/barril"
+			"asset": "res://assets/gerados/modelos/barril",
+			"giro": 304
 		},
 		{
 			"id": "o42",
 			"pos": [197.72, -0.03, 30.75],
-			"giro": 89,
-			"modelo": "res://assets/terceiros/modelos/entulho"
+			"asset": "res://assets/terceiros/modelos/entulho",
+			"giro": 89
 		},
 		{
 			"id": "o43",
 			"pos": [5.41, 1.21, 60.65],
-			"giro": 49,
-			"modelo": "res://assets/gerados/modelos/barril"
+			"asset": "res://assets/gerados/modelos/barril",
+			"giro": 49
 		},
 		{
 			"id": "o44",
 			"pos": [2.12, -0.74, 187.24],
-			"giro": 351,
-			"modelo": "res://assets/terceiros/modelos/caixote"
+			"asset": "res://assets/terceiros/modelos/caixote",
+			"giro": 351
 		},
 		{
 			"id": "o45",
 			"pos": [50.83, -0.19, 56.81],
-			"giro": 91,
-			"modelo": "res://assets/terceiros/modelos/entulho"
+			"asset": "res://assets/terceiros/modelos/entulho",
+			"giro": 91
 		},
 		{
 			"id": "o46",
 			"pos": [32.87, 0.1, 84.85],
-			"giro": 305,
-			"modelo": "res://assets/gerados/modelos/barril"
+			"asset": "res://assets/gerados/modelos/barril",
+			"giro": 305
 		},
 		{
 			"id": "o47",
 			"pos": [106.73, -0.68, 143.29],
-			"giro": 342,
-			"modelo": "res://assets/terceiros/modelos/caixote"
+			"asset": "res://assets/terceiros/modelos/caixote",
+			"giro": 342
 		},
 		{
 			"id": "o48",
 			"pos": [29.17, 1.56, 71.06],
-			"giro": 94,
-			"modelo": "res://assets/terceiros/modelos/entulho"
+			"asset": "res://assets/terceiros/modelos/entulho",
+			"giro": 94
 		},
 		{
 			"id": "o49",
 			"pos": [53.93, -0.34, 141.91],
-			"giro": 116,
-			"modelo": "res://assets/gerados/modelos/barril"
+			"asset": "res://assets/gerados/modelos/barril",
+			"giro": 116
 		},
 		{
 			"id": "o50",
 			"pos": [86.29, -2.32, 111.19],
-			"giro": 85,
-			"modelo": "res://assets/terceiros/modelos/caixote"
+			"asset": "res://assets/terceiros/modelos/caixote",
+			"giro": 85
 		},
 		{
 			"id": "o51",
 			"pos": [20.36, -1.44, 84.82],
-			"giro": 36,
-			"modelo": "res://assets/terceiros/modelos/entulho"
+			"asset": "res://assets/terceiros/modelos/entulho",
+			"giro": 36
 		},
 		{
 			"id": "o52",
 			"pos": [114.78, 1.79, 161.47],
-			"giro": 66,
-			"modelo": "res://assets/gerados/modelos/barril"
+			"asset": "res://assets/gerados/modelos/barril",
+			"giro": 66
 		},
 		{
 			"id": "o53",
 			"pos": [117.5, 1.9, 32.4],
-			"giro": 269,
-			"modelo": "res://assets/terceiros/modelos/caixote"
+			"asset": "res://assets/terceiros/modelos/caixote",
+			"giro": 269
 		},
 		{
 			"id": "o54",
 			"pos": [88.08, -1.03, 98.14],
-			"giro": 221,
-			"modelo": "res://assets/terceiros/modelos/entulho"
+			"asset": "res://assets/terceiros/modelos/entulho",
+			"giro": 221
 		},
 		{
 			"id": "o55",
 			"pos": [66.78, 0.91, 60.64],
-			"giro": 28,
-			"modelo": "res://assets/gerados/modelos/barril"
+			"asset": "res://assets/gerados/modelos/barril",
+			"giro": 28
 		},
 		{
 			"id": "o56",
 			"pos": [169.75, 9.27, 52.21],
-			"giro": 0,
-			"modelo": "res://assets/terceiros/modelos/caixote"
+			"asset": "res://assets/terceiros/modelos/caixote",
+			"giro": 0
 		},
 		{
 			"id": "o57",
 			"pos": [174.49, 0.93, 5.2],
-			"giro": 150,
-			"modelo": "res://assets/terceiros/modelos/entulho"
+			"asset": "res://assets/terceiros/modelos/entulho",
+			"giro": 150
 		},
-		{ "id": "o58", "pos": [107, -1.33, 73], "giro": 0, "modelo": "res://assets/terceiros/modelos/mesa" },
-		{
-			"id": "o59",
-			"pos": [104, -0.37, 78.2],
-			"giro": 60,
-			"modelo": "res://assets/gerados/modelos/barril"
-		},
-		{
-			"id": "o60",
-			"pos": [98, -0.09, 78.2],
-			"giro": 120,
-			"modelo": "res://assets/terceiros/modelos/mesa"
-		},
-		{ "id": "o61", "pos": [95, 0.06, 73], "giro": 180, "modelo": "res://assets/gerados/modelos/barril" },
-		{
-			"id": "o62",
-			"pos": [98, -0.42, 67.8],
-			"giro": 240,
-			"modelo": "res://assets/terceiros/modelos/mesa"
-		},
+		{ "id": "o58", "pos": [107, -1.33, 73], "asset": "res://assets/terceiros/modelos/mesa", "giro": 0 },
+		{ "id": "o59", "pos": [104, -0.37, 78.2], "asset": "res://assets/gerados/modelos/barril", "giro": 60 },
+		{ "id": "o60", "pos": [98, -0.09, 78.2], "asset": "res://assets/terceiros/modelos/mesa", "giro": 120 },
+		{ "id": "o61", "pos": [95, 0.06, 73], "asset": "res://assets/gerados/modelos/barril", "giro": 180 },
+		{ "id": "o62", "pos": [98, -0.42, 67.8], "asset": "res://assets/terceiros/modelos/mesa", "giro": 240 },
 		{
 			"id": "o63",
 			"pos": [104, -1.16, 67.8],
-			"giro": 300,
-			"modelo": "res://assets/gerados/modelos/barril"
+			"asset": "res://assets/gerados/modelos/barril",
+			"giro": 300
 		}
 	],
 	"terreno": {

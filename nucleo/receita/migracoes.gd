@@ -15,11 +15,21 @@ static func migrar(dados: Dictionary) -> Dictionary:
 		return {"dados": {}, "erros": ["Formato desconhecido: %s" % d.get("formato", "(nenhum)")], "avisos": avisos}
 	if versao > Receita.VERSAO:
 		return {"dados": {}, "erros": ["Receita da versão %d, mais nova que este app (%d)." % [versao, Receita.VERSAO]], "avisos": avisos}
+	_objetos_com_asset(d)
 	if not d.has(Grupos.LISTA):
 		# mapas de antes dos grupos: cada casa vira um grupo com o nome dela
 		for o in Grupos.grupo_por_casa(d):
 			Operacoes.aplicar(d, o, 1)
 	return {"dados": d, "erros": [], "avisos": avisos}
+
+
+## Objetos de antes da Etapa 8: "modelo" (caminho do arquivo) vira "asset" (o Catalogo acha pelo caminho).
+static func _objetos_com_asset(d: Dictionary) -> void:
+	for o in d.get("objetos", []):
+		if typeof(o) == TYPE_DICTIONARY and o.has("modelo"):
+			if not o.has("asset"):
+				o["asset"] = o["modelo"]
+			o.erase("modelo")
 
 
 # ---------------------------------------------------------------- v1 → v2

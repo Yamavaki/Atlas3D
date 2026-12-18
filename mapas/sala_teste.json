@@ -102,18 +102,18 @@
 		}
 	},
 	"objetos": [
-		{ "id": "o1", "pos": [5.25, 0, 5.25], "giro": 15, "modelo": "res://assets/terceiros/modelos/mesa" },
-		{ "id": "o2", "pos": [0.9, 0, 0.9], "giro": 0, "modelo": "res://assets/gerados/modelos/barril" },
-		{ "id": "o3", "pos": [2.25, 0, 0.825], "giro": 40, "modelo": "res://assets/gerados/modelos/barril" },
-		{ "id": "o4", "pos": [9.6, 0, 0.9], "giro": 10, "modelo": "res://assets/terceiros/modelos/caixote" },
-		{ "id": "o5", "pos": [9.6, 0, 2.25], "giro": -20, "modelo": "res://assets/terceiros/modelos/caixote" },
-		{ "id": "o6", "pos": [8.7, 0, 9], "giro": 0, "modelo": "res://assets/terceiros/modelos/entulho" },
+		{ "id": "o1", "pos": [5.25, 0, 5.25], "asset": "res://assets/terceiros/modelos/mesa", "giro": 15 },
+		{ "id": "o2", "pos": [0.9, 0, 0.9], "asset": "res://assets/gerados/modelos/barril", "giro": 0 },
+		{ "id": "o3", "pos": [2.25, 0, 0.825], "asset": "res://assets/gerados/modelos/barril", "giro": 40 },
+		{ "id": "o4", "pos": [9.6, 0, 0.9], "asset": "res://assets/terceiros/modelos/caixote", "giro": 10 },
+		{ "id": "o5", "pos": [9.6, 0, 2.25], "asset": "res://assets/terceiros/modelos/caixote", "giro": -20 },
+		{ "id": "o6", "pos": [8.7, 0, 9], "asset": "res://assets/terceiros/modelos/entulho", "giro": 0 },
 		{
 			"id": "o7",
 			"pos": [1.35, 0, 9],
+			"asset": "res://assets/terceiros/modelos/pedra_musgo",
 			"escala": 0.6,
-			"giro": 30,
-			"modelo": "res://assets/terceiros/modelos/pedra_musgo"
+			"giro": 30
 		}
 	],
 	"tokens_iniciais": [
