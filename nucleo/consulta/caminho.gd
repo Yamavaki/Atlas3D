@@ -301,6 +301,8 @@ static func _vizinhos_terreno(bl: Bloqueios, grade: Grade, chao: Dictionary, niv
 		var h2 := _chao(bl, grade, chao, prox, tamanho)
 		if not is_nan(h2) and Bloqueios.sobe(grade.centro(aqui), h, grade.centro(prox), h2) and _passa(bl, grade, aqui, h, prox, h2):
 			vizinhos.append([Vector3i(prox.x, prox.y, TERRENO), passo, false])
+	if not bl.piso_perto(grade.centro(aqui), grade.lado_m * 1.6):
+		return  # longe de casa: não há porta nem varanda para entrar
 	for n in niveis.size():
 		var cota := float(niveis[n])
 		if absf(cota - h) > Bloqueios.DEGRAU:

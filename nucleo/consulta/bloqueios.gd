@@ -170,6 +170,8 @@ func terreno_andavel(p: Vector2) -> bool:
 	var agua := terreno.agua_em(p)
 	if not is_nan(agua) and agua - h > AGUA_FUNDA:
 		return false
+	if not piso_perto(p, 0.01):
+		return true
 	for k in _pisos:
 		var y := float(k) / 10.0
 		if y >= h - DEGRAU and y <= h + CABECA and tem_piso(p, y):
@@ -181,6 +183,16 @@ func terreno_andavel(p: Vector2) -> bool:
 ## INCLINACAO_MAX (o que for maior para a distância).
 static func sobe(a: Vector2, ha: float, b: Vector2, hb: float) -> bool:
 	return absf(hb - ha) <= maxf(DEGRAU, a.distance_to(b) * tan(deg_to_rad(INCLINACAO_MAX))) + 1e-3
+
+
+## Há piso de algum andar perto de p (dentro da caixa de um piso, com "folga" m)? Barato: o caminho no
+## terreno só procura porta e varanda onde isto dá sim.
+func piso_perto(p: Vector2, folga := 1.6) -> bool:
+	for k in _pisos:
+		for pz in _pisos[k]:
+			if (pz.caixa as Rect2).grow(folga).has_point(p):
+				return true
+	return false
 
 
 ## Quem está em p na altura cota está em pé no terreno (e não num andar, degrau ou telhado)?

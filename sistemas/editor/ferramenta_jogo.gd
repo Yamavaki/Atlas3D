@@ -29,6 +29,7 @@ var _caminho_para := Vector2i(1 << 30, 0)  ## para não refazer o A* a cada movi
 var _cota := NAN  ## andar (m) da casa do mouse: o que se vê, ou a outra ponta da escada debaixo do mouse
 var _cota_para := NAN
 var _escada := ""  ## id da escada debaixo do mouse
+const LIMITE_PREVIA := 8000  ## casas visitadas pelo A* da prévia do mouse
 const PASSOS_TERRENO := 3  ## pedaços da linha do caminho entre duas casas no relevo
 const PASSOS_TELHADO := 6  ## pedaços da linha do caminho entre duas casas em cima do telhado
 
@@ -101,9 +102,11 @@ func levar_token(casa: Vector2i, cota: float) -> bool:
 	return true
 
 
-func _achar(casa: Vector2i, cota: float) -> Dictionary:
+## limite: casas que o A* visita. A prévia do mouse usa LIMITE_PREVIA (lugar sem caminho, como o outro lado
+## do rio, não trava a tela); o clique procura tudo.
+func _achar(casa: Vector2i, cota: float, limite := 40000) -> Dictionary:
 	var tk: Dictionary = editor.estado.tokens[escolhido]
-	return Caminho.achar_andares(editor.bloqueios(), editor.grade, tk.casa, float(tk.cota), casa, cota, int(tk.tamanho))
+	return Caminho.achar_andares(editor.bloqueios(), editor.grade, tk.casa, float(tk.cota), casa, cota, int(tk.tamanho), limite)
 
 
 ## Põe um token novo na receita (entra no histórico) e já escolhe. cota: NAN = o andar que se vê
@@ -221,7 +224,7 @@ func _ao_mover() -> void:
 		caminho = []
 		cotas = []
 	elif _casa != _caminho_para or not is_equal_approx(_cota, _cota_para):
-		var r := _achar(_casa, _cota)
+		var r := _achar(_casa, _cota, LIMITE_PREVIA)
 		caminho.assign(r.get("casas", []))
 		cotas.assign(r.get("cotas", []))
 		_caminho_para = _casa
