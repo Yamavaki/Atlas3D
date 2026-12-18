@@ -635,3 +635,39 @@ func teste_visao_no_telhado_tapada_por_predio_alto() -> void:
 	verdade(Geometry2D.is_point_in_polygon(Vector2(-6, 3), P), "vê por cima das paredes da própria casa")
 	verdade(Geometry2D.is_point_in_polygon(Vector2(10, 3), P), "vê até a torre")
 	verdade(not Geometry2D.is_point_in_polygon(Vector2(16, 3), P), "atrás da torre não vê")
+
+
+## O pé de cada saia acompanha o telhado de baixo também entre as amostras (encontro de duas alas).
+func _pe_colado(t: Dictionary, msg: String) -> void:
+	var alas := Telhado.alas_de(t)
+	var pior := 0.0
+	for sv: Dictionary in Telhado.saias(t):
+		var pe: PackedVector2Array = sv.pe
+		var A: Telhado.Ala = null
+		for B: Telhado.Ala in alas:
+			if B.P.has(sv.a) and B.P.has(sv.b):
+				A = B
+		if A == null:
+			continue
+		for k in pe.size() - 1:
+			for f in [0.25, 0.5, 0.75]:
+				var tt: float = lerpf(pe[k].x, pe[k + 1].x, f)
+				var h := Telhado._altura_das_outras(alas, A, (sv.a as Vector2).lerp(sv.b, tt))
+				if is_nan(h):
+					continue
+				h = clampf(h, float(sv.y0), float(sv.y1))
+				pior = maxf(pior, absf(lerpf(pe[k].y, pe[k + 1].y, f) - h))
+	perto(pior, 0.0, 0.01, msg)
+
+
+func teste_lanternim_no_encontro_de_duas_alas() -> void:
+	# o L do mapa do Gustavo: duas alas de quatro águas que se cruzam; o lanternim pega o encontro
+	var k := _auto([[-10.1, -16.1, -3.9, -6.9], [-13.1, -16.1, -10.1, -10.9]])
+	var c: Dictionary = k.c
+	var tid := String(c.telhados[0].id)
+	for a in c.telhados[0].alas:
+		var rl := EdicaoTelhado.lanternim(k.dados, k.cam, tid, String(a.id))
+		k.h.exec(rl.ops, rl.nome)
+		var t: Dictionary = Receita.resolver(k.dados, k.cam.slice(0, 2)).telhados[0]
+		_pe_colado(t, "lanternim em %s: pé da saia colado no telhado" % a.id)
+		k.h.desfazer()

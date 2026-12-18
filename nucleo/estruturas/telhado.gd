@@ -97,6 +97,7 @@ static func furos_de(telhado: Dictionary) -> Array:
 ## largura, y0, y1}] (espaço da construção). A janela fica na saia da frente, subindo pelo oitão.
 static func janelas(telhado: Dictionary) -> Array:
 	var saida: Array = []
+	var alas: Array = []
 	for a in telhado.get("alas", []):
 		var j: Dictionary = a.get("janela", {})
 		if j.is_empty():
@@ -114,7 +115,23 @@ static func janelas(telhado: Dictionary) -> Array:
 			continue
 		var saia := float(a.get("saia_m", 0.0))
 		var y0 := A.base - saia + 0.2
+		# o peitoril fica acima do telhado de baixo na frente (o pé da saia)
+		if alas.is_empty():
+			alas = alas_de(telhado)
+		var ala_pronta: Ala = null
+		for B: Ala in alas:
+			if B.id == A.id:
+				ala_pronta = B
+		if ala_pronta:
+			var c0 := pa.lerp(pb, 0.5 - larg * 0.5 / maxf(pa.distance_to(pb), 0.001))
+			var c1 := pa.lerp(pb, 0.5 + larg * 0.5 / maxf(pa.distance_to(pb), 0.001))
+			for q in [c0, c1, (pa + pb) * 0.5]:
+				var hq := _altura_das_outras(alas, ala_pronta, q)
+				if not is_nan(hq):
+					y0 = maxf(y0, hq + 0.15)
 		var y1 := minf(y0 + float(j.get("altura_m", 1.0)), A.base + 0.5)
+		if y1 - y0 < 0.3:
+			continue
 		saida.append({"a": pa, "b": pb, "centro": (pa + pb) * 0.5, "n": -A.n[i], "largura": larg, "y0": y0, "y1": y1})
 	return saida
 
@@ -258,10 +275,12 @@ static func saias(telhado: Dictionary) -> Array:
 		var A: Ala = por_id[String(a.get("id", ""))]
 		var y0 := A.base - s
 		var vidro := String(a.get("saia_material", "")) == "vidro"
+		# o telhado das outras alas como aparece (o encontro de duas alas também dobra a linha do pé)
+		var vis_outras := visiveis(alas.filter(func(B: Ala) -> bool: return B != A))
 		for i in A.P.size():
 			var pa := A.P[i]
 			var pb := A.P[(i + 1) % A.P.size()]
-			var pe := _pe_da_saia(alas, A, pa, pb, y0, A.base)
+			var pe := _pe_da_saia(vis_outras, alas, A, pa, pb, y0, A.base)
 			var lado := {"a": pa, "b": pb, "y0": y0, "y1": A.base, "pe": pe,
 				"material": String(a.get("saia_material", ""))}
 			if vidro:
@@ -277,26 +296,22 @@ static func saias(telhado: Dictionary) -> Array:
 const MURETA := 0.18  ## mureta embaixo do vidro do lanternim, acima do telhado
 
 
-## O pé de uma saia no lado a-b: amostras (t, y) da altura das outras alas, presa entre y0 e y1. As
-## amostras caem nas bordas das peças das outras alas (entre elas a altura varia em linha reta).
-static func _pe_da_saia(alas: Array, A: Ala, a: Vector2, b: Vector2, y0: float, y1: float) -> PackedVector2Array:
+## O pé de uma saia no lado a-b: amostras (t, y) da altura do telhado de baixo (peças visíveis das outras
+## alas), presa entre y0 e y1. As amostras caem nas bordas das peças (entre elas a altura varia em linha reta).
+static func _pe_da_saia(vis: Array, alas: Array, A: Ala, a: Vector2, b: Vector2, y0: float, y1: float) -> PackedVector2Array:
 	var L := a.distance_to(b)
 	var ts: Array[float] = [0.0, 1.0]
 	if L > EPS:
-		for B: Ala in alas:
-			if B == A:
-				continue
-			for pc: Dictionary in B.pecas:
-				for linha in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([a, b]), pc.poli):
-					for q: Vector2 in linha:
-						ts.append(clampf((q - a).dot(b - a) / (L * L), 0.0, 1.0))
+		for pc: Dictionary in vis:
+			for linha in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([a, b]), pc.poli):
+				for q: Vector2 in linha:
+					ts.append(clampf((q - a).dot(b - a) / (L * L), 0.0, 1.0))
 	ts.sort()
 	var pe := PackedVector2Array()
 	for t in ts:
 		if not pe.is_empty() and t - pe[pe.size() - 1].x < 1e-4:
 			continue
-		var p := a.lerp(b, t)
-		var h := _altura_das_outras(alas, A, p)
+		var h := _altura_das_outras(alas, A, a.lerp(b, t))  # = a peça visível, sem errar na borda dela
 		pe.append(Vector2(t, clampf(h, y0, y1) if not is_nan(h) else y0))
 	return pe
 

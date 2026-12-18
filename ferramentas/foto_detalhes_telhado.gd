@@ -50,7 +50,7 @@ func _initialize() -> void:
 	var i := 0
 	# [centro, giro, inclinação, distância]: duas vistas gerais e dois closes (furo e lanternim)
 	for v in [[Vector3(9, 2, 4), 200.0, 38.0, 20.0], [Vector3(9, 2, 4), 20.0, 38.0, 20.0],
-			[Vector3(9.5, 4, 5.2), 20.0, 45.0, 7.0], [Vector3(6, 5, 3.5), 15.0, 25.0, 9.0]]:
+			[Vector3(9.5, 4, 5.2), 20.0, 45.0, 7.0], [Vector3(6, 5, 3.5), 15.0, 25.0, 9.0], [Vector3(8.6, 3.4, 7.0), 10.0, 12.0, 5.0]]:
 		cam.centralizar(v[0])
 		cam.giro = v[1]
 		cam.inclinacao = v[2]
