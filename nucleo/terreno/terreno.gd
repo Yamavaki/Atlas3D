@@ -1,0 +1,295 @@
+class_name Terreno
+extends RefCounted
+## O chão do mapa: alturas contínuas num ponto a cada lado_m (mundo, sem giro), pintura de materiais e água.
+## Entrada: a receita ("terreno", opcional). Saída: altura/inclinação num ponto e, nas edições, {ops, nome}
+## para o Histórico (dados puros, nada é mudado na receita recebida).
+##
+## Receita:
+##   "terreno": {lado_m, camadas: [{id, nome, material, cor, cor2, visivel}], blocos: [{id: "bI_J", alturas,
+##               pintura: {id da camada: máscara}}],
+##               aguas: [{id, tipo: "lago"|"rio", nivel_m, contorno: [[x, z]...] | linha: [[x, z]...], largura_m}],
+##               furos: [{id, contorno, caverna}] (onde o terreno não aparece nem se anda: boca de caverna)}
+##   Bloco = BLOCO × BLOCO pontos (o ponto (i, j) fica em (i, j) * lado_m e é do bloco (floor(i/B), floor(j/B))).
+##   alturas: base64 de int16 em cm (BLOCO² valores, linha a linha). Pintura em camadas, como no Photoshop:
+##   a primeira camada cobre tudo (fundo); cada camada de cima tem uma máscara por bloco (base64, 1 byte
+##   por ponto, 0..255) e cobre as de baixo onde a máscara está pintada. Cada camada tem material e cor
+##   (cor2 = segunda cor das texturas que têm duas). Máximo MAX_CAMADAS (2 texturas RGBA por bloco no shader).
+##   Bloco que não existe: plano na altura 0, só com o fundo.
+## Mapa sem "terreno" = plano na altura 0.
+
+const BLOCO := 16
+const N := BLOCO * BLOCO
+const MAX_CAMADAS := 8  ## fundo + 7 máscaras
+const CAMADAS_PADRAO := [
+	{"id": "cm1", "nome": "Grama", "material": "grama", "cor": "#ffffff"},
+	{"id": "cm2", "nome": "Terra", "material": "terra", "cor": "#ffffff"},
+	{"id": "cm3", "nome": "Pedra", "material": "pedra", "cor": "#ffffff"},
+]
+const MAX_CM := 32000  ## ±320 m
+
+var lado := 1.0
+var camadas: Array = CAMADAS_PADRAO.duplicate(true)
+var aguas: Array = []
+var furos: Array = []  ## [PackedVector2Array]: o terreno some ali (entrada de caverna, etapa própria)
+var _alt := {}  ## Vector2i (bloco) -> PackedFloat32Array (m)
+var _pin := {}  ## Vector2i (bloco) -> {id da camada: PackedByteArray (1 por ponto)}
+var _ids := {}  ## Vector2i (bloco) -> id na receita (os que já existem)
+var tocados := {}  ## blocos mexidos por esta cópia (as edições só gravam estes)
+
+
+## Lê o terreno da receita (cópia de trabalho: mexer nela não muda a receita).
+static func de(dados: Dictionary) -> Terreno:
+	var t := Terreno.new()
+	var r = dados.get("terreno")
+	if typeof(r) != TYPE_DICTIONARY:
+		return t
+	t.lado = maxf(0.1, float(r.get("lado_m", 1.0)))
+	if typeof(r.get("camadas")) == TYPE_ARRAY and not r.camadas.is_empty():
+		t.camadas = r.camadas.duplicate(true)
+	t.aguas = r.get("aguas", []).duplicate(true)
+	for f in r.get("furos", []):
+		var P := _poli(f.get("contorno", []))
+		if P.size() >= 3:
+			t.furos.append(P)
+	for b in r.get("blocos", []):
+		var k: Variant = chave_do_id(String(b.get("id", "")))
+		if k == null:
+			continue
+		var kb: Vector2i = k
+		t._ids[kb] = String(b.id)
+		var h := _decodifica_alturas(String(b.get("alturas", "")))
+		if not h.is_empty():
+			t._alt[kb] = h
+		var masc := {}
+		var pin = b.get("pintura", {})
+		if typeof(pin) == TYPE_DICTIONARY:
+			for cid in pin:
+				var m := Marshalls.base64_to_raw(String(pin[cid]))
+				if m.size() == N:
+					masc[String(cid)] = m
+		if not masc.is_empty():
+			t._pin[kb] = masc
+	return t
+
+
+static func id_do_bloco(k: Vector2i) -> String:
+	return "b%d_%d" % [k.x, k.y]
+
+
+static func chave_do_id(id: String) -> Variant:
+	if not id.begins_with("b"):
+		return null
+	var partes := id.substr(1).split("_")
+	if partes.size() != 2 or not partes[0].is_valid_int() or not partes[1].is_valid_int():
+		return null
+	return Vector2i(int(partes[0]), int(partes[1]))
+
+
+# ------------------------------------------------------------------ consulta
+func vazio() -> bool:
+	return _alt.is_empty() and _pin.is_empty() and aguas.is_empty()
+
+
+## Altura do ponto (i, j) da malha de pontos.
+func ponto(i: int, j: int) -> float:
+	var k := Vector2i(floori(float(i) / BLOCO), floori(float(j) / BLOCO))
+	var h: PackedFloat32Array = _alt.get(k, PackedFloat32Array())
+	if h.is_empty():
+		return 0.0
+	return h[(j - k.y * BLOCO) * BLOCO + (i - k.x * BLOCO)]
+
+
+func por_ponto(i: int, j: int, h: float) -> void:
+	var k := Vector2i(floori(float(i) / BLOCO), floori(float(j) / BLOCO))
+	if not _alt.has(k):
+		var novo := PackedFloat32Array()
+		novo.resize(N)
+		novo.fill(0.0)
+		_alt[k] = novo
+	var arr: PackedFloat32Array = _alt[k]
+	arr[(j - k.y * BLOCO) * BLOCO + (i - k.x * BLOCO)] = clampf(snappedf(h, 0.01), -MAX_CM / 100.0, MAX_CM / 100.0)
+	_alt[k] = arr
+	tocados[k] = true
+
+
+## Altura (m) no ponto p do mundo (x, z), interpolada entre os 4 pontos em volta.
+func altura_em(p: Vector2) -> float:
+	if _alt.is_empty():
+		return 0.0
+	var q := p / lado
+	var i := floori(q.x)
+	var j := floori(q.y)
+	var fx := q.x - i
+	var fz := q.y - j
+	# dois triângulos por quadrado (igual à malha): a diagonal vai de (i, j) a (i+1, j+1)
+	var h00 := ponto(i, j)
+	var h11 := ponto(i + 1, j + 1)
+	if fx >= fz:
+		return h00 + (ponto(i + 1, j) - h00) * fx + (h11 - ponto(i + 1, j)) * fz
+	return h00 + (ponto(i, j + 1) - h00) * fz + (h11 - ponto(i, j + 1)) * fx
+
+
+## Normal (para cima) no ponto p do mundo.
+func normal_em(p: Vector2) -> Vector3:
+	var e := lado * 0.5
+	var dx := altura_em(p + Vector2(e, 0)) - altura_em(p - Vector2(e, 0))
+	var dz := altura_em(p + Vector2(0, e)) - altura_em(p - Vector2(0, e))
+	return Vector3(-dx, 2.0 * e, -dz).normalized()
+
+
+## Inclinação (graus) no ponto p.
+func inclinacao_em(p: Vector2) -> float:
+	return rad_to_deg(acos(clampf(normal_em(p).y, -1.0, 1.0)))
+
+
+## Máscara (0..1) da camada id_camada no ponto (i, j). O fundo (primeira camada) é 1 em todo lugar.
+func mascara(id_camada: String, i: int, j: int) -> float:
+	if not camadas.is_empty() and String(camadas[0].get("id", "")) == id_camada:
+		return 1.0
+	var k := Vector2i(floori(float(i) / BLOCO), floori(float(j) / BLOCO))
+	var m: PackedByteArray = _pin.get(k, {}).get(id_camada, PackedByteArray())
+	if m.is_empty():
+		return 0.0
+	return m[(j - k.y * BLOCO) * BLOCO + (i - k.x * BLOCO)] / 255.0
+
+
+func por_mascara(id_camada: String, i: int, j: int, v: float) -> void:
+	var k := Vector2i(floori(float(i) / BLOCO), floori(float(j) / BLOCO))
+	if not _pin.has(k):
+		_pin[k] = {}
+	var d: Dictionary = _pin[k]
+	if not d.has(id_camada):
+		var novo := PackedByteArray()
+		novo.resize(N)
+		novo.fill(0)
+		d[id_camada] = novo
+	var m: PackedByteArray = d[id_camada]
+	m[(j - k.y * BLOCO) * BLOCO + (i - k.x * BLOCO)] = clampi(roundi(v * 255.0), 0, 255)
+	d[id_camada] = m
+	tocados[k] = true
+
+
+## Camada que aparece por cima no ponto (i, j) (a de cima com máscara >= 0,5; senão o fundo).
+func camada_visivel(i: int, j: int) -> String:
+	for n in range(camadas.size() - 1, 0, -1):
+		if camadas[n].get("visivel", true) and mascara(String(camadas[n].id), i, j) >= 0.5:
+			return String(camadas[n].id)
+	return String(camadas[0].get("id", "")) if not camadas.is_empty() else ""
+
+
+## Blocos que têm alguma coisa (para a malha): [Vector2i].
+func blocos() -> Array:
+	var d := {}
+	for k in _alt:
+		d[k] = true
+	for k in _pin:
+		d[k] = true
+	return d.keys()
+
+
+## O ponto p (mundo) cai num furo do terreno?
+func no_furo(p: Vector2) -> bool:
+	for P in furos:
+		if Geometry2D.is_point_in_polygon(p, P):
+			return true
+	return false
+
+
+## Altura da água no ponto p (mundo), ou NAN se não há água ali.
+func agua_em(p: Vector2) -> float:
+	for a in aguas:
+		if String(a.get("tipo", "")) == "lago":
+			if Geometry2D.is_point_in_polygon(p, _poli(a.get("contorno", []))):
+				return float(a.get("nivel_m", 0.0))
+		elif String(a.get("tipo", "")) == "rio":
+			var L := _poli(a.get("linha", []))
+			for i in L.size() - 1:
+				if Geometry2D.get_closest_point_to_segment(p, L[i], L[i + 1]).distance_to(p) <= float(a.get("largura_m", 3.0)) * 0.5:
+					return float(a.get("nivel_m", 0.0))
+	return NAN
+
+
+# ------------------------------------------------------------------ pontos de uma área
+## Pontos (i, j) dentro do círculo (mundo) e a distância de cada um ao centro: [[Vector2i, d], ...].
+func pontos_no_circulo(c: Vector2, r: float) -> Array:
+	var saida: Array = []
+	var i0 := floori((c.x - r) / lado)
+	var i1 := ceili((c.x + r) / lado)
+	var j0 := floori((c.y - r) / lado)
+	var j1 := ceili((c.y + r) / lado)
+	for j in range(j0, j1 + 1):
+		for i in range(i0, i1 + 1):
+			var d := Vector2(i * lado, j * lado).distance_to(c)
+			if d <= r:
+				saida.append([Vector2i(i, j), d])
+	return saida
+
+
+## Pontos (i, j) cuja distância à área (polígono, mundo) é até "borda" m: [[Vector2i, dist], ...]
+## (dist 0 = dentro).
+func pontos_perto(poli: PackedVector2Array, borda: float) -> Array:
+	var caixa := Rect2(poli[0], Vector2.ZERO)
+	for p in poli:
+		caixa = caixa.expand(p)
+	caixa = caixa.grow(borda)
+	var saida: Array = []
+	for j in range(floori(caixa.position.y / lado), ceili(caixa.end.y / lado) + 1):
+		for i in range(floori(caixa.position.x / lado), ceili(caixa.end.x / lado) + 1):
+			var p := Vector2(i * lado, j * lado)
+			var d := 0.0
+			if not Geometry2D.is_point_in_polygon(p, poli):
+				d = INF
+				for n in poli.size():
+					d = minf(d, Geometry2D.get_closest_point_to_segment(p, poli[n], poli[(n + 1) % poli.size()]).distance_to(p))
+			if d <= borda:
+				saida.append([Vector2i(i, j), d])
+	return saida
+
+
+# ------------------------------------------------------------------ para a receita
+## Operações que levam os blocos tocados desta cópia para a receita (cria o "terreno" se não houver).
+func ops_para(dados: Dictionary) -> Array:
+	var ops: Array = []
+	if typeof(dados.get("terreno")) != TYPE_DICTIONARY:
+		ops.append(Operacoes.muda(dados, [], {"terreno": {"lado_m": lado, "camadas": camadas.duplicate(true), "blocos": [], "aguas": []}}))
+	for k in tocados:
+		var item := {"id": id_do_bloco(k)}
+		if _alt.has(k):
+			item["alturas"] = _codifica_alturas(_alt[k])
+		if _pin.has(k):
+			var pin := {}
+			for cid in _pin[k]:
+				pin[cid] = Marshalls.raw_to_base64(_pin[k][cid])
+			item["pintura"] = pin
+		if _ids.has(k):
+			var campos := {"alturas": item.get("alturas"), "pintura": item.get("pintura")}
+			ops.append(Operacoes.muda(dados, ["terreno", "blocos", String(_ids[k])], campos))
+		else:
+			ops.append(Operacoes.cria(["terreno", "blocos"], item))
+	return ops.filter(func(o): return not o.is_empty())
+
+
+static func _codifica_alturas(h: PackedFloat32Array) -> String:
+	var b := PackedByteArray()
+	b.resize(N * 2)
+	for n in N:
+		b.encode_s16(n * 2, clampi(roundi(h[n] * 100.0), -MAX_CM, MAX_CM))
+	return Marshalls.raw_to_base64(b)
+
+
+static func _decodifica_alturas(s: String) -> PackedFloat32Array:
+	var b := Marshalls.base64_to_raw(s) if s != "" else PackedByteArray()
+	var h := PackedFloat32Array()
+	if b.size() != N * 2:
+		return h
+	h.resize(N)
+	for n in N:
+		h[n] = b.decode_s16(n * 2) / 100.0
+	return h
+
+
+static func _poli(a: Array) -> PackedVector2Array:
+	var P := PackedVector2Array()
+	for p in a:
+		P.append(Vector2(float(p[0]), float(p[1])))
+	return P
