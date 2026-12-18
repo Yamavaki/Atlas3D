@@ -361,6 +361,17 @@ func teste_token_anda_no_telhado() -> void:
 	verdade(not is_nan(ha) and ha > 3.0, "telhado tem altura (%s)" % ha)
 	verdade(bl.no_telhado(g.centro(a), ha), "quem está nessa altura está no telhado")
 	perto(bl.andar_do_token(g.centro(a), ha), 0.0, 0.01, "andar de quem está no telhado: o de baixo")
+	# olhando o andar de dentro (casa cortada), o token em cima do telhado não aparece
+	var dd: Dictionary = k.dados.duplicate(true)
+	dd["tokens_iniciais"] = [{"id": "k1", "casa": [a.x, a.y], "tamanho": 1, "cota_m": ha}]
+	var cm := ConstrutorMapa.new()
+	cm.estado = EstadoMesa.da_receita(dd)
+	arvore.root.add_child(cm)
+	cm.montar(dd)
+	verdade(cm.token_no_corte("k1"), "casa inteira: token no telhado aparece")
+	cm.cortes = {String(k.c.id): 0.0}
+	verdade(not cm.token_no_corte("k1"), "vendo o andar de dentro: token no telhado some")
+	cm.queue_free()
 	var r := Caminho.achar_andares(bl, g, a, ha, b, hb)
 	verdade(not r.is_empty(), "anda de um lado ao outro do telhado")
 	if not r.is_empty():

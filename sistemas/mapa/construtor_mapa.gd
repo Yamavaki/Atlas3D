@@ -517,16 +517,25 @@ func token_no_corte(id: String) -> bool:
 	var cota := float(e.cota)
 	if cota <= corte + 0.01:
 		return true
-	# num degrau da escada (fora da altura de um andar): aparece de baixo e de cima (quem está embaixo vê)
+	# num degrau da escada (entre dois andares): aparece para quem olha o andar de baixo da escada (e o
+	# de cima). Em cima do telhado (acima do último andar) ou num andar cortado: escondido.
 	if casa == "":
 		return false
 	for c in dados.get("construcoes", []):
 		if String(c.get("id", "")) == casa:
 			var y := float(c.get("pos", [0, 0, 0])[1])
+			var abaixo := -INF  # o andar logo abaixo do token
+			var acima := INF    # o andar logo acima
 			for a in c.get("andares", []):
-				if absf(y + float(a.get("cota_m", 0)) - cota) < 0.05:
+				var ya := y + float(a.get("cota_m", 0))
+				if absf(ya - cota) < 0.05:
 					return false
-	return true
+				if ya < cota:
+					abaixo = maxf(abaixo, ya)
+				else:
+					acima = minf(acima, ya)
+			return acima < INF and abaixo <= corte + 0.01
+	return false
 
 
 ## A cota (m) do token no estado, ou 0.
