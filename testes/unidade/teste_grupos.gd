@@ -157,3 +157,30 @@ func teste_peca_apagada_por_fora_e_ignorada() -> void:
 	h.exec([Operacoes.apaga(d, ["objetos"], "o1")])
 	igual(Grupos.pecas(d, String(r.grupo)), [], "id que não existe é ignorado")
 	igual(Grupos.mover(d, [String(r.grupo)], Vector3.ONE).ops, [], "nada para mover")
+
+
+## Casa nova nasce num grupo; apagar a casa tira ela do grupo e o grupo vazio some; Ctrl+Z volta tudo.
+func teste_casa_nova_ganha_grupo_e_apagar_limpa() -> void:
+	var d := _receita()
+	var h := Historico.new(d)
+	var antes := Receita.para_texto(d)
+	var n0 := Grupos.lista(d).size()
+	var casa := {"id": "c99", "nome": "Celeiro", "pos": [20, 0, 20], "giro": 0, "andares": []}
+	var ops: Array = [Operacoes.cria(["construcoes"], casa)]
+	ops += Grupos.acompanhar(d, ops)
+	h.exec(ops, "Casa nova")
+	igual(Grupos.lista(d).size(), n0 + 1, "um grupo a mais")
+	var g := Grupos.de(d, Grupos.pai_de(d, "c99"))
+	igual(String(g.get("nome", "")), "Celeiro", "com o nome da casa")
+	# apagar a casa: o grupo dela fica vazio e some junto
+	var ap: Array = [Operacoes.apaga(d, ["construcoes"], "c99")]
+	ap += Grupos.acompanhar(d, ap)
+	h.exec(ap, "Apagar casa")
+	igual(Grupos.lista(d).size(), n0, "o grupo vazio sumiu")
+	h.desfazer()
+	igual(Grupos.pai_de(d, "c99"), String(g.id), "Ctrl+Z volta a casa para o grupo")
+	h.desfazer()
+	igual(Receita.para_texto(d), antes, "e o mapa de antes")
+	# casa que o próprio lote já põe num grupo não ganha outro
+	var dup := Grupos.duplicar(d, [Grupos.pai_de(d, String(d.construcoes[0].id))])
+	igual(Grupos.acompanhar(d, dup.ops).size(), 0, "duplicar já cuida dos grupos")

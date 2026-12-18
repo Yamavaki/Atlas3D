@@ -16,6 +16,7 @@
 [ext_resource type="Script" path="res://sistemas/editor/ferramenta_telhado.gd" id="14_telhado"]
 [ext_resource type="Script" path="res://sistemas/editor/ferramenta_terreno.gd" id="15_terreno"]
 [ext_resource type="Script" path="res://sistemas/editor/painel_terreno.gd" id="16_painel_terreno"]
+[ext_resource type="Script" path="res://sistemas/editor/ferramenta_grupos.gd" id="17_grupos"]
 
 [sub_resource type="Environment" id="Environment_editor"]
 background_mode = 1
@@ -78,6 +79,11 @@ camera = NodePath("../Camera")
 
 [node name="Terreno" type="Node3D" parent="." node_paths=PackedStringArray("editor", "camera")]
 script = ExtResource("15_terreno")
+editor = NodePath("../Editor")
+camera = NodePath("../Camera")
+
+[node name="Grupos" type="Node3D" parent="." node_paths=PackedStringArray("editor", "camera")]
+script = ExtResource("17_grupos")
 editor = NodePath("../Editor")
 camera = NodePath("../Camera")
 

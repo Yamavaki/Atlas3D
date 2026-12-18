@@ -23,7 +23,7 @@ const MODOS := [
 	["apagar", "Apagar (X)", KEY_X], ["porta", "Porta (O)", KEY_O], ["janela", "Janela (J)", KEY_J],
 	["vao", "Vão (B)", KEY_B], ["pilar", "Pilar (I)", KEY_I], ["vazio", "Sem piso (K)", KEY_K],
 	["escada", "Escada (H)", KEY_H], ["telhado", "Telhado (Y)", KEY_Y], ["terreno", "Terreno (F2)", KEY_F2],
-	["jogar", "Jogar (T)", KEY_T],
+	["grupos", "Grupos (F3)", KEY_F3], ["jogar", "Jogar (T)", KEY_T],
 ]
 
 @export var construtor: ConstrutorMapa
@@ -156,7 +156,9 @@ static func receita_nova() -> Dictionary:
 func aplicar(r: Dictionary) -> bool:
 	if historico == null or r.is_empty() or r.get("ops", []).is_empty():
 		return false
-	var lote := historico.exec(r.ops, String(r.get("nome", "")), String(r.get("junta", "")))
+	# casa nova ganha grupo; peça apagada sai do grupo (no mesmo passo do Ctrl+Z)
+	var ops: Array = r.ops + Grupos.acompanhar(dados, r.ops)
+	var lote := historico.exec(ops, String(r.get("nome", "")), String(r.get("junta", "")))
 	if lote.is_empty():
 		return false
 	if not r.get("andar", []).is_empty():

@@ -230,6 +230,49 @@ static func grupo_por_casa(dados: Dictionary) -> Array:
 	return ops
 
 
+## Ops a mais para um lote qualquer manter os grupos em dia (o EditorCena chama antes de aplicar):
+## construção nova que nenhum grupo recebe ganha um grupo com o nome dela (casa nova = grupo novo); peça
+## apagada sai do grupo dela, e o grupo que fica vazio some junto. Calculado na receita de antes do lote.
+static func acompanhar(dados: Dictionary, ops: Array) -> Array:
+	var extra: Array = []
+	var ja_em_grupo := {}  # ids que o próprio lote já põe num grupo
+	var grupos_apagados := {}
+	for op in ops:
+		if op.get("lista", []) == [LISTA]:
+			if op.op == "cria":
+				for m in op.item.get("membros", []):
+					ja_em_grupo[String(m)] = true
+			elif op.op == "apaga":
+				grupos_apagados[String(op.item.get("id", ""))] = true
+		elif op.get("op") == "muda" and op.get("alvo", []).size() == 2 and op.alvo[0] == LISTA:
+			for m in op.get("para", {}).get("membros", []):
+				ja_em_grupo[String(m)] = true
+	var ids := EdicaoAndares._Ids.new(dados)
+	var esvaziados := {}  # grupo -> membros que sobram
+	for op in ops:
+		var L: Array = op.get("lista", [])
+		if L.size() != 1 or not String(L[0]) in LISTAS:
+			continue
+		var pid := String(op.get("item", {}).get("id", ""))
+		if op.op == "cria" and L[0] == "construcoes" and not ja_em_grupo.has(pid) and pai_de(dados, pid) == "":
+			if extra.is_empty() and not dados.has(LISTA):
+				_garantir_lista(dados)
+			var nome := String(op.item.get("nome", ""))
+			extra.append(Operacoes.cria([LISTA], {"id": ids.novo("g"), "nome": nome if nome != "" else "Casa", "pai": "", "membros": [pid]}))
+		elif op.op == "apaga":
+			var p := pai_de(dados, pid)
+			if p == "" or grupos_apagados.has(p):
+				continue
+			var sobram: Array = esvaziados.get(p, de(dados, p).get("membros", []))
+			esvaziados[p] = sobram.filter(func(x): return String(x) != pid)
+	for p in esvaziados:
+		if (esvaziados[p] as Array).is_empty():
+			extra.append(Operacoes.apaga(dados, [LISTA], p))
+		else:
+			extra.append(Operacoes.muda(dados, [LISTA, p], {"membros": esvaziados[p]}))
+	return _limpo(extra)
+
+
 # ------------------------------------------------------------------ mover, girar, duplicar, apagar
 ## Move as peças (e as dos grupos citados) por delta (x, altura, z) e gira giro graus em volta do meio
 ## da caixa delas, como o giro das casas (Construcoes: positivo = horário visto de cima).

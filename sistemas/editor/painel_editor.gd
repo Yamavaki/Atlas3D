@@ -1,7 +1,7 @@
 class_name PainelEditor
 extends CanvasLayer
 ## Painel do modo de construção, no canto de baixo à esquerda: modos, seções (casa, telhado, parede,
-## peças), grade, desfazer/gravar, rede e a linha de ajuda.
+## peças, grupos), grade, desfazer/gravar, rede e a linha de ajuda.
 ## Entrada: cliques nos botões. Saída: chama o EditorCena e as ferramentas. Não tem regra.
 ## Cada seção (painel/secao_*.gd) monta e atualiza os próprios controles; aqui só se junta tudo.
 ## Os botões de modo vêm de EditorCena.MODOS.
@@ -21,6 +21,7 @@ var casa: SecaoCasa
 var telhado: SecaoTelhado
 var parede: SecaoParede
 var pecas: SecaoPecas
+var grupos: SecaoGrupos
 var _botoes_modo := {}
 var _grade: OptionButton
 var _grade_outra: SpinBox
@@ -58,6 +59,8 @@ func _ready() -> void:
 	_secao(v, parede)
 	pecas = SecaoPecas.new(self)
 	_secao(v, pecas)
+	grupos = SecaoGrupos.new(self)
+	_secao(v, grupos)
 	_acoes(v)
 	if editor.sala:
 		_linha_rede(v)
@@ -190,7 +193,7 @@ func atualizar() -> void:
 	for m in _botoes_modo:
 		_botoes_modo[m].set_pressed_no_signal(m == editor.modo)
 	_atualizar_grade()
-	for s: SecaoPainel in [casa, telhado, parede, pecas]:
+	for s: SecaoPainel in [casa, telhado, parede, pecas, grupos]:
 		s.atualizar()
 	mudando = false
 	if _rede:
