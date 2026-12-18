@@ -22,6 +22,7 @@ const SEM_FOCO := Vector3(INF, INF, INF)  ## decidir sem foco: corta todas as pa
 
 ## Por índice: {construcao, cota (piso do andar, mundo), n (Vector2 no mundo, para o lado A),
 ## dentro_a, dentro_b} para parede; {construcao, cota, miolo: [índices]} para o encontro de paredes.
+var _pedido: Array = []  ## o último pedido do decidir (igual = nada a fazer)
 var alcance := ALCANCE  ## sombra da parede (m); a CamadaVisao acerta pela inclinação da câmera
 var _itens: Dictionary = {}
 var _comodos: Array = []  # [{construcao, cota, poli (mundo), caixa}]
@@ -144,6 +145,11 @@ func decidir(olhar: Vector2, pode: Dictionary, ligado: bool, foco := SEM_FOCO) -
 	if olhar.length_squared() < 1e-6:
 		olhar = Vector2(0, -1)
 	olhar = olhar.normalized()
+	# câmera, foco e andares iguais aos do quadro anterior: nada muda (a conta percorre todas as paredes)
+	var pedido := [olhar, ligado, foco, alcance, pode]
+	if not _sujo and pedido == _pedido:
+		return false
+	_pedido = pedido
 	var novas := {}
 	var alvo := {}
 	if ligado and foco != SEM_FOCO:

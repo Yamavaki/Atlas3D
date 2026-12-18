@@ -73,7 +73,9 @@ const ALCANCE := Bloqueios.DEGRAU + 0.1
 
 
 static func superficies(bl: Bloqueios, grade: Grade) -> Superficies:
-	if _sup == null or not is_same(_sup.bl, bl) or not is_same(_sup.grade, grade):
+	# a grade pela medida, não pelo objeto: EditorCena.grade faz uma nova a cada pedido (e refazer a grade de
+	# superfícies a cada quadro custava ~6 ms parado, com a região do token recomeçando sempre)
+	if _sup == null or not is_same(_sup.bl, bl) or not _sup.grade.igual(grade):
 		_sup = Superficies.de(bl, grade)
 	return _sup
 

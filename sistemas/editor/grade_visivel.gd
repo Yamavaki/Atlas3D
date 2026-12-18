@@ -90,7 +90,7 @@ func _process(_d: float) -> void:
 	# no chão: os materiais desenham; o plano guia some
 	var no_chao := visible and jeito == "chao"
 	var local := visible and jeito == "local"
-	var mouse := ponto_sob_mouse(get_viewport().get_mouse_position())
+	var mouse := ponto_sob_mouse(editor.mouse_tela)
 	var marcas: MarcasGrade = editor.marcas
 	if marcas.versao != _versao_marcas:
 		_versao_marcas = marcas.versao

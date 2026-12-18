@@ -172,7 +172,7 @@ func foco(cam: Camera3D) -> Vector3:
 		return Vector3(c.x, float(tk.cota), c.y)
 	if get_viewport().gui_get_hovered_control() != null:
 		return _foco
-	var tela := get_viewport().get_mouse_position()
+	var tela := editor.mouse_tela
 	if _mouse_perto_de_token_no_telhado(cam, tela):
 		# mouse em cima de um token que está no telhado: a casa fica inteira (o token não some)
 		editor.mouse_no_chao(Vector2(1e9, 1e9))

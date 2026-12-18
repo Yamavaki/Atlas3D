@@ -495,6 +495,9 @@ func _cota_na_casa(cid: String, altura: float) -> float:
 
 
 var _casa_do_mouse := ""
+## Onde o mouse está na tela (pelo último movimento recebido). Viewport.get_mouse_position() lê o cursor do
+## sistema, que não acompanha o mouse simulado (testes, godot-ai) e pode errar com o jogo embutido no editor.
+var mouse_tela := Vector2(-1e6, -1e6)
 var _casa_mouse_antes := Vector2i(1 << 30, 0)
 var sujo_mouse := true  ## a receita mudou: refazer a casa debaixo do mouse
 
@@ -740,6 +743,10 @@ func _caminho_usuario() -> String:
 
 ## Ctrl+Z/Y/S/O vêm antes da interface: valem mesmo com um campo de número em foco.
 func _input(e: InputEvent) -> void:
+	var mm := e as InputEventMouseMotion
+	if mm:
+		mouse_tela = mm.position
+		return
 	var mb := e as InputEventMouseButton
 	if mb and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 		_trocar_casa_pelo_clique(mb.position)

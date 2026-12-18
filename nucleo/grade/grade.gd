@@ -28,6 +28,12 @@ static func de_receita(dados: Dictionary) -> Grade:
 	return grade
 
 
+## A mesma grade (lado, origem, tipo, diagonal), mesmo sendo outro objeto.
+func igual(outra: Grade) -> bool:
+	return outra != null and is_equal_approx(lado_m, outra.lado_m) and origem.is_equal_approx(outra.origem) \
+		and tipo == outra.tipo and regra_diagonal == outra.regra_diagonal
+
+
 func para_dicionario() -> Dictionary:
 	var d := {"tipo": tipo, "lado_m": lado_m, "origem": [origem.x, origem.y]}
 	if regra_diagonal != "1":

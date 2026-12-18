@@ -107,6 +107,7 @@ func montar(receita_v2: Dictionary) -> void:
 	_raiz.add_child(folhas_lote)
 	_camadas_sujas = true
 	_construcoes.clear()
+	_versao_partes += 1
 	_folhas.clear()
 	_tokens.clear()
 	_tochas.clear()
@@ -230,6 +231,7 @@ func _montar_construcao(c: Dictionary) -> int:
 	lotes.registrar(String(c.get("id", "")), r.no)
 	_raiz.add_child(r.no)
 	_construcoes[String(c.get("id", ""))] = r.no
+	_versao_partes += 1
 	for id in r.folhas:
 		_folhas[id] = r.folhas[id]
 		_por_folha(id, false)
@@ -291,6 +293,8 @@ func _aplicar_corte(no: Node3D) -> void:
 ## Andar ou telhado cortado: a camada dele nos lotes some (fica só a sombra), e o que ficou no nó (folhas,
 ## vidro, teto) também.
 func _cortar_parte(parte: Node3D, cortado: bool) -> void:
+	if bool(parte.get_meta("cortado", false)) != cortado:
+		_versao_partes += 1
 	parte.set_meta("cortado", cortado)
 	lotes.cortar(int(parte.get_meta("camada", 0)), cortado)
 	for g in parte.find_children("*", "GeometryInstance3D", true, false):
@@ -336,6 +340,7 @@ func _tirar_construcao(id: String) -> void:
 			no.get_parent().remove_child(no)
 			no.queue_free()
 		_construcoes.erase(id)
+		_versao_partes += 1
 
 
 ## Material de quem não tem material definido na receita: cinza neutro.
@@ -437,10 +442,14 @@ func _criar_materiais(receita_defs: Dictionary) -> Dictionary:
 func recortar(olhar: Vector2, ligado: bool, foco := RecorteParedes.SEM_FOCO) -> void:
 	var pode := {}
 	if ligado:
-		for id in _construcoes:
-			var topo := andar_de_cima_visivel(id)
-			if not is_nan(topo):
-				pode[id] = topo
+		if _pode_versao != _versao_partes:
+			_pode_versao = _versao_partes
+			_pode = {}  # outro objeto: o RecorteParedes guarda o anterior para comparar
+			for id in _construcoes:
+				var topo := andar_de_cima_visivel(id)
+				if not is_nan(topo):
+					_pode[id] = topo
+		pode = _pode
 	foco_ligado = ligado
 	if recorte.decidir(olhar, pode, ligado, foco) or _cortes_sujos:
 		_cortes_sujos = false
@@ -463,6 +472,9 @@ func andar_de_cima_visivel(id: String) -> float:
 
 
 var recorte := RecorteParedes.new()
+var _versao_partes := 0  ## sobe quando um andar/telhado é cortado ou volta, ou as construções mudam
+var _pode := {}  ## {id: andar de cima visível} da _pode_versao (o recortar roda a cada quadro)
+var _pode_versao := -1
 var foco_ligado := false  ## o recorte das paredes está ligado (para testes e painel)
 var _cortes_sujos := true
 
