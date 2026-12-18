@@ -15,7 +15,6 @@
 [ext_resource type="Script" path="res://sistemas/editor/guia_andar.gd" id="13_guia"]
 [ext_resource type="Script" path="res://sistemas/editor/ferramenta_telhado.gd" id="14_telhado"]
 [ext_resource type="Script" path="res://sistemas/editor/ferramenta_terreno.gd" id="15_terreno"]
-[ext_resource type="Script" path="res://sistemas/editor/painel_terreno.gd" id="16_painel_terreno"]
 [ext_resource type="Script" path="res://sistemas/editor/ferramenta_grupos.gd" id="17_grupos"]
 
 [sub_resource type="Environment" id="Environment_editor"]
@@ -113,8 +112,3 @@ ferramenta = NodePath("../Ferramenta")
 aberturas = NodePath("../Aberturas")
 ferr_andar = NodePath("../Andar")
 ferr_telhado = NodePath("../Telhado")
-
-[node name="PainelTerreno" type="CanvasLayer" parent="." node_paths=PackedStringArray("editor", "ferramenta")]
-script = ExtResource("16_painel_terreno")
-editor = NodePath("../Editor")
-ferramenta = NodePath("../Terreno")

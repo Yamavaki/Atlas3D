@@ -225,13 +225,15 @@ func teste_limpar_o_mapa_e_desfazer() -> void:
 	m.mover(Vector3(4.5, 0, 1.5))
 	m.tecla(KEY_L)
 	var antes := Receita.para_texto(ed.dados)
-	var botao: Button = null
-	for b in cena.get_node("PainelEditor").find_children("*", "Button", true, false):
-		if b.text == "Limpar":
-			botao = b
-	verdade(botao != null, "o painel tem o botão Limpar")
-	if botao:
-		botao.pressed.emit()
+	var topo: BarraTopo = (cena.get_node("PainelEditor") as PainelEditor).topo
+	var menu := topo._mapa.get_popup()
+	var item := -1
+	for i in menu.item_count:
+		if menu.get_item_text(i).begins_with("Limpar"):
+			item = i
+	verdade(item >= 0, "o menu Mapa tem Limpar mapa")
+	if item >= 0:
+		menu.id_pressed.emit(menu.get_item_id(item))
 	igual(ed.dados.construcoes.size(), 0, "sem construções")
 	igual(ed.dados.tokens_iniciais.size(), 0, "sem tokens")
 	igual(ed.dados.luzes.size(), 0, "sem tochas")

@@ -47,7 +47,8 @@ func teste_pintar_camadas_e_painel() -> void:
 	var cena := _abrir()
 	var ed: EditorCena = cena.get_node("Editor")
 	var ft: FerramentaTerreno = cena.get_node("Terreno")
-	var painel := cena.get_node("PainelTerreno")
+	var painel: SecaoTerreno = (cena.get_node("PainelEditor") as PainelEditor).terreno
+	ed.trocar_modo("terreno")
 	ft.ferramenta = "pintar"
 	ft.camada = "cm2"
 	ft.raio = 3.0
@@ -55,7 +56,7 @@ func teste_pintar_camadas_e_painel() -> void:
 	ft.comecar_traco(Vector2(5, 5))
 	ft.fim_traco()
 	igual(Terreno.de(ed.dados).camada_visivel(5, 5), "cm2", "pintou a terra")
-	painel._atualizar()
+	painel.atualizar()
 	igual(painel._lista.get_child_count(), 3, "três camadas no painel")
 	painel._mudar("cm2", {"cor": "#a07050"})
 	igual(String(Terreno.de(ed.dados).camadas[1].get("cor", "")), "#a07050", "cor pelo painel")
@@ -69,7 +70,7 @@ func teste_pintar_camadas_e_painel() -> void:
 	var antes: int = Terreno.de(ed.dados).camadas.size()
 	painel._nova.pressed.emit()
 	igual(Terreno.de(ed.dados).camadas.size(), antes + 1, "+ Camada")
-	painel._atualizar()
+	painel.atualizar()
 	igual(painel._lista.get_child_count(), antes + 1, "linha nova no painel")
 	arvore.root.remove_child(cena)
 	cena.free()

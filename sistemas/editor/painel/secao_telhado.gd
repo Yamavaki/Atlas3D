@@ -20,9 +20,17 @@ var _hmax_ala: SpinBox
 var _mat_ala: OptionButton
 
 
+func titulo() -> String:
+	return "Telhado"
+
+
+func serve() -> bool:
+	return editor.espaco() == "construir"
+
+
 func montar() -> void:
 	ferr_telhado = painel.ferr_telhado
-	var ltel := UI.linha(self, "Telhado")
+	var ltel := UI.fileira(self)
 	UI.botao("Automático", ltel, "Telhado pela planta da casa ativa (L, T, U, pátio, torre redonda; troca o dela; Ctrl+Z desfaz)").pressed.connect(func(): editor.telhado_automatico())
 	UI.botao("Todas", ltel, "Telhado automático em todas as casas de uma vez (troca o que houver)").pressed.connect(func(): editor.telhado_em_todas())
 	UI.botao("Tirar", ltel, "Tira o telhado desta casa (Ctrl+Z desfaz)").pressed.connect(func(): editor.tirar_telhado())
@@ -47,7 +55,7 @@ func montar() -> void:
 	_hmax_ala = UI.numero(la3, 0.0, 30.0, 0.1, 0.0, " m")
 	_hmax_ala.tooltip_text = "Altura máxima acima da base (0 = sem limite; corta a ponta: telhado de topo reto)"
 	_hmax_ala.value_changed.connect(func(x): _mudar({"altura_max_m": _limite(x)}))
-	var la4 := UI.linha(self, "Detalhes")
+	var la4 := UI.fileira(self)
 	UI.botao("+ Água-furtada", la4, "Depois clique num lado (água) desta ala").pressed.connect(func(): _armar("agua_furtada"))
 	UI.botao("+ Lanternim", la4, "Telhadinho mais alto ao longo da cumeeira, com faixa de vidro embaixo").pressed.connect(func(): if ferr_telhado: ferr_telhado.lanternim())
 	UI.botao("+ Chaminé", la4, "Depois clique no telhado onde ela vai (Delete com o mouse em cima tira)").pressed.connect(func(): _armar("chamine"))

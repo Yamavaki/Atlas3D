@@ -18,13 +18,23 @@ signal andar_mudou  ## o andar ativo (ou a altura dele) mudou: corte, grade e c�
 signal casa_do_mouse_mudou  ## a casa debaixo do mouse mudou (o destaque acompanha)
 
 ## [modo, rótulo do botão, tecla]. Cada ferramenta age nos modos que ela lista em modos().
+## Modos: [id, nome, tecla, espaço de trabalho, grupo na barra de ferramentas]. Fonte única das barras da
+## interface (PainelEditor) e das teclas.
 const MODOS := [
-	["parede", "Parede (P)", KEY_P], ["sala", "Sala (R)", KEY_R], ["mover", "Mover (V)", KEY_V],
-	["apagar", "Apagar (X)", KEY_X], ["porta", "Porta (O)", KEY_O], ["janela", "Janela (J)", KEY_J],
-	["vao", "Vão (B)", KEY_B], ["pilar", "Pilar (I)", KEY_I], ["vazio", "Sem piso (K)", KEY_K],
-	["escada", "Escada (H)", KEY_H], ["telhado", "Telhado (Y)", KEY_Y], ["terreno", "Terreno (F2)", KEY_F2],
-	["grupos", "Grupos (F3)", KEY_F3], ["jogar", "Jogar (T)", KEY_T],
+	["parede", "Parede", KEY_P, "construir", "Paredes"], ["sala", "Sala", KEY_R, "construir", "Paredes"],
+	["mover", "Mover", KEY_V, "construir", "Paredes"], ["apagar", "Apagar", KEY_X, "construir", "Paredes"],
+	["porta", "Porta", KEY_O, "construir", "Aberturas"], ["janela", "Janela", KEY_J, "construir", "Aberturas"],
+	["vao", "Vão", KEY_B, "construir", "Aberturas"],
+	["pilar", "Pilar", KEY_I, "construir", "Andar"], ["vazio", "Sem piso", KEY_K, "construir", "Andar"],
+	["escada", "Escada", KEY_H, "construir", "Andar"],
+	["telhado", "Telhado", KEY_Y, "construir", "Telhado"],
+	["terreno", "Terreno", KEY_F2, "terreno", ""],
+	["grupos", "Grupos", KEY_F3, "grupos", ""],
+	["jogar", "Jogar", KEY_T, "jogar", ""],
 ]
+## Espaços de trabalho (barra de cima): [id, nome, modo em que entra da primeira vez].
+const ESPACOS := [["construir", "Construir", "parede"], ["terreno", "Terreno", "terreno"],
+	["grupos", "Grupos", "grupos"], ["jogar", "Jogar", "jogar"]]
 
 @export var construtor: ConstrutorMapa
 ## Opcional: a câmera sobe e desce junto com o andar ativo.
@@ -568,9 +578,40 @@ func trocar_modo(novo: String) -> void:
 		return
 	cancelar.emit()
 	modo = novo
+	_modo_do_espaco[espaco_de(novo)] = novo
 	_atualizar_corte()
 	modo_mudou.emit(modo)
 	ferramenta_mudou.emit()
+
+
+var _modo_do_espaco := {}  ## espaço -> último modo usado nele (voltar ao espaço volta à ferramenta)
+
+
+## O espaço de trabalho do modo ("construir", "terreno", "grupos", "jogar").
+static func espaco_de(m: String) -> String:
+	for par in MODOS:
+		if par[0] == m:
+			return String(par[3])
+	return ""
+
+
+func espaco() -> String:
+	return espaco_de(modo)
+
+
+## Vai para o espaço de trabalho, na última ferramenta usada nele.
+func trocar_espaco(e: String) -> void:
+	for par in ESPACOS:
+		if par[0] == e:
+			trocar_modo(String(_modo_do_espaco.get(e, par[2])))
+
+
+## A tecla do modo, escrita ("P", "F2"); "" se não tem.
+static func tecla_do_modo(m: String) -> String:
+	for par in MODOS:
+		if par[0] == m:
+			return OS.get_keycode_string(par[2])
+	return ""
 
 
 func ferramenta_ativa() -> FerramentaBase:

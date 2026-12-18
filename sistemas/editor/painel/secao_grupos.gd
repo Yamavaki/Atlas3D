@@ -4,23 +4,32 @@ extends SecaoPainel
 ## (nome, visível, travar), arrastar na árvore para mudar de grupo e as ações (agrupar, desagrupar, duplicar, girar, apagar). Só aparece nesse modo.
 ## Sem regra: pede tudo à FerramentaGrupos, que pede ao Grupos (nucleo/estruturas).
 
-const ALTURA_LISTA := 170
+const ALTURA_LISTA := 420
 
 var _arvore: Tree
 var _nome: LineEdit
 var _travar: CheckBox
 var _visivel: CheckBox
 var _linha_grupo: HBoxContainer
+var _linha_marcas: Control
 var _chave := "-"  ## o que a árvore mostra (refaz só quando muda)
 var _ferr: FerramentaGrupos
 
 
+func titulo() -> String:
+	return "Grupos"
+
+
+func serve() -> bool:
+	return editor.modo == "grupos"
+
+
 func montar() -> void:
-	var la := UI.linha(self, "Grupos")
+	var la := UI.fileira(self)
 	UI.botao("Agrupar", la, "Junta o que está escolhido num grupo novo (Ctrl+G)").pressed.connect(func(): if _f(): _f().agrupar())
 	UI.botao("Desagrupar", la, "Desfaz o grupo; as peças ficam onde estão (Ctrl+Shift+G)").pressed.connect(func(): if _f(): _f().desagrupar())
 	UI.botao("Duplicar", la, "Cópia ao lado, com os grupos de dentro (Ctrl+D)").pressed.connect(func(): if _f(): _f().duplicar())
-	var lb := UI.linha(self, "")
+	var lb := UI.fileira(self)
 	UI.botao("⟲ 15°", lb, "Gira em volta do meio ([; Shift+[ = 90°)").pressed.connect(func(): if _f(): _f().mover(Vector3.ZERO, -FerramentaGrupos.GIRO))
 	UI.botao("⟳ 15°", lb, "Gira em volta do meio (]; Shift+] = 90°)").pressed.connect(func(): if _f(): _f().mover(Vector3.ZERO, FerramentaGrupos.GIRO))
 	UI.botao("Apagar", lb, "Apaga o grupo com tudo dentro (Delete; Ctrl+Z desfaz)").pressed.connect(func(): if _f(): _f().apagar())
@@ -28,7 +37,7 @@ func montar() -> void:
 	_arvore = Tree.new()
 	_arvore.hide_root = true
 	_arvore.select_mode = Tree.SELECT_MULTI
-	_arvore.custom_minimum_size = Vector2(380, ALTURA_LISTA)
+	_arvore.custom_minimum_size = Vector2(0, ALTURA_LISTA)
 	_arvore.focus_mode = Control.FOCUS_CLICK
 	_arvore.multi_selected.connect(func(_it, _c, _s): _ao_escolher_na_lista.call_deferred())
 	_arvore.tooltip_text = "Arraste um item para dentro de um grupo (ou para o vazio, para soltar)"
@@ -38,19 +47,20 @@ func montar() -> void:
 	_linha_grupo = UI.linha(self, "Grupo")
 	_nome = LineEdit.new()
 	_nome.custom_minimum_size.x = 160
+	_nome.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_nome.placeholder_text = "nome"
 	_nome.tooltip_text = "Nome do grupo (Enter grava)"
 	_nome.text_submitted.connect(func(t): _mudar({"nome": t.strip_edges()}); _nome.release_focus())
 	_linha_grupo.add_child(_nome)
-	_visivel = UI.marca(_linha_grupo, "Visível", "Desligado: o grupo some do mapa e não barra nada no jogo (como uma camada desligada)")
+	_linha_marcas = UI.fileira(self)
+	_visivel = UI.marca(_linha_marcas, "Visível", "Desligado: o grupo some do mapa e não barra nada no jogo (como uma camada desligada)")
 	_visivel.toggled.connect(_ao_ligar)
-	_travar = UI.marca(_linha_grupo, "Travar", "Grupo travado não se escolhe pelo mapa nem se mexe (só pela lista)")
+	_travar = UI.marca(_linha_marcas, "Travar", "Grupo travado não se escolhe pelo mapa nem se mexe (só pela lista)")
 	_travar.toggled.connect(func(x): _mudar({"travado": x}))
 
 
 func atualizar() -> void:
-	visible = editor.modo == "grupos"
-	if not visible or _f() == null:
+	if not serve() or _f() == null:
 		return
 	var chave := str(Grupos.lista(editor.dados).hash(), "/", _pecas_soltas().hash(), "/", _f().selecao.hash())
 	if chave != _chave:
@@ -58,6 +68,7 @@ func atualizar() -> void:
 		_montar_arvore()
 	var g := _grupo_escolhido()
 	_linha_grupo.visible = not g.is_empty()
+	_linha_marcas.visible = not g.is_empty()
 	if not g.is_empty():
 		if not _nome.has_focus():
 			_nome.text = String(g.get("nome", ""))

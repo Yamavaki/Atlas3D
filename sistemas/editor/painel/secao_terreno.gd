@@ -1,15 +1,12 @@
-extends CanvasLayer
-## Painel do modo Terreno (F2), no canto de cima à direita: pincel, camadas de pintura (como as do
-## Photoshop: ordem, visível, material, cor e segunda cor), água e gerador.
-## Entrada: cliques. Saída: chama a FerramentaTerreno e o EditorCena (EdicaoTerreno faz as contas). Sem regra.
-
-@export var editor: EditorCena
-@export var ferramenta: FerramentaTerreno
+class_name SecaoTerreno
+extends SecaoPainel
+## Espaço Terreno: pincel (tamanho, força), camadas de pintura (como as do Photoshop: ordem, visível,
+## material, cor e segunda cor), água e gerador de relevo. Os pincéis (Subir, Pintar, Lago...) ficam na
+## barra de ferramentas. Sem regra: chama a FerramentaTerreno e o EditorCena (EdicaoTerreno faz as contas).
 
 const TIPOS_GERAR := [["Plano", "plano"], ["Acidentado", "acidentado"]]
 
-var _caixa: PanelContainer
-var _botoes := {}
+var ferramenta: FerramentaTerreno
 var _raio: SpinBox
 var _forca: SpinBox
 var _lista: VBoxContainer
@@ -22,83 +19,62 @@ var _tam: SpinBox
 var _amp: SpinBox
 var _esc: SpinBox
 var _semente: SpinBox
-var _mudando := false
 
 
-func _ready() -> void:
-	var cx := UI.caixa(self, "Terreno", "cima_direita")
-	_caixa = cx.caixa
-	var v: VBoxContainer = cx.coluna
+func titulo() -> String:
+	return "Terreno"
 
-	# ferramentas
-	var grupo := ButtonGroup.new()
-	var grade := GridContainer.new()
-	grade.columns = 3
-	v.add_child(grade)
-	for par in FerramentaTerreno.FERRAMENTAS:
-		var b := Button.new()
-		b.text = par[1]
-		b.toggle_mode = true
-		b.button_group = grupo
-		b.focus_mode = Control.FOCUS_NONE
-		b.pressed.connect(func(): ferramenta.ferramenta = par[0]; ferramenta.cancelar(); editor.ferramenta_mudou.emit())
-		grade.add_child(b)
-		_botoes[par[0]] = b
-	var lp := UI.linha(v, "Pincel", 52)
-	_raio = UI.numero(lp, 0.5, 40.0, 0.5, 4.0, " m", 84)
+
+func serve() -> bool:
+	return editor.modo == "terreno"
+
+
+func montar() -> void:
+	ferramenta = painel.ferr_terreno
+	var lp := UI.linha(self, "Pincel")
+	_raio = UI.numero(lp, 0.5, 40.0, 0.5, 4.0, " m", 90)
 	_raio.tooltip_text = "Tamanho do pincel (raio). [ e ] também mudam"
-	_raio.value_changed.connect(func(x): if not _mudando: ferramenta.raio = x)
-	_forca = UI.numero(lp, 5.0, 100.0, 5.0, 40.0, " %", 84)
+	_raio.value_changed.connect(func(x): if not mudando(): ferramenta.raio = x)
+	_forca = UI.numero(lp, 5.0, 100.0, 5.0, 40.0, " %", 90)
 	_forca.tooltip_text = "Força de cada toque do pincel"
-	_forca.value_changed.connect(func(x): if not _mudando: ferramenta.forca = x / 100.0)
+	_forca.value_changed.connect(func(x): if not mudando(): ferramenta.forca = x / 100.0)
 
 	# camadas: a de cima primeiro (como no Photoshop); a última da lista é o fundo
-	var tc := Label.new()
-	tc.text = "Camadas (a de cima cobre as de baixo)"
-	v.add_child(tc)
+	UI.titulo(self, "Camadas (a de cima cobre as de baixo)")
 	_lista = VBoxContainer.new()
-	_lista.add_theme_constant_override("separation", 3)
-	v.add_child(_lista)
-	var ln := UI.linha(v, "", 52)
-	_nova = UI.botao("+ Camada", ln)
+	_lista.add_theme_constant_override("separation", 6)
+	add_child(_lista)
+	_nova = UI.botao("+ Camada", UI.fileira(self))
 	_nova.tooltip_text = "Camada nova em cima de todas (até %d)" % Terreno.MAX_CAMADAS
 	_nova.pressed.connect(func(): editor.aplicar(EdicaoTerreno.nova_camada(editor.dados, "Camada", "terra")))
 
 	# água
-	var la := UI.linha(v, "Água", 52)
-	_prof = UI.numero(la, 0.3, 10.0, 0.1, 1.5, " m", 84)
+	var la := UI.linha(self, "Água")
+	_prof = UI.numero(la, 0.3, 10.0, 0.1, 1.5, " m", 90)
 	_prof.tooltip_text = "Profundidade do lago novo"
-	_prof.value_changed.connect(func(x): if not _mudando: ferramenta.profundidade_lago = x)
-	_larg = UI.numero(la, 1.0, 40.0, 0.5, 4.0, " m", 84)
+	_prof.value_changed.connect(func(x): if not mudando(): ferramenta.profundidade_lago = x)
+	_larg = UI.numero(la, 1.0, 40.0, 0.5, 4.0, " m", 90)
 	_larg.tooltip_text = "Largura do rio novo"
-	_larg.value_changed.connect(func(x): if not _mudando: ferramenta.largura_rio = x)
+	_larg.value_changed.connect(func(x): if not mudando(): ferramenta.largura_rio = x)
 
 	# gerador
-	var lg := UI.linha(v, "Gerar", 52)
-	_gerar_tipo = OptionButton.new()
-	_gerar_tipo.focus_mode = Control.FOCUS_NONE
-	for par in TIPOS_GERAR:
-		_gerar_tipo.add_item(par[0])
+	UI.titulo(self, "Gerar relevo")
+	var lg := UI.linha(self, "Tipo")
+	_gerar_tipo = UI.escolha(lg, TIPOS_GERAR)
 	_gerar_tipo.select(1)
-	lg.add_child(_gerar_tipo)
-	_tam = UI.numero(lg, 16.0, 1024.0, 16.0, 128.0, " m", 84)
+	_tam = UI.numero(lg, 16.0, 1024.0, 16.0, 128.0, " m", 90)
 	_tam.tooltip_text = "Lado do mapa (quadrado a partir do 0, 0)"
-	var lg2 := UI.linha(v, "", 52)
-	_amp = UI.numero(lg2, 0.5, 60.0, 0.5, 6.0, " m", 84)
+	var lg2 := UI.linha(self, "Morros")
+	_amp = UI.numero(lg2, 0.5, 60.0, 0.5, 6.0, " m", 90)
 	_amp.tooltip_text = "Altura dos morros"
-	_esc = UI.numero(lg2, 8.0, 400.0, 4.0, 45.0, " m", 84)
+	_esc = UI.numero(lg2, 8.0, 400.0, 4.0, 45.0, " m", 90)
 	_esc.tooltip_text = "Largura dos morros"
-	_semente = UI.numero(lg2, 0.0, 99999.0, 1.0, 1.0, "", 84)
+	var lg3 := UI.linha(self, "Semente")
+	_semente = UI.numero(lg3, 0.0, 99999.0, 1.0, 1.0, "", 90)
 	_semente.tooltip_text = "Semente (outro número, outro relevo)"
-	var gb := UI.botao("Gerar", lg2)
+	var gb := UI.botao("Gerar", lg3)
 	gb.tooltip_text = "Troca o relevo da área (a pintura fica; Ctrl+Z desfaz)"
 	gb.pressed.connect(_gerar)
-
-	if editor:
-		editor.ferramenta_mudou.connect(_atualizar)
-		editor.mudou.connect(_atualizar)
-		editor.modo_mudou.connect(func(_m): _atualizar())
-	_atualizar()
 
 
 func _gerar() -> void:
@@ -107,15 +83,9 @@ func _gerar() -> void:
 		{"semente": int(_semente.value), "amplitude_m": _amp.value, "escala_m": _esc.value})
 
 
-func _atualizar() -> void:
-	if editor == null or ferramenta == null:
+func atualizar() -> void:
+	if ferramenta == null or not serve():
 		return
-	_caixa.visible = editor.modo == "terreno"
-	if not _caixa.visible:
-		return
-	_mudando = true
-	if _botoes.has(ferramenta.ferramenta):
-		(_botoes[ferramenta.ferramenta] as Button).set_pressed(true)  # o grupo solta os outros
 	_raio.set_value_no_signal(ferramenta.raio)
 	_forca.set_value_no_signal(ferramenta.forca * 100.0)
 	var t := ferramenta.terreno()
@@ -124,10 +94,9 @@ func _atualizar() -> void:
 		_chave_lista = chave
 		_encher_camadas(t)
 	_nova.disabled = t.camadas.size() >= Terreno.MAX_CAMADAS
-	_mudando = false
 
 
-## Uma linha por camada, a de cima primeiro: pintar com ela, visível, nome, material, cor, cor 2, ordem, apagar.
+## Duas linhas por camada, a de cima primeiro: [pintar, visível, nome, cor, cor 2] e [material, ↺, ▲, ▼, ✕].
 func _encher_camadas(t: Terreno) -> void:
 	for f in _lista.get_children():
 		_lista.remove_child(f)
@@ -138,8 +107,11 @@ func _encher_camadas(t: Terreno) -> void:
 		var cm: Dictionary = t.camadas[k]
 		var id := String(cm.get("id", ""))
 		var fundo := k == 0
+		var bloco := VBoxContainer.new()
+		bloco.add_theme_constant_override("separation", 2)
+		_lista.add_child(bloco)
 		var h := HBoxContainer.new()
-		_lista.add_child(h)
+		bloco.add_child(h)
 		var usar := CheckBox.new()
 		usar.button_group = grupo
 		usar.focus_mode = Control.FOCUS_NONE
@@ -156,16 +128,9 @@ func _encher_camadas(t: Terreno) -> void:
 		h.add_child(ver)
 		var nome := LineEdit.new()
 		nome.text = String(cm.get("nome", id))
-		nome.custom_minimum_size.x = 80
+		nome.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		nome.text_submitted.connect(func(x): _mudar(id, {"nome": x}); nome.release_focus())
 		h.add_child(nome)
-		var mat := OptionButton.new()
-		mat.focus_mode = Control.FOCUS_NONE
-		for par in FerramentaTerreno.MATERIAIS:
-			mat.add_item(par[0])
-		mat.select(maxi(0, FerramentaTerreno.MATERIAIS.map(func(x): return x[1]).find(String(cm.get("material", "grama")))))
-		mat.item_selected.connect(func(i): _mudar(id, {"material": FerramentaTerreno.MATERIAIS[i][1]}))
-		h.add_child(mat)
 		var cores := MalhaTerreno.cores_da_camada(cm)
 		var c1 := ColorPickerButton.new()
 		c1.custom_minimum_size = Vector2(26, 22)
@@ -181,18 +146,28 @@ func _encher_camadas(t: Terreno) -> void:
 		c2.tooltip_text = "Segunda cor (manchas da textura)"
 		c2.popup_closed.connect(func(): _mudar(id, {"cor2": "#" + c2.color.to_html(false)}))
 		h.add_child(c2)
-		var volta := UI.botao("↺", h)
-		volta.tooltip_text = "Volta às cores do material"
-		volta.pressed.connect(func(): _mudar(id, {"cor": null, "cor2": null}))
-		var sobe := UI.botao("▲", h)
+		var h2 := HBoxContainer.new()
+		bloco.add_child(h2)
+		var recuo := Control.new()
+		recuo.custom_minimum_size.x = 48
+		h2.add_child(recuo)
+		var mat := OptionButton.new()
+		mat.focus_mode = Control.FOCUS_NONE
+		mat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for par in FerramentaTerreno.MATERIAIS:
+			mat.add_item(par[0])
+		mat.select(maxi(0, FerramentaTerreno.MATERIAIS.map(func(x): return x[1]).find(String(cm.get("material", "grama")))))
+		mat.item_selected.connect(func(i): _mudar(id, {"material": FerramentaTerreno.MATERIAIS[i][1]}))
+		h2.add_child(mat)
+		UI.botao("↺", h2, "Volta às cores do material").pressed.connect(func(): _mudar(id, {"cor": null, "cor2": null}))
+		var sobe := UI.botao("▲", h2, "Sobe a camada")
 		sobe.disabled = fundo or k == t.camadas.size() - 1
 		sobe.pressed.connect(func(): editor.aplicar(EdicaoTerreno.mover_camada(editor.dados, id, 1)))
-		var desce := UI.botao("▼", h)
+		var desce := UI.botao("▼", h2, "Desce a camada")
 		desce.disabled = fundo or k == 1
 		desce.pressed.connect(func(): editor.aplicar(EdicaoTerreno.mover_camada(editor.dados, id, -1)))
-		var apaga := UI.botao("✕", h)
+		var apaga := UI.botao("✕", h2, "Apaga a camada e a pintura dela (Ctrl+Z desfaz)")
 		apaga.disabled = fundo
-		apaga.tooltip_text = "Apaga a camada e a pintura dela (Ctrl+Z desfaz)"
 		apaga.pressed.connect(func(): editor.aplicar(EdicaoTerreno.apagar_camada(editor.dados, id)))
 
 
@@ -213,6 +188,6 @@ func _usar_camada(id: String) -> void:
 
 
 func _mudar(id: String, campos: Dictionary) -> void:
-	if _mudando:
+	if mudando():
 		return
 	editor.aplicar(EdicaoTerreno.mudar_camada(editor.dados, id, campos))

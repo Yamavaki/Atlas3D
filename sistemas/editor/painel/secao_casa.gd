@@ -1,7 +1,7 @@
 class_name SecaoCasa
 extends SecaoPainel
-## Casa ativa (escolher, nome, nova, travar, juntar, separar), lugar no terreno (base, giro, assentar,
-## aplanar) e andares (trocar, novo, apagar, pé-direito).
+## Casa ativa (escolher, nome, nova, travar, juntar, separar) e lugar no terreno (base, giro, assentar,
+## aplanar). Os andares ficam na SecaoAndar.
 
 var _casas: OptionButton
 var _casa_nome: LineEdit
@@ -14,11 +14,14 @@ var _base: SpinBox
 var _giro: SpinBox
 var _assentar: Button
 var _aplanar: Button
-var _andar_rotulo: Label
-var _descer: Button
-var _subir: Button
-var _apagar_andar: Button
-var _pe: SpinBox
+
+
+func titulo() -> String:
+	return "Casa"
+
+
+func serve() -> bool:
+	return editor.espaco() == "construir"
 
 
 func montar() -> void:
@@ -32,7 +35,7 @@ func montar() -> void:
 	_casa_nome.tooltip_text = "Nome da casa (Enter grava)"
 	_casa_nome.text_submitted.connect(func(t): editor.renomear_casa(t); _casa_nome.release_focus())
 	lcasa.add_child(_casa_nome)
-	var lcasas := UI.linha(self, "")
+	var lcasas := UI.fileira(self)
 	_nova_casa = UI.marca(lcasas, "Nova casa", "O próximo desenho começa uma casa nova, mesmo encostado em outra (casas geminadas)")
 	_nova_casa.toggled.connect(func(x): if not mudando(): editor.nova_casa = x; if x: editor.travar_casa = false; painel.atualizar())
 	_travar = UI.marca(lcasas, "Travar", "Tudo que desenhar vai para esta casa, sem adivinhar (muro, anexo, galpão colado)")
@@ -50,35 +53,14 @@ func montar() -> void:
 	_giro = UI.numero(llugar, -360.0, 360.0, 1.0, 0.0, "°")
 	_giro.tooltip_text = "Giro da casa em volta do meio dela (casa torta fora da grade)"
 	_giro.value_changed.connect(func(x): if not mudando(): editor.mudar_lugar_casa({"giro": x}))
-	var lchao := UI.linha(self, "")
+	var lchao := UI.fileira(self)
 	_assentar = UI.botao("Assentar", lchao, "Põe o chão da casa no ponto mais alto do terreno embaixo dela")
 	_assentar.pressed.connect(func(): editor.assentar_casa())
 	_aplanar = UI.botao("Aplanar embaixo", lchao, "Deixa o terreno plano embaixo da casa, com rampa em volta (Ctrl+Z desfaz)")
 	_aplanar.pressed.connect(func(): editor.aplanar_embaixo_da_casa())
 
-	# andares: trocar (PageUp/PageDown), criar em cima (copia as paredes de fora), apagar, pé-direito
-	var ln := UI.linha(self, "Andar")
-	_andar_rotulo = Label.new()
-	_andar_rotulo.custom_minimum_size.x = 58
-	ln.add_child(_andar_rotulo)
-	_descer = UI.botao("Descer", ln, "Andar de baixo (PageDown)")
-	_descer.pressed.connect(func(): editor.trocar_andar(-1))
-	_subir = UI.botao("Subir", ln, "Andar de cima (PageUp); do último, sobe para o telhado")
-	_subir.pressed.connect(func(): editor.trocar_andar(1))
-	_apagar_andar = UI.botao("Apagar", ln, "Apaga este andar (Ctrl+Z desfaz)")
-	_apagar_andar.pressed.connect(func(): editor.apagar_andar())
-	var lnovo := UI.linha(self, "Novo andar")
-	UI.botao("+ Cópia", lnovo, "Andar novo em cima desta casa, com as paredes de fora do andar de baixo").pressed.connect(func(): editor.novo_andar(true))
-	UI.botao("+ Vazio", lnovo, "Andar novo em cima desta casa, sem paredes (desenhe o que quiser)").pressed.connect(func(): editor.novo_andar(false))
-	var lpe := UI.linha(self, "Pé-direito")
-	_pe = UI.numero(lpe, 1.0, 12.0, 0.1, 3.0, " m")
-	_pe.tooltip_text = "Altura do piso deste andar até o piso do de cima"
-	_pe.value_changed.connect(func(x): if not mudando(): editor.mudar_pe_direito(x))
-
 
 func atualizar() -> void:
-	var n := EdicaoAndares.numero(editor.dados, editor.andar) if editor.andar.size() >= 4 else [0, 0]
-	_andar_rotulo.text = "%d de %d" % n if n[1] > 0 else "—"
 	var ativa := String(editor.andar[1]) if editor.andar.size() >= 2 else ""
 	var chave := str([ativa, editor.lista_de_casas()])
 	if chave != _chave_casas:
@@ -101,15 +83,6 @@ func atualizar() -> void:
 			_base.set_value_no_signal(Construcoes.base(casa))
 		if not _giro.get_line_edit().has_focus():
 			_giro.set_value_no_signal(float(casa.get("giro", 0.0)))
-	if editor.vendo_telhado:
-		_andar_rotulo.text = "Telhado"
-	_descer.disabled = n[0] <= 1 and not editor.vendo_telhado
-	_subir.disabled = editor.vendo_telhado or n[1] == 0
-	_apagar_andar.disabled = n[1] < 2
-	var a = Receita.resolver(editor.dados, editor.andar) if editor.andar.size() >= 4 else null
-	_pe.editable = typeof(a) == TYPE_DICTIONARY
-	if typeof(a) == TYPE_DICTIONARY:
-		_pe.set_value_no_signal(float(a.get("pe_direito_m", EdicaoAndares.PE_DIREITO)))
 
 
 ## Lista de casas (escolher) e "Juntar com..." (as outras). Só refeita quando a lista ou a ativa mudam.

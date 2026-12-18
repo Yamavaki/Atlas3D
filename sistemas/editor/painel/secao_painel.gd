@@ -14,6 +14,21 @@ func _init(p: PainelEditor) -> void:
 	add_theme_constant_override("separation", 6)
 
 
+## Nome no título da seção (coluna de propriedades).
+func titulo() -> String:
+	return ""
+
+
+## A seção serve agora (modo, ferramenta, seleção)? Fora disso a coluna a esconde inteira (nem desenha).
+func serve() -> bool:
+	return true
+
+
+## Começa fechada (só o título)?
+func fechada() -> bool:
+	return false
+
+
 ## Cria os controles (uma vez).
 func montar() -> void:
 	pass

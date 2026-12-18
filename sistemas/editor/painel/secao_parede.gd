@@ -25,6 +25,14 @@ var _tirar_canto: Button  ## só com uma parede de canto escolhida
 var _encaixe: CheckBox
 
 
+func titulo() -> String:
+	return "Parede"
+
+
+func serve() -> bool:
+	return editor.modo in ferramenta.modos()
+
+
 func montar() -> void:
 	ferramenta = painel.ferramenta
 	var le := UI.linha(self, "Espessura")
@@ -71,8 +79,8 @@ func montar() -> void:
 	_tirar_canto = UI.botao("Tirar canto", _linha_canto, "Apaga a parede do arredondado ou chanfro e estica as vizinhas até o canto de novo")
 	_tirar_canto.pressed.connect(func(): ferramenta.tirar_canto())
 
-	var lc := UI.linha(self, "Encaixe")
-	_encaixe = UI.marca(lc, "na grade (Alt solta)")
+	var lc := UI.fileira(self)
+	_encaixe = UI.marca(lc, "Encaixar na grade", "Pontas e cantos caem na grade (Alt solta enquanto segura)")
 	_encaixe.button_pressed = ferramenta.na_grade
 	_encaixe.toggled.connect(func(x): ferramenta.na_grade = x)
 	var subdiv := UI.escolha(lc, SUBDIVS)

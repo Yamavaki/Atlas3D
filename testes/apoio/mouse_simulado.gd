@@ -2,6 +2,8 @@ class_name MouseSimulado
 extends RefCounted
 ## Simula mouse e teclado numa cena 3D (para testar ferramentas sem pessoa).
 ## Os pontos são dados no mundo (metros) e viram posição na tela pela câmera atual.
+## O mouse atravessa a interface (barras e painéis em volta do mapa): os testes são das ferramentas, e a
+## câmera de cada teste não sabe onde os painéis ficam.
 
 var vp: Viewport
 
@@ -19,7 +21,7 @@ func mover(mundo: Vector3, teclas := {}) -> void:
 	e.position = tela(mundo)
 	e.global_position = e.position
 	_mods(e, teclas)
-	vp.push_input(e, true)
+	_mandar(e)
 
 
 func botao(mundo: Vector3, apertado: bool, qual := MOUSE_BUTTON_LEFT, teclas := {}) -> void:
@@ -29,7 +31,18 @@ func botao(mundo: Vector3, apertado: bool, qual := MOUSE_BUTTON_LEFT, teclas := 
 	e.position = tela(mundo)
 	e.global_position = e.position
 	_mods(e, teclas)
+	_mandar(e)
+
+
+func _mandar(e: InputEvent) -> void:
+	var escondidas: Array = []
+	for c in vp.find_children("*", "PainelEditor", true, false):
+		if (c as CanvasLayer).visible:
+			(c as CanvasLayer).visible = false
+			escondidas.append(c)
 	vp.push_input(e, true)
+	for c in escondidas:
+		(c as CanvasLayer).visible = true
 
 
 ## Vai até o ponto e clica.

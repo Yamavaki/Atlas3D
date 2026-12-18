@@ -1,6 +1,9 @@
+class_name PainelDesempenho
 extends CanvasLayer
 ## Painel de teste: mostra FPS, tempo do quadro, chamadas de desenho, triângulos e memória de vídeo,
 ## a meta do nível (Qualidade) com aviso quando passa, e troca o nível (teclas 1, 2, 3).
+## Três jeitos (F12 ou o botão Desempenho da barra de cima): escondido, resumo (uma linha) e completo.
+## Fica no canto de baixo do mapa, entre a barra de ferramentas e as propriedades.
 ## Num PC bom o FPS bate no teto da tela; o tempo do quadro em ms e os desenhos mostram a folga de verdade.
 ## Só mede e mostra; quem diz se passou da meta é a Qualidade.
 
@@ -14,6 +17,10 @@ const MEDIA_S := 0.5  # o tempo do quadro é a média deste intervalo (para o n�
 
 var _rotulo: Label
 var _meta: Label
+var _resumo: Label
+var _caixa: VBoxContainer
+## 0 escondido, 1 resumo, 2 completo (gravado neste computador, com a escala da interface)
+var jeito := 1
 var _vp: RID
 var _soma := {"cpu": 0.0, "gpu": 0.0, "n": 0, "pior": 0.0, "scripts": 0.0, "desenho": 0.0, "real_pior": 0.0}
 var _ultimo_us := 0
@@ -37,13 +44,21 @@ var medidas: Dictionary = {}
 
 
 func _ready() -> void:
-	var caixa := VBoxContainer.new()
-	caixa.position = Vector2(12, 10)
-	caixa.add_theme_constant_override("separation", 0)
-	add_child(caixa)
-	_rotulo = _novo_rotulo(caixa, Color(1, 1, 1))
-	_meta = _novo_rotulo(caixa, COR_OK)
-	_novo_rotulo(caixa, Color(1, 1, 1)).text = "Botão direito: girar   meio ou WASD: mover   roda: zoom   Q/E: girar"
+	_caixa = VBoxContainer.new()
+	_caixa.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_caixa.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_caixa.offset_left = UI.LARGURA_FERRAMENTAS + 10
+	_caixa.offset_bottom = -UI.ALTURA_STATUS - 8
+	_caixa.add_theme_constant_override("separation", 0)
+	_caixa.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_caixa)
+	_rotulo = _novo_rotulo(_caixa, Color(1, 1, 1))
+	_meta = _novo_rotulo(_caixa, COR_OK)
+	_resumo = _novo_rotulo(_caixa, COR_OK)
+	var cfg := ConfigFile.new()
+	if cfg.load(UI.ARQUIVO_CONFIG) == OK:
+		jeito = clampi(int(cfg.get_value("interface", "desempenho", 1)), 0, 2)
+	_mostrar_jeito()
 	_marca_inicio = _Marca.new()
 	_marca_inicio.process_priority = -1000000
 	_marca_fim = _Marca.new()
@@ -57,8 +72,27 @@ func _ready() -> void:
 		construtor.mapa_construido.connect(_ao_construir)
 
 
+## Escondido -> resumo -> completo -> escondido.
+func trocar_jeito() -> void:
+	jeito = (jeito + 1) % 3
+	var cfg := ConfigFile.new()
+	cfg.load(UI.ARQUIVO_CONFIG)
+	cfg.set_value("interface", "desempenho", jeito)
+	cfg.save(UI.ARQUIVO_CONFIG)
+	_mostrar_jeito()
+
+
+func _mostrar_jeito() -> void:
+	_caixa.visible = jeito > 0
+	_rotulo.visible = jeito == 2
+	_meta.visible = jeito == 2
+	_resumo.visible = jeito == 1
+
+
 func _novo_rotulo(pai: Control, cor: Color) -> Label:
 	var r := Label.new()
+	r.add_theme_font_size_override("font_size", UI.FONTE_PEQUENA + 1)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	r.add_theme_color_override("font_color", cor)
 	r.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	r.add_theme_constant_override("outline_size", 6)
@@ -144,7 +178,13 @@ func _mostrar_meta(nivel: String) -> void:
 			partes.append("%s %s" % [Qualidade.NOMES[f.medida], _num(f.valor)])
 		linha += "   PASSOU: " + ", ".join(partes)
 	_meta.text = linha
-	_meta.add_theme_color_override("font_color", COR_PASSOU if not fora.is_empty() else (COR_PERTO if uso > 0.75 else COR_OK))
+	var cor := COR_PASSOU if not fora.is_empty() else (COR_PERTO if uso > 0.75 else COR_OK)
+	_meta.add_theme_color_override("font_color", cor)
+	# resumo: uma linha só (o que importa para jogar: o quadro no i3, a pior engasgada, os desenhos)
+	_resumo.text = "FPS %d · pior %s ms · %s ≈ %s ms (pior %s) · %d desenhos · %s · %s" % [Engine.get_frames_per_second(),
+		_ms(float(medidas.real_pior_ms)), MaquinaFraca.NOME.get_slice(" ", 0), _ms(float(medidas.fraca_ms)), _ms(float(medidas.fraca_pior_ms)),
+		medidas.desenhos, nivel, "ok" if fora.is_empty() else "PASSOU da meta"]
+	_resumo.add_theme_color_override("font_color", cor)
 
 
 static func _ms(v: float) -> String:
@@ -165,6 +205,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if not (e is InputEventKey) or not e.pressed or e.echo or construtor == null:
 		return
 	match e.physical_keycode:
+		KEY_F12: trocar_jeito()
 		KEY_1: construtor.trocar_nivel("baixo")
 		KEY_2: construtor.trocar_nivel("medio")
 		KEY_3: construtor.trocar_nivel("alto")

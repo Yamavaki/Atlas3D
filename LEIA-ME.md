@@ -5,10 +5,13 @@ personagens em pé sobre tokens (2.5D). Arquitetura: documento "Mesa 3D — arqu
 
 ## Rodar
 
+- Interface: barra de cima (Mapa, desfazer, espaços Construir/Terreno/Grupos/Jogar, Vista, Rede, ?), ferramentas à esquerda,
+  propriedades à direita (só as seções do modo), status embaixo. Vista > Escala aumenta/diminui a interface.
+
 - Editor de paredes (Etapa 2): abrir `res://cenas/editor_paredes.tscn` e apertar F6.
   P parede, R sala, V mover canto, X apagar; Shift = ângulo de 15°, Alt = sem encaixe, G mostra a grade;
-  Ctrl+Z / Ctrl+Y desfazem e refazem, Ctrl+S grava em `mapas/editor_paredes.json`, Ctrl+O abre outro mapa (janela de arquivos; botões "Abrir..." e "Salvar como..." na linha Mapa do painel), Ctrl+Shift+S salva com outro nome.
-  O botão Limpar tira tudo para começar do zero (Ctrl+Z desfaz; o arquivo só muda ao gravar).
+  Ctrl+Z / Ctrl+Y desfazem e refazem, Ctrl+S grava em `mapas/editor_paredes.json`, Ctrl+O abre outro mapa (janela de arquivos; menu "Mapa" na barra de cima), Ctrl+Shift+S salva com outro nome.
+  Mapa > Limpar mapa tira tudo para começar do zero (Ctrl+Z desfaz; o arquivo só muda ao gravar).
   Botão direito gira a câmera; clique direito sem arrastar (ou Esc) termina a linha de paredes.
   Etapa 3: O porta, J janela, B vão (clique na parede; arraste uma que já existe; Delete apaga).
   T Jogar: N põe um token na casa do mouse, clique no token escolhe, clique numa casa anda (mostra o caminho
@@ -61,12 +64,12 @@ personagens em pé sobre tokens (2.5D). Arquitetura: documento "Mesa 3D — arqu
 - Névoa entre andares: quem está num andar vê o outro pelo vão (escada, mezanino, janela para fora); o
   shader escolhe a camada pela altura do pixel (até 3 andares além do token). Em cima do telhado, o próprio
   telhado tapa a casa embaixo.
-- Rede (prova): no painel, uma cópia aperta Hospedar e a outra Entrar (127.0.0.1). No Godot: Depurar >
+- Rede (prova): no botão Rede da barra de cima, uma cópia aperta Hospedar e a outra Entrar (127.0.0.1). No Godot: Depurar >
   Personalizar instâncias de execução, 2 instâncias, argumentos `--hospedar` numa e `--entrar 127.0.0.1` na outra.
   Sem tela: `godot --headless --path . -s res://ferramentas/prova_rede.gd -- mestre` (e `-- jogador` em outro terminal).
 - Sala de teste: abrir `res://cenas/prova1_sala.tscn` e apertar F6. Teclas 1, 2, 3 trocam o nível de qualidade
   (o 3 liga MSAA e oclusão de ambiente SSAO).
-- Desempenho: o painel de cima mostra o tempo do quadro em ms (CPU e GPU), desenhos, triângulos e VRAM, e a
+- Desempenho: F12 (ou o botão da barra de cima) troca escondido/resumo/completo; o painel mostra o tempo do quadro em ms (CPU e GPU), desenhos, triângulos e VRAM, e a
   meta do nível (`sistemas/mapa/qualidade.gd`): verde dentro, amarelo perto, vermelho com o que passou.
   O nível baixo é o do celular e do notebook de 4 GB (meta de 300 desenhos e 33 ms). Num PC bom o FPS bate no
   teto da tela; olhe os ms e os desenhos. Mapa grande de teste: `godot --path . -s res://ferramentas/medir_desenhos.gd -- 9 8 16`
