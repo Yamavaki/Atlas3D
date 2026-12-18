@@ -216,3 +216,18 @@ func teste_rio_desce_com_o_terreno() -> void:
 	var m := MalhaTerreno.agua(t)
 	var V: PackedVector3Array = m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	verdade(V[0].y > V[V.size() - 1].y + 0.5 or V[V.size() - 1].y > V[0].y + 0.5, "malha da água em rampa")
+	# rio descendo pela encosta (morro de um lado só): nas duas margens o chão fica acima da água
+	dados = _receita()
+	h = Historico.new(dados)
+	r = EdicaoTerreno.pincel(dados, "subir", Vector2(30, 0), 30.0, 6.0)
+	h.exec(r.ops, r.nome)
+	r = EdicaoTerreno.rio(dados, PackedVector2Array([Vector2(0, 18), Vector2(60, 18)]), 6.0)
+	h.exec(r.ops, r.nome)
+	t = Terreno.de(dados)
+	var acima := 0
+	for x in range(2, 59, 2):
+		var nv := t.agua_em(Vector2(x, 18))
+		for z in [14.5, 21.5]:
+			if t.altura_em(Vector2(x, z)) < nv:
+				acima += 1
+	igual(acima, 0, "água não passa por cima das margens na encosta")

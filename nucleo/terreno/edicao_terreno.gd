@@ -6,6 +6,7 @@ extends RefCounted
 
 const PINCEIS := ["subir", "descer", "alisar", "nivelar"]
 const RIO_PASSO := 1.0  ## m entre pontos da linha do rio (o nível da água desce ponto a ponto)
+const RIO_BEIRA := 0.15  ## m: na beira do rio o chão fica isto acima da água
 const RIO_MARGEM_MAX := 12.0  ## m: a margem cresce com a altura do corte (encosta de ~45°) até isto
 
 
@@ -143,9 +144,17 @@ static func rio(dados: Dictionary, linha: PackedVector2Array, largura := 4.0, pr
 	# a água desce: linha a cada metro, nível = o chão mais baixo até ali (da ponta mais alta para a mais
 	# baixa), nunca sobe; o leito é cavado embaixo dela. Não flutua sobre um vale entre dois cliques.
 	var L := _densa(linha, RIO_PASSO)
+	# chão mais baixo na largura toda (e um pouco além): numa encosta a margem de baixo manda
 	var hs: Array[float] = []
-	for p in L:
-		hs.append(t.altura_em(p))
+	for n in L.size():
+		var d := (L[mini(n + 1, L.size() - 1)] - L[maxi(n - 1, 0)]).normalized()
+		var lado := Vector2(-d.y, d.x)
+		var menor := INF
+		var k := -(meia + 1.0)
+		while k <= meia + 1.0:
+			menor = minf(menor, t.altura_em(L[n] + lado * k))
+			k += 0.5
+		hs.append(menor)
 	var ordem := range(L.size())
 	if hs[-1] > hs[0]:
 		ordem.reverse()
@@ -154,7 +163,7 @@ static func rio(dados: Dictionary, linha: PackedVector2Array, largura := 4.0, pr
 	var menor := INF
 	for n in ordem:
 		menor = minf(menor, hs[n])
-		niveis[n] = snappedf(menor - 0.2, 0.01)
+		niveis[n] = snappedf(menor - 0.3, 0.01)
 	var agua := {"id": _novo_id(dados, "ag"), "tipo": "rio", "largura_m": largura, "linha": _arr(L), "niveis": niveis}
 	agua["nivel_m"] = niveis.min()
 	# margem: onde o rio corta um morro, a encosta fica com uns 45° (não vira paredão)
@@ -169,10 +178,11 @@ static func rio(dados: Dictionary, linha: PackedVector2Array, largura := 4.0, pr
 		var chao := t.ponto(q.x, q.y)
 		var margem := clampf(chao - nivel, 2.0, RIO_MARGEM_MAX)
 		var alvo: float
+		# leito abaixo da água; na beira o chão sai da água (a borda da malha da água fica enterrada)
 		if d <= meia:
-			alvo = lerpf(fundo, nivel - 0.3, _suave(d / meia))
+			alvo = lerpf(fundo, nivel + RIO_BEIRA, _suave(d / meia))
 		elif d <= meia + margem:
-			alvo = lerpf(nivel - 0.3, chao, (d - meia) / margem)
+			alvo = lerpf(nivel + RIO_BEIRA, chao, (d - meia) / margem)
 		else:
 			continue
 		if t.ponto(q.x, q.y) > alvo:
