@@ -106,6 +106,29 @@ static func caixa(dados: Dictionary, ids: Array) -> Rect2:
 	return r
 
 
+## Peças escondidas: as de grupos com "visivel": false (ou dentro de um). {id: true}; vazio se nada está
+## escondido (o caso comum sai logo). Escondida não é desenhada nem barra nada no jogo (camada desligada).
+static func escondidas(dados: Dictionary) -> Dictionary:
+	var saida := {}
+	for g in lista(dados):
+		if g.get("visivel", true) == false:
+			for id in pecas(dados, String(g.get("id", ""))):
+				saida[id] = true
+	return saida
+
+
+## O grupo está escondido (ele ou um de fora dele)?
+static func escondido(dados: Dictionary, gid: String) -> bool:
+	var atual := gid
+	var visto := {}
+	while atual != "" and not visto.has(atual):
+		visto[atual] = true
+		if de(dados, atual).get("visivel", true) == false:
+			return true
+		atual = pai_de(dados, atual)
+	return false
+
+
 ## Os ids das peças (grupos viram as peças deles), sem repetir.
 static func _expandir(dados: Dictionary, ids: Array) -> Array:
 	var saida: Array = []

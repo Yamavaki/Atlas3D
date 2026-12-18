@@ -1,7 +1,7 @@
 class_name SecaoGrupos
 extends SecaoPainel
 ## Modo Grupos (F3): a árvore de grupos e peças soltas (como as camadas do Photoshop), o grupo escolhido
-## (nome, travar) e as ações (agrupar, desagrupar, duplicar, girar, apagar). Só aparece nesse modo.
+## (nome, visível, travar), arrastar na árvore para mudar de grupo e as ações (agrupar, desagrupar, duplicar, girar, apagar). Só aparece nesse modo.
 ## Sem regra: pede tudo à FerramentaGrupos, que pede ao Grupos (nucleo/estruturas).
 
 const ALTURA_LISTA := 170
@@ -9,6 +9,7 @@ const ALTURA_LISTA := 170
 var _arvore: Tree
 var _nome: LineEdit
 var _travar: CheckBox
+var _visivel: CheckBox
 var _linha_grupo: HBoxContainer
 var _chave := "-"  ## o que a árvore mostra (refaz só quando muda)
 var _ferr: FerramentaGrupos
@@ -30,6 +31,8 @@ func montar() -> void:
 	_arvore.custom_minimum_size = Vector2(380, ALTURA_LISTA)
 	_arvore.focus_mode = Control.FOCUS_CLICK
 	_arvore.multi_selected.connect(func(_it, _c, _s): _ao_escolher_na_lista.call_deferred())
+	_arvore.tooltip_text = "Arraste um item para dentro de um grupo (ou para o vazio, para soltar)"
+	_arvore.set_drag_forwarding(_arrastar_de, _pode_soltar, _soltar)
 	add_child(_arvore)
 
 	_linha_grupo = UI.linha(self, "Grupo")
@@ -39,6 +42,8 @@ func montar() -> void:
 	_nome.tooltip_text = "Nome do grupo (Enter grava)"
 	_nome.text_submitted.connect(func(t): _mudar({"nome": t.strip_edges()}); _nome.release_focus())
 	_linha_grupo.add_child(_nome)
+	_visivel = UI.marca(_linha_grupo, "Visível", "Desligado: o grupo some do mapa e não barra nada no jogo (como uma camada desligada)")
+	_visivel.toggled.connect(_ao_ligar)
 	_travar = UI.marca(_linha_grupo, "Travar", "Grupo travado não se escolhe pelo mapa nem se mexe (só pela lista)")
 	_travar.toggled.connect(func(x): _mudar({"travado": x}))
 
@@ -57,6 +62,7 @@ func atualizar() -> void:
 		if not _nome.has_focus():
 			_nome.text = String(g.get("nome", ""))
 		_travar.set_pressed_no_signal(bool(g.get("travado", false)))
+		_visivel.set_pressed_no_signal(g.get("visivel", true) != false)
 
 
 # ------------------------------------------------------------------ lista
@@ -80,7 +86,8 @@ func _item(pai: TreeItem, id: String, visto: Dictionary) -> void:
 	if g.is_empty():
 		it.set_text(0, _rotulo_peca(id))
 	else:
-		it.set_text(0, ("🔒 " if bool(g.get("travado", false)) else "") + String(g.get("nome", id)))
+		var marcas := ("🔒 " if bool(g.get("travado", false)) else "") + ("(oculto) " if g.get("visivel", true) == false else "")
+		it.set_text(0, marcas + String(g.get("nome", id)))
 		it.collapsed = not _tem_escolhido_dentro(id)
 		for m in g.get("membros", []):
 			if Grupos.lista_da_peca(editor.dados, String(m)) != "":
@@ -126,11 +133,53 @@ func _ao_escolher_na_lista() -> void:
 	_f().escolher(ids)
 
 
+# ------------------------------------------------------------------ arrastar na árvore
+func _arrastar_de(pos: Vector2) -> Variant:
+	var it := _arvore.get_item_at_position(pos)
+	if it == null:
+		return null
+	var l := Label.new()
+	l.text = it.get_text(0)
+	_arvore.set_drag_preview(l)
+	_arvore.drop_mode_flags = Tree.DROP_MODE_ON_ITEM | Tree.DROP_MODE_INBETWEEN
+	return {"membro": String(it.get_metadata(0))}
+
+
+func _pode_soltar(_pos: Vector2, dado: Variant) -> bool:
+	return typeof(dado) == TYPE_DICTIONARY and dado.has("membro")
+
+
+## Soltar em cima de um grupo: entra nele. Entre itens: vai para o grupo daquele lugar. No vazio: solto.
+func _soltar(pos: Vector2, dado: Variant) -> void:
+	var destino := destino_em(pos)
+	_arvore.drop_mode_flags = Tree.DROP_MODE_DISABLED
+	editor.aplicar(Grupos.por_em(editor.dados, String(dado.membro), destino))
+
+
+## O grupo onde fica o que for solto em pos (na árvore): "" = solto na raiz.
+func destino_em(pos: Vector2) -> String:
+	var it := _arvore.get_item_at_position(pos)
+	if it == null:
+		return ""
+	var alvo := String(it.get_metadata(0))
+	if _arvore.get_drop_section_at_position(pos) == 0 and not Grupos.de(editor.dados, alvo).is_empty():
+		return alvo
+	return Grupos.pai_de(editor.dados, alvo)
+
+
 # ------------------------------------------------------------------ grupo escolhido
 func _grupo_escolhido() -> Dictionary:
 	if _f().selecao.size() != 1:
 		return {}
 	return Grupos.de(editor.dados, String(_f().selecao[0]))
+
+
+## Ligado tira o campo (receita limpa); desligado grava "visivel": false.
+func _ao_ligar(ligado: bool) -> void:
+	var v: Variant = null
+	if not ligado:
+		v = false
+	_mudar({"visivel": v})
 
 
 func _mudar(campos: Dictionary) -> void:

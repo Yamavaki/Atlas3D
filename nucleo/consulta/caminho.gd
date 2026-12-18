@@ -77,6 +77,13 @@ static func superficies(bl: Bloqueios, grade: Grade) -> Superficies:
 	return _sup
 
 
+## Os Bloqueios trocaram por uma cópia que só mudou na caixa (porta): a grade de superfícies guardada passa
+## para a nova sem começar do zero.
+static func trocar_bloqueios(velho: Bloqueios, novo: Bloqueios, caixa: Rect2) -> void:
+	if _sup != null and is_same(_sup.bl, velho):
+		_sup = _sup.para(novo, caixa)
+
+
 ## Caminho entre andares, escadas, terreno e telhados: A* sobre os chãos da grade de superfícies
 ## (Superficies). A escada é andada degrau por degrau; o token pode parar no meio dela (cota = altura do
 ## degrau). Devolve {casas: Array[Vector2i], cotas: Array[float], custo: float} ou {} se não há caminho.

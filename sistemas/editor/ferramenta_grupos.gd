@@ -264,18 +264,19 @@ func _no_mundo(tela: Vector2) -> Vector2:
 
 ## A peça da raiz em p: a construção com cômodo ali (ou a caixa dela), senão a luz ou o objeto mais perto.
 func _peca_em(p: Vector2) -> String:
+	var escondidas := Grupos.escondidas(editor.dados)  # o que não se vê não se escolhe pelo mapa
 	var cid := EdicaoAndares.construcao_em(editor.dados, p)
-	if cid != "":
+	if cid != "" and not escondidas.has(cid):
 		return cid
 	for c in editor.dados.get("construcoes", []):
-		if Construcoes.caixa(c, 0.3).has_point(p):
+		if Construcoes.caixa(c, 0.3).has_point(p) and not escondidas.has(String(c.get("id", ""))):
 			return String(c.get("id", ""))
 	var melhor := ""
 	var dist := editor.grade.lado_m * 0.8
 	for lista in ["luzes", "objetos"]:
 		for it in editor.dados.get(lista, []):
 			var pos: Array = it.get("pos", [])
-			if pos.size() < 3:
+			if pos.size() < 3 or escondidas.has(String(it.get("id", ""))):
 				continue
 			var d := p.distance_to(Vector2(float(pos[0]), float(pos[2])))
 			if d < dist:

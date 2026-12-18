@@ -192,11 +192,12 @@ static func _cores(m: ShaderMaterial, t: Terreno) -> void:
 
 
 # ------------------------------------------------------------------ fundações (casa acima do chão)
-func montar_fundacoes(dados: Dictionary) -> void:
+func montar_fundacoes(dados: Dictionary, pular := {}) -> void:
 	for id in _fundacoes.keys():
 		tirar_fundacao(id)
 	for c in dados.get("construcoes", []):
-		montar_fundacao(dados, c)
+		if not pular.has(String(c.get("id", ""))):
+			montar_fundacao(dados, c)
 
 
 ## Saia de pedra embaixo da casa, onde o chão desce (só com terreno na receita).
@@ -253,7 +254,10 @@ func _fundacoes_perto(dados: Dictionary, lote: Dictionary) -> void:
 		areas.append(Rect2(Vector2(kk) * lado_bloco, Vector2(lado_bloco, lado_bloco)).grow(terreno.lado))
 	if areas.is_empty() and not tudo:
 		return
+	var escondidas := Grupos.escondidas(dados)
 	for c in dados.get("construcoes", []):
+		if escondidas.has(String(c.get("id", ""))):
+			continue
 		var cx := Construcoes.caixa(c, 0.5)
 		if tudo or areas.any(func(r): return r.intersects(cx)):
 			montar_fundacao(dados, c)

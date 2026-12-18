@@ -686,6 +686,10 @@ func _receber_conta() -> void:
 
 
 ## Espera a conta que roda em outro núcleo (o clique vai usar a Superficies na linha principal).
+func esperar_contas() -> void:
+	_esperar_conta()
+
+
 func _esperar_conta() -> void:
 	if _tarefa >= 0:
 		_receber_conta()

@@ -84,6 +84,11 @@ func _ao_cancelar() -> void:
 		_refazer_previa()
 
 
+## Espera a conta que esta ferramenta tenha noutro núcleo (antes de o editor trocar dados que ela lê).
+func esperar_contas() -> void:
+	pass
+
+
 ## Cada ferramenta desenha a sua prévia aqui, entre _comecar_previa e _fechar_previa.
 func _refazer_previa() -> void:
 	pass

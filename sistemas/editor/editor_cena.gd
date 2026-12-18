@@ -548,6 +548,21 @@ func bloqueios() -> Bloqueios:
 	return _bloqueios
 
 
+## Porta abriu ou fechou: troca só ela nos Bloqueios (e na grade de superfícies), sem montar tudo de novo.
+func _trocar_porta(id: String) -> void:
+	if _bloqueios == null:
+		return
+	for f in ferramentas:
+		if is_instance_valid(f):
+			f.esperar_contas()
+	var novo := _bloqueios.com_porta(id, estado.porta_aberta(id))
+	if novo == null:
+		_bloqueios = null
+		return
+	Caminho.trocar_bloqueios(_bloqueios, novo, novo.get_meta("caixa_mudou"))
+	_bloqueios = novo
+
+
 func trocar_modo(novo: String) -> void:
 	if novo == modo or not MODOS.any(func(m): return m[0] == novo):
 		return
@@ -594,7 +609,7 @@ func _ao_mudar(lote: Dictionary, sentido: int) -> void:
 
 func _ao_mudar_estado(o_que: String, id: String) -> void:
 	if o_que == "porta":
-		_bloqueios = null
+		_trocar_porta(id)
 	elif o_que == "token" and id == ver_como:
 		vista_manual = false  # o token andou: a vista volta a segui-lo
 		_atualizar_corte()  # entrou ou saiu de casa, subiu ou desceu

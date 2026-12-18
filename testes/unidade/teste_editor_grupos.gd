@@ -109,3 +109,62 @@ func teste_desagrupar_solta_as_pecas() -> void:
 	ed.historico.desfazer()
 	igual(Grupos.pai_de(ed.dados, cid), g, "Ctrl+Z volta o grupo")
 	_fechar(cena)
+
+
+func teste_grupo_desligado_some_e_nao_barra() -> void:
+	var cena := _abrir()
+	var ed: EditorCena = cena.get_node("Editor")
+	var fg: FerramentaGrupos = cena.get_node("Grupos")
+	var co: ConstrutorMapa = cena.get_node("Construtor")
+	var painel: PainelEditor = cena.get_node("PainelEditor")
+	var cid := String(ed.dados.construcoes[0].id)
+	var g := Grupos.pai_de(ed.dados, cid)
+	var meio := Grupos.caixa(ed.dados, [cid]).get_center()
+	verdade(co._construcoes.has(cid), "casa desenhada")
+	var segs: int = ed.bloqueios().segmentos.size()
+	verdade(segs > 0, "casa barra")
+	fg.escolher([g])
+	painel.atualizar()
+	painel.grupos._visivel.toggled.emit(false)
+	igual(Grupos.de(ed.dados, g).get("visivel", true), false, "desligou pelo painel")
+	verdade(not co._construcoes.has(cid), "a casa sumiu do desenho")
+	igual(ed.bloqueios().segmentos.size(), 0, "e não barra nada no jogo")
+	igual(fg.alvo_em(meio), "", "nem se escolhe pelo mapa")
+	painel.atualizar()
+	painel.grupos._visivel.toggled.emit(true)
+	verdade(not Grupos.de(ed.dados, g).has("visivel"), "ligar tira o campo (receita limpa)")
+	verdade(co._construcoes.has(cid), "voltou")
+	igual(ed.bloqueios().segmentos.size(), segs, "e barra de novo")
+	ed.historico.desfazer()
+	ed.historico.desfazer()
+	verdade(co._construcoes.has(cid), "Ctrl+Z duas vezes: de volta ao começo")
+	_fechar(cena)
+
+
+func teste_arrastar_na_arvore_muda_de_grupo() -> void:
+	var cena := _abrir()
+	await arvore.process_frame  # o editor termina de abrir e a árvore ganha tamanho
+	var ed: EditorCena = cena.get_node("Editor")
+	var painel: PainelEditor = cena.get_node("PainelEditor")
+	var cid := String(ed.dados.construcoes[0].id)
+	var g := Grupos.pai_de(ed.dados, cid)
+	ed.aplicar(Grupos.criar(ed.dados, ["l1"], "Tochas"))
+	var gt := Grupos.pai_de(ed.dados, "l1")
+	painel.atualizar()
+	var arv: Tree = painel.grupos._arvore
+	var item_casa: TreeItem = null
+	var it := arv.get_root().get_first_child()
+	while it:
+		if String(it.get_metadata(0)) == g:
+			item_casa = it
+		it = it.get_next()
+	verdade(item_casa != null, "grupo da casa na árvore")
+	var r := arv.get_item_area_rect(item_casa)
+	arv.drop_mode_flags = Tree.DROP_MODE_ON_ITEM | Tree.DROP_MODE_INBETWEEN
+	igual(painel.grupos.destino_em(r.get_center()), g, "soltar em cima do grupo: entra nele")
+	painel.grupos._soltar(r.get_center(), {"membro": gt})
+	igual(Grupos.pai_de(ed.dados, gt), g, "Tochas foi para dentro da casa")
+	igual(painel.grupos.destino_em(Vector2(5, arv.size.y - 3)), "", "no vazio: solto")
+	ed.historico.desfazer()
+	igual(Grupos.pai_de(ed.dados, gt), "", "Ctrl+Z")
+	_fechar(cena)

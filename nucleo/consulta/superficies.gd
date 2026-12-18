@@ -109,6 +109,23 @@ func invalidar(caixa: Rect2) -> void:
 	_pulos_prontos = false
 
 
+## Cópia para outros Bloqueios que só mudaram dentro da caixa (porta abriu): fica o que foi calculado
+## longe dela (pedaços, ligações, escadas); a caixa e as regiões são refeitas. Só na linha principal, sem
+## conta desta rodando noutro núcleo (os pedaços enchem sob demanda).
+func para(novo: Bloqueios, caixa: Rect2) -> Superficies:
+	var s := Superficies.new()
+	s.bl = novo
+	s.grade = grade
+	s.area = area
+	s._niveis = _niveis
+	s._degraus = _degraus
+	s._cadeias = _cadeias
+	s._pedacos = _pedacos.duplicate()
+	s._ligacoes = _ligacoes.duplicate()
+	s.invalidar(caixa)
+	return s
+
+
 func _calcular(casa: Vector2i) -> Array:
 	if not area.has_point(casa):
 		return []

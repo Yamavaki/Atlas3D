@@ -111,19 +111,22 @@ func montar(receita_v2: Dictionary) -> void:
 	_mats = _criar_materiais(dados.get("materiais", {}))
 	recorte.limpar()
 	_cortes_sujos = true
+	_escondidas = Grupos.escondidas(dados)
 	for c in dados.get("construcoes", []):
-		_montar_construcao(c)
+		if not _escondidas.has(String(c.get("id", ""))):
+			_montar_construcao(c)
 	var n_pecas := _refazer_lotes()
 	var caixa := caixa_construcoes()
 	_terreno_m = MontagemTerreno.new(_raiz, _mats, int(ajustes().get("passo_terreno", 1)))
 	_terreno_m.montar(dados, caixa)
-	_terreno_m.montar_fundacoes(dados)
+	_terreno_m.montar_fundacoes(dados, _escondidas)
 	var n_obj := 0
 	for o in dados.get("objetos", []):
-		if _criar_objeto(o):
+		if not _escondidas.has(String(o.get("id", ""))) and _criar_objeto(o):
 			n_obj += 1
 	for l in dados.get("luzes", []):
-		_criar_luz(l)
+		if not _escondidas.has(String(l.get("id", ""))):
+			_criar_luz(l)
 	_criar_tokens()
 	mapa_construido.emit({
 		"nivel": nivel,
@@ -133,6 +136,9 @@ func montar(receita_v2: Dictionary) -> void:
 		"primeira": not _ja_montou,
 	})
 	_ja_montou = true
+
+
+var _escondidas := {}  ## peças de grupos desligados (Grupos.escondidas): não se desenham
 
 
 ## Refaz só o que um lote do Histórico mexeu. Construções: só as tocadas; o resto: tudo.
@@ -145,14 +151,32 @@ func atualizar(lote: Dictionary, _sentido := 1) -> void:
 		_terreno_m.atualizar(dados, lote, caixa_construcoes())
 	if "tokens_iniciais" in al.secoes:
 		_criar_tokens()
-	if not "construcoes" in al.secoes:
-		return
 	var ids := {}
 	for i in al.ids:
 		ids[i] = true
+	if "grupos" in al.secoes:  # grupo ligado ou desligado: só as peças que mudaram
+		var novas := Grupos.escondidas(dados)
+		for lista in ["objetos", "luzes"]:
+			for it in dados.get(lista, []):
+				if novas.has(String(it.get("id", ""))) != _escondidas.has(String(it.get("id", ""))):
+					montar(dados)
+					return
+		for c in dados.get("construcoes", []):
+			var cid := String(c.get("id", ""))
+			if novas.has(cid) != _escondidas.has(cid):
+				ids[cid] = true
+		_escondidas = novas
+	elif not "construcoes" in al.secoes:
+		return
+	if ids.is_empty():
+		return
 	var existentes := {}
 	for c in dados.get("construcoes", []):
 		var id := String(c.get("id", ""))
+		if _escondidas.has(id):
+			if _construcoes.has(id):
+				_tirar_construcao(id)
+			continue
 		existentes[id] = true
 		if ids.has(id) or not _construcoes.has(id):
 			_tirar_construcao(id)

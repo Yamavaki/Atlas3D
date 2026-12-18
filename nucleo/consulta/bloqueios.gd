@@ -55,15 +55,20 @@ const CABECA := 2.2  ## m: piso de casa até esta altura acima do chão cobre o 
 ## o estado_inicial de cada porta.
 static func da_receita(dados: Dictionary, portas_abertas := {}) -> Bloqueios:
 	var bl := Bloqueios.new()
+	var escondidas := Grupos.escondidas(dados)  # grupo desligado: como se não estivesse no mapa
 	var chao := Terreno.de(dados)
 	if typeof(dados.get("terreno")) == TYPE_DICTIONARY and not chao.vazio():
 		bl.terreno = chao
 		bl.area_terreno = chao.area()
 		for c in dados.get("construcoes", []):
+			if escondidas.has(String(c.get("id", ""))):
+				continue
 			var cx := Construcoes.caixa(c, 16.0)
 			if cx.position.x != INF:
 				bl.area_terreno = cx if bl.area_terreno.size == Vector2.ZERO else bl.area_terreno.merge(cx)
 	for c in dados.get("construcoes", []):
+		if escondidas.has(String(c.get("id", ""))):
+			continue
 		var xf := Construcoes.xf(c)
 		var base := Construcoes.base(c)
 		var andares: Array = c.get("andares", [])
@@ -104,6 +109,34 @@ static func da_receita(dados: Dictionary, portas_abertas := {}) -> Bloqueios:
 			bl.telhados.append({"inv": xf.affine_inverse(), "y": base, "caixa": caixa, "pecas": pecas, "pegadas": pegadas,
 				"construcao": String(c.get("id", "")), "base": Telhado.base_min(t),
 				"chamines": Telhado.chamines(t, pecas).map(func(ch): return xf * PackedVector2Array(ch.poli))})
+	return bl
+
+
+## Cópia com a porta aberta ou fechada, sem remontar a receita (abrir porta no jogo de uma cidade inteira).
+## A cópia divide tudo com esta, menos a lista de segmentos (rasa, com os da porta trocados): esta não muda,
+## então quem estiver lendo esta noutro núcleo continua certo. null se a porta não está aqui.
+## A caixa (mundo) do que mudou fica em meta "caixa_mudou".
+func com_porta(id: String, aberta: bool) -> Bloqueios:
+	var tipo := "porta_aberta" if aberta else "porta_fechada"
+	var novos := segmentos.duplicate()
+	var caixa := Rect2(Vector2.INF, Vector2.ZERO)
+	for i in novos.size():
+		var s: Dictionary = novos[i]
+		if String(s.id) != id or not String(s.tipo).begins_with("porta_"):
+			continue
+		var t := s.duplicate()
+		t.tipo = tipo
+		t.bloqueia = int(POR_TIPO[tipo])
+		novos[i] = t
+		var r := Rect2(t.a, Vector2.ZERO).expand(t.b)
+		caixa = r if caixa.position.x == INF else caixa.merge(r)
+	if caixa.position.x == INF:
+		return null
+	var bl := Bloqueios.new()
+	for campo in ["ligacoes", "_baldes", "_pisos", "_chao", "_exata", "_vazios", "telhados", "terreno", "area_terreno"]:
+		bl.set(campo, get(campo))
+	bl.segmentos = novos
+	bl.set_meta("caixa_mudou", caixa)
 	return bl
 
 
