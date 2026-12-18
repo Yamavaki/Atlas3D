@@ -51,7 +51,8 @@ uniform mat4 vp4;
 uniform mat4 vp5;
 // explorado 3D (Explorado3D): cubinhos já vistos; a textura vai em (x, z, camada de altura)
 uniform bool com_exp3d = false;
-uniform sampler3D tex_explorado3d : filter_linear, repeat_disable;
+uniform sampler2DArray tex_explorado3d : filter_linear, repeat_disable;  // uma camada por altura (sobe só a que muda)
+uniform float camadas3 = 1.0;
 uniform vec3 org3 = vec3(0.0);
 uniform vec3 tam3 = vec3(1.0);
 const float FOLGA3D = 0.3;  // m: a própria superfície vista não se tapa (erro da profundidade)
@@ -166,7 +167,12 @@ void fragment() {
 				vec3 q = (mundo - org3) / tam3;
 				if (all(greaterThanEqual(q, vec3(0.0))) && all(lessThanEqual(q, vec3(1.0)))) {
 					// filtro linear: o cubinho vizinho de um visto já conta um pouco (sem furos na borda)
-					e = max(e, smoothstep(0.03, 0.2, texture(tex_explorado3d, vec3(q.x, q.z, q.y)).r));
+					// entre duas camadas de altura: mistura as duas (como o filtro linear de uma textura 3D)
+					float cy = clamp(q.y * camadas3 - 0.5, 0.0, camadas3 - 1.0);
+					float c0 = floor(cy);
+					float a0 = texture(tex_explorado3d, vec3(q.x, q.z, c0)).r;
+					float a1 = texture(tex_explorado3d, vec3(q.x, q.z, min(c0 + 1.0, camadas3 - 1.0))).r;
+					e = max(e, smoothstep(0.03, 0.2, mix(a0, a1, cy - c0)));
 				}
 			}
 		}

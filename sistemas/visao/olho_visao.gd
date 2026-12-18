@@ -14,6 +14,7 @@ const CAMADA_TELA := 1 << 11
 const CAMADA_PROF := 1 << 12
 const VISTO_PELO_OLHO := 1 | CAMADA_PROF  ## o que as câmeras do olho desenham
 const PERTO := 0.1
+static var SEM_PLACA := DisplayServer.get_name() == "headless"
 const BASE := 0.4  ## a distância vai guardada como BASE + (1 - BASE) × fração do alcance (ver SHADER_PROF)
 
 ## frente (para onde a câmera olha) e cima de cada lado do cubo: +X, -X, +Y, -Y, +Z, -Z
@@ -51,11 +52,21 @@ void fragment() {
 }
 """
 
+signal lado_lido(pontos: PackedVector3Array)  ## andando: o que um lado do cubo novo enxergou (explorado 3D)
+signal rodada_pronta  ## andando: os 6 lados do olho novo estão desenhados e já valem na névoa
+
 var resolucao := 256
 var alcance := 24.0
-var olho := Vector3.INF
-var _vps: Array[SubViewport] = []
-var _cams: Array[Camera3D] = []
+var olho := Vector3.INF  ## de onde vale o cubo que a névoa usa agora
+var ler_pontos := 0  ## andando: amostras por lado lidas para lado_lido (0 = não lê)
+## Dois cubos (6 lados cada): a névoa usa um enquanto o outro é desenhado um lado por quadro (andando). Os
+## 6 desenhos num quadro só, a cada casa andada, eram a travadinha; assim cada quadro paga 1/6.
+var _cubos: Array = []  ## [{vps: Array[SubViewport], cams: Array[Camera3D], olho, alcance}]
+var _usado := 0  ## cubo que a névoa usa
+var _mat_nevoa: ShaderMaterial
+var _rodada := -1  ## andando: próximo lado a desenhar no outro cubo (-1 = parado); 6 = esperando o último
+var _pendente := Vector3.INF  ## olho pedido no meio de uma rodada (começa outra quando ela acabar)
+var _pendente_alcance := 0.0
 var _quadro: MeshInstance3D
 var _mat_prof: ShaderMaterial
 
@@ -65,26 +76,29 @@ func _ready() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color.WHITE
-	for i in 6:
-		var vp := SubViewport.new()
-		vp.name = "Lado%d" % i
-		vp.size = Vector2i(resolucao, resolucao)
-		vp.use_hdr_2d = true  # distância em ponto flutuante (sem perder precisão em 8 bits)
-		vp.debug_draw = Viewport.DEBUG_DRAW_UNSHADED  # só a profundidade importa: sem luz nem sombra
-		vp.positional_shadow_atlas_size = 0
-		vp.msaa_3d = Viewport.MSAA_DISABLED
-		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		add_child(vp)
-		var cam := Camera3D.new()
-		cam.fov = 90.0
-		cam.keep_aspect = Camera3D.KEEP_HEIGHT
-		cam.near = PERTO
-		cam.far = alcance
-		cam.cull_mask = VISTO_PELO_OLHO
-		cam.environment = env
-		vp.add_child(cam)
-		_vps.append(vp)
-		_cams.append(cam)
+	for c in 2:
+		var cubo := {"vps": [], "cams": [], "olho": Vector3.INF, "alcance": alcance}
+		for i in 6:
+			var vp := SubViewport.new()
+			vp.name = "Cubo%d_Lado%d" % [c, i]
+			vp.size = Vector2i(resolucao, resolucao)
+			vp.use_hdr_2d = true  # distância em ponto flutuante (sem perder precisão em 8 bits)
+			vp.debug_draw = Viewport.DEBUG_DRAW_UNSHADED  # só a profundidade importa: sem luz nem sombra
+			vp.positional_shadow_atlas_size = 0
+			vp.msaa_3d = Viewport.MSAA_DISABLED
+			vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			add_child(vp)
+			var cam := Camera3D.new()
+			cam.fov = 90.0
+			cam.keep_aspect = Camera3D.KEEP_HEIGHT
+			cam.near = PERTO
+			cam.far = alcance
+			cam.cull_mask = VISTO_PELO_OLHO
+			cam.environment = env
+			vp.add_child(cam)
+			cubo.vps.append(vp)
+			cubo.cams.append(cam)
+		_cubos.append(cubo)
 	_quadro = MeshInstance3D.new()
 	_quadro.name = "QuadroDistancia"
 	var q := QuadMesh.new()
@@ -102,36 +116,99 @@ func _ready() -> void:
 	add_child(_quadro)
 
 
-## Põe o olho em "p" (mundo) e pede um desenho novo dos 6 lados (no próximo quadro). Só a distância até
-## "alcance_m" conta.
+## Põe o olho em "p" (mundo) e desenha os 6 lados de uma vez (no próximo quadro). Só a distância até
+## "alcance_m" conta. Para quem chega num lugar novo (escolheu o token, pulou); andando, olhar_andando.
 func olhar(p: Vector3, alcance_m: float) -> void:
-	olho = p
-	alcance = alcance_m
-	_mat_prof.set_shader_parameter("longe", alcance)
+	_rodada = -1
+	_pendente = Vector3.INF
+	_preparar(_usado, p, alcance_m)
 	for i in 6:
-		var cam := _cams[i]
-		cam.far = alcance
-		var frente: Vector3 = LADOS[i][0]
-		var cima: Vector3 = LADOS[i][1]
-		cam.global_transform = Transform3D(Basis.looking_at(frente, cima), p)
-		if _vps[i].size.x != resolucao:
-			_vps[i].size = Vector2i(resolucao, resolucao)
-		_vps[i].render_target_update_mode = SubViewport.UPDATE_ONCE
+		_desenhar(_usado, i)
+	_ligar()
 
 
-## Passa as texturas e as matrizes (mundo -> tela de cada lado) para o material da névoa.
+## Andando: o olho novo é desenhado no outro cubo, um lado por quadro; a névoa troca de cubo quando os 6
+## estão prontos (rodada_pronta). Pedido no meio de uma rodada fica para a próxima (vale o último).
+func olhar_andando(p: Vector3, alcance_m: float) -> void:
+	if olho == Vector3.INF:
+		olhar(p, alcance_m)
+		return
+	if _rodada >= 0:
+		_pendente = p
+		_pendente_alcance = alcance_m
+		return
+	_preparar(1 - _usado, p, alcance_m)
+	_rodada = 0
+
+
+## Está desenhando um olho novo (andando)?
+func ocupado() -> bool:
+	return _rodada >= 0
+
+
+func _process(_d: float) -> void:
+	if _rodada < 0:
+		return
+	var novo := 1 - _usado
+	# o lado desenhado no quadro passado já pode ser lido
+	if _rodada > 0 and ler_pontos > 0:
+		lado_lido.emit(_pontos(_cubos[novo], _rodada - 1, ler_pontos))
+	if _rodada < 6:
+		_desenhar(novo, _rodada)
+		_rodada += 1
+		return
+	_usado = novo
+	_rodada = -1
+	_ligar()
+	rodada_pronta.emit()
+	if _pendente != Vector3.INF:
+		var p := _pendente
+		_pendente = Vector3.INF
+		olhar_andando(p, _pendente_alcance)
+
+
+func _preparar(c: int, p: Vector3, alcance_m: float) -> void:
+	var cubo: Dictionary = _cubos[c]
+	cubo.olho = p
+	cubo.alcance = alcance_m
+	for i in 6:
+		var cam: Camera3D = cubo.cams[i]
+		cam.far = alcance_m
+		cam.global_transform = Transform3D(Basis.looking_at(LADOS[i][0], LADOS[i][1]), p)
+		var vp: SubViewport = cubo.vps[i]
+		if vp.size.x != resolucao:
+			vp.size = Vector2i(resolucao, resolucao)
+
+
+func _desenhar(c: int, i: int) -> void:
+	# o quadro da distância é um só: guarda o alcance do cubo que está desenhando (todos usam o mesmo)
+	_mat_prof.set_shader_parameter("longe", float(_cubos[c].alcance))
+	(_cubos[c].vps[i] as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func _ligar() -> void:
+	var cubo: Dictionary = _cubos[_usado]
+	olho = cubo.olho
+	alcance = cubo.alcance
+	if _mat_nevoa:
+		ligar_no(_mat_nevoa)
+
+
+## Passa as texturas e as matrizes (mundo -> tela de cada lado) do cubo pronto para o material da névoa (e
+## de novo a cada troca de cubo).
 func ligar_no(mat: ShaderMaterial) -> void:
+	_mat_nevoa = mat
 	mat.set_shader_parameter("olho", olho)
 	mat.set_shader_parameter("alcance3d", alcance)
 	mat.set_shader_parameter("res_olho", float(resolucao))
 	for i in 6:
-		mat.set_shader_parameter("lado%d" % i, _vps[i].get_texture())
+		mat.set_shader_parameter("lado%d" % i, (_cubos[_usado].vps[i] as SubViewport).get_texture())
 		mat.set_shader_parameter("vp%d" % i, matriz(i))
 
 
 ## Do mundo para o recorte (clip) da câmera do lado i.
 func matriz(i: int) -> Projection:
-	var cam := _cams[i]
+	var cam: Camera3D = _cubos[_usado].cams[i]
 	return cam.get_camera_projection() * Projection(cam.global_transform.affine_inverse())
 
 
@@ -157,8 +234,14 @@ func pontos_vistos(amostras := 64) -> PackedVector3Array:
 
 ## O mesmo de pontos_vistos, só de um lado do cubo (para espalhar a leitura por vários quadros).
 func pontos_do_lado(i: int, amostras := 64) -> PackedVector3Array:
+	return _pontos(_cubos[_usado], i, amostras)
+
+
+func _pontos(cubo: Dictionary, i: int, amostras: int) -> PackedVector3Array:
 	var saida := PackedVector3Array()
-	var img := _vps[i].get_texture().get_image()
+	if SEM_PLACA:
+		return saida  # sem tela (testes): não há o que ler
+	var img := (cubo.vps[i] as SubViewport).get_texture().get_image()
 	if img == null or img.is_empty():
 		return saida
 	# só n × n pontos interessam: diminui na placa de pixels antes de converter e ler (nativo, rápido)
@@ -167,15 +250,17 @@ func pontos_do_lado(i: int, amostras := 64) -> PackedVector3Array:
 	img.convert(Image.FORMAT_RF)
 	var dados := img.get_data().to_float32_array()
 	var dirs := _direcoes(i, n)
+	var de_onde: Vector3 = cubo.olho
+	var de_onde_alcance: float = cubo.alcance
 	for k in dados.size():
 		var g := dados[k]
 		if g >= 0.999 or g < BASE - 0.01:
 			continue  # céu (nada até o alcance) ou imagem vazia (sem placa de vídeo)
-		var dist := (g - BASE) / (1.0 - BASE) * alcance
+		var dist := (g - BASE) / (1.0 - BASE) * de_onde_alcance
 		var d := dirs[k]
-		saida.append(olho + d * dist)
+		saida.append(de_onde + d * dist)
 		if dist > 1.0:
-			saida.append(olho + d * (dist - 0.4))  # um pouco antes: superfície vista de raspão não fica com furos
+			saida.append(de_onde + d * (dist - 0.4))  # um pouco antes: superfície vista de raspão não fica com furos
 	return saida
 
 
@@ -203,6 +288,6 @@ func distancia_na_direcao(d: Vector3) -> float:
 	var i := lado_de(d)
 	var c := matriz(i) * Vector4(olho.x + d.x, olho.y + d.y, olho.z + d.z, 1.0)
 	var uv := Vector2(c.x / c.w * 0.5 + 0.5, 0.5 - c.y / c.w * 0.5)
-	var img := _vps[i].get_texture().get_image()
+	var img := (_cubos[_usado].vps[i] as SubViewport).get_texture().get_image()
 	var px := Vector2i(clampi(int(uv.x * img.get_width()), 0, img.get_width() - 1), clampi(int(uv.y * img.get_height()), 0, img.get_height() - 1))
 	return (img.get_pixel(px.x, px.y).r - BASE) / (1.0 - BASE) * alcance

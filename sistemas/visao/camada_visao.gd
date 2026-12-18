@@ -13,6 +13,7 @@ const VISAO_PADRAO_M := 24.0
 var nevoa: Nevoa
 var com_nevoa := false
 var com_luz := false
+var com_coberto := false  ## nível baixo: sem sol debaixo de laje e telhado
 var poligono_visao := PackedVector2Array()  ## o último polígono de visão (para testes e para o painel)
 var olho: OlhoVisao  ## visão 3D do token (parede de fora, telhado, outros andares): cubo de distâncias
 var refeitas := 0  ## quantas vezes a névoa foi refeita (medidas e testes: parado não deve refazer)
@@ -28,7 +29,7 @@ var _altura_vista := NAN
 var explorado3d: Explorado3D
 const AMOSTRAS_OLHO := 48  ## direções por lado do cubo (48 × 48 × 6) lidas do olho para o explorado 3D
 var ms_explorar := 0.0  ## quanto custou ler o olho e marcar (medida)
-var _tex3d: ImageTexture3D
+var _tex3d: Texture2DArray
 var _versao3d := -1
 var _ler_olho_apos := -1  ## quadro depois do qual o desenho do olho está pronto para ler (-1: nada)
 var _lado_lendo := 0  ## lado do cubo do olho que o próximo quadro lê (_explorar_3d)
@@ -58,6 +59,11 @@ func _ready() -> void:
 	olho = OlhoVisao.new()
 	olho.name = "Olho"
 	add_child(olho)
+	# andando, o olho novo é desenhado aos poucos: cada lado lido marca o explorado; no fim sobe a textura
+	olho.lado_lido.connect(func(pontos: PackedVector3Array) -> void:
+		if explorado3d:
+			explorado3d.marcar(pontos))
+	olho.rodada_pronta.connect(_subir_explorado3d)
 	if construtor:
 		construtor.mapa_construido.connect(func(_i): marcar(true))
 	if editor:
@@ -98,10 +104,14 @@ func _process(_d: float) -> void:
 		var tk := _token_agora(editor.ver_como)
 		if Vector3i(tk.casa.x, tk.casa.y, roundi(float(tk.cota) * 10.0)) != _olho_em:
 			_sujo = true
+			_andou = _olho_em.x != 1 << 30  # andou uma casa (não é a primeira vista)
 	if _ler_olho_apos >= 0 and Engine.get_frames_drawn() > _ler_olho_apos:
 		_explorar_3d()
+	if _tarefa >= 0 and WorkerThreadPool.is_task_completed(_tarefa):
+		_receber_visao()
 	if _sujo:
-		refazer()
+		refazer(_andou)
+		_andou = false
 	_acertar_foco()
 
 
@@ -174,8 +184,14 @@ func foco(cam: Camera3D) -> Vector3:
 
 
 ## Refaz névoa e luz agora (os testes chamam direto).
-func refazer() -> void:
+## andando = true: o token andou uma casa; o olho e as contas vão aos poucos / em outro núcleo (sem travar
+## o quadro). false (escolheu o token, mudou a receita, testes): tudo pronto na hora.
+func refazer(andando := false) -> void:
 	_sujo = false
+	if not andando:
+		# o que estava sendo contado em outro núcleo ficou velho: esta vista vale
+		_descartar = _tarefa >= 0
+		_proxima = []
 	refeitas += 1
 	if construtor == null or construtor.dados.is_empty():
 		return
@@ -194,7 +210,7 @@ func refazer() -> void:
 	if not is_equal_approx(visto, _luz_andar):
 		_luz_andar = visto
 		_luz_suja = true
-	var com_coberto: bool = construtor.ajustes().luz_pintada
+	com_coberto = construtor.ajustes().luz_pintada
 	if _luz_suja:
 		_luz_suja = false
 		if com_coberto:
@@ -221,29 +237,108 @@ func refazer() -> void:
 		# no terreno (fora de casa, mapa com relevo): o olho anda com o chão; tapa o que passa da altura dele
 		# (parede de casa, telhado) e o morro (Visao._morro). A névoa de fora é uma camada só, a do terreno.
 		var no_terreno := bl.no_terreno(centro, float(tk.cota))
-		# em cima do telhado: só o que é mais alto que o olho tapa (prédio vizinho mais alto)
-		poligono_visao = Visao.poligono(bl, centro, _visao_m(quem), Bloqueios.VISAO, andar, float(tk.cota) + Visao.OLHO if no_telhado or no_terreno else NAN)
-		_trocar_andar_nevoa(ANDAR_TERRENO if no_terreno else andar)
+		var p := {"centro": centro, "alcance": _visao_m(quem), "andar": andar, "cota": float(tk.cota),
+			"no_telhado": no_telhado, "no_terreno": no_terreno}
 		olho.resolucao = int(construtor.ajustes().get("resolucao_olho", 256))
-		olho.olhar(Vector3(centro.x, float(tk.cota) + Visao.OLHO, centro.y), _visao_m(quem))
+		olho.ler_pontos = AMOSTRAS_OLHO if explorado3d else 0
+		var de := Vector3(centro.x, float(tk.cota) + Visao.OLHO, centro.y)
+		if andando and olho.olho != Vector3.INF:
+			# andando: o olho novo vai sendo desenhado e as contas da névoa vão para outro núcleo; o
+			# resto (texturas, tokens) acontece quando a conta chega (_receber_visao)
+			olho.olhar_andando(de, p.alcance)
+			_pedir_visao(bl, p)
+			return
+		olho.olhar(de, p.alcance)
 		olho.ligar_no(_mat)
 		_ler_olho_apos = Engine.get_frames_drawn()
 		_lado_lendo = 0
-		nevoa.ver([poligono_visao])
-		_subir("visivel", nevoa.imagem_visivel())
-		_subir("explorado", nevoa.imagem_explorado())
-		if no_terreno:
-			nevoa.camadas = []
-			_mat.set_shader_parameter("faixa0", Vector2(-1.0e5, 1.0e5))
-			_mat.set_shader_parameter("camadas", 1)
-		else:
-			_outros_andares(bl, centro, andar, _visao_m(quem), float(tk.cota) if no_telhado else andar)
+		_aplicar_visao(p, calcular_visao(bl, p))
 	else:
 		poligono_visao = PackedVector2Array()
 		nevoa.camadas = []
 		_mat.set_shader_parameter("camadas", 1)
 	_bl = bl
-	_esconder_tokens(quem)
+	_fim_refazer()
+
+
+var _andou := false
+var _tarefa := -1  ## WorkerThreadPool: contas da visão andando (-1 = nenhuma)
+var _tarefa_p := {}
+var _tarefa_r := {}
+var _proxima: Array = []  ## [bl, p] pedido enquanto a tarefa roda (vale o último)
+var _descartar := false  ## a tarefa que roda ficou velha (a vista foi refeita na hora depois)
+
+
+## Andando: as contas (polígono, outros andares) rodam em outro núcleo; o quadro segue liso.
+func _pedir_visao(bl: Bloqueios, p: Dictionary) -> void:
+	_bl = bl
+	if _tarefa >= 0:
+		_proxima = [bl, p]
+		return
+	_tarefa_p = p
+	_tarefa_r = {}
+	_descartar = false
+	_tarefa = WorkerThreadPool.add_task(func(): _tarefa_r = calcular_visao(bl, p), false, "Visão do token")
+
+
+func _receber_visao() -> void:
+	WorkerThreadPool.wait_for_task_completion(_tarefa)
+	_tarefa = -1
+	if com_nevoa and not _descartar and not _tarefa_r.is_empty():
+		_aplicar_visao(_tarefa_p, _tarefa_r)
+		_fim_refazer()
+	if not _proxima.is_empty():
+		var q := _proxima
+		_proxima = []
+		_pedir_visao(q[0], q[1])
+
+
+func _exit_tree() -> void:
+	if _tarefa >= 0:
+		WorkerThreadPool.wait_for_task_completion(_tarefa)
+		_tarefa = -1
+
+
+## Contas da visão de um lugar (só dados, sem tocar na cena: roda em outro núcleo). p: {centro, alcance,
+## andar, cota, no_telhado, no_terreno}. Devolve {poligono, niveis, outros, vistos}.
+static func calcular_visao(bl: Bloqueios, p: Dictionary) -> Dictionary:
+	var centro: Vector2 = p.centro
+	var alcance: float = p.alcance
+	var andar: float = p.andar
+	# em cima do telhado ou no terreno: só o que é mais alto que o olho tapa (prédio vizinho, morro)
+	var olho_y: float = p.cota + Visao.OLHO if p.no_telhado or p.no_terreno else NAN
+	var poli := Visao.poligono(bl, centro, alcance, Bloqueios.VISAO, andar, olho_y)
+	var r := {"poligono": poli, "niveis": bl.niveis(), "outros": [], "vistos": {}}
+	if p.no_terreno:
+		return r
+	# só andares com piso ao alcance da vista (os das outras casas, longe, não contam)
+	var perto := bl.niveis_perto(Rect2(centro - Vector2.ONE * alcance, Vector2.ONE * alcance * 2.0))
+	var outros: Array = perto.filter(func(n): return absf(float(n) - andar) > 0.05)
+	outros.sort_custom(func(a, b): return absf(float(a) - andar) < absf(float(b) - andar))
+	outros = outros.slice(0, CAMADAS - 1)
+	var pe_do_olho: float = p.cota if p.no_telhado else andar
+	r.outros = outros
+	r.vistos = Visao.entre_andares(bl, centro, pe_do_olho, alcance, poli, outros)
+	return r
+
+
+## Põe na névoa o que calcular_visao achou (texturas, outros andares).
+func _aplicar_visao(p: Dictionary, r: Dictionary) -> void:
+	poligono_visao = r.poligono
+	_trocar_andar_nevoa(ANDAR_TERRENO if p.no_terreno else float(p.andar))
+	nevoa.ver([poligono_visao])
+	_subir("visivel", nevoa.imagem_visivel())
+	_subir("explorado", nevoa.imagem_explorado())
+	if p.no_terreno:
+		nevoa.camadas = []
+		_mat.set_shader_parameter("faixa0", Vector2(-1.0e5, 1.0e5))
+		_mat.set_shader_parameter("camadas", 1)
+	else:
+		_outros_andares(r.niveis, float(p.andar), r.outros, r.vistos)
+
+
+func _fim_refazer() -> void:
+	_esconder_tokens(editor.ver_como if editor else "")
 	_mat.set_shader_parameter("com_nevoa", com_nevoa)
 	_mat.set_shader_parameter("visao3d", com_nevoa)
 	_mat.set_shader_parameter("com_exp3d", com_nevoa and _tex3d != null)
@@ -341,18 +436,25 @@ func _explorar_3d() -> void:
 		return
 	_lado_lendo = 0
 	_ler_olho_apos = -1
-	if explorado3d.versao == _versao3d:
+	_subir_explorado3d()
+
+
+## Sobe o explorado 3D: na primeira vez a textura inteira; depois só as camadas de altura que mudaram.
+func _subir_explorado3d() -> void:
+	if explorado3d == null or explorado3d.versao == _versao3d:
 		return
 	_versao3d = explorado3d.versao
-	var imgs := explorado3d.imagens()
-	if _tex3d and _tex3d.get_width() == explorado3d.nx and _tex3d.get_height() == explorado3d.nz and _tex3d.get_depth() == explorado3d.ny:
-		_tex3d.update(imgs)
+	if _tex3d and _tex3d.get_width() == explorado3d.nx and _tex3d.get_height() == explorado3d.nz and _tex3d.get_layers() == explorado3d.ny:
+		for j in explorado3d.sujas:
+			_tex3d.update_layer(explorado3d.imagem_camada(int(j)), int(j))
+		explorado3d.sujas.clear()
 	else:
-		_tex3d = ImageTexture3D.new()
-		_tex3d.create(Image.FORMAT_L8, explorado3d.nx, explorado3d.nz, explorado3d.ny, false, imgs)
+		_tex3d = Texture2DArray.new()
+		_tex3d.create_from_images(explorado3d.imagens())
 		_mat.set_shader_parameter("tex_explorado3d", _tex3d)
 		_mat.set_shader_parameter("org3", explorado3d.origem)
 		_mat.set_shader_parameter("tam3", explorado3d.tamanho())
+		_mat.set_shader_parameter("camadas3", float(explorado3d.ny))
 	_mat.set_shader_parameter("com_exp3d", com_nevoa)
 
 
@@ -374,12 +476,7 @@ func _trocar_andar_nevoa(cota: float) -> void:
 
 ## Os outros andares que o token vê pelos vãos (escada, mezanino, janela para fora): até 3 camadas, as mais
 ## perto do andar dele. O shader escolhe a camada pela altura de cada pixel (faixa de cada andar).
-func _outros_andares(bl: Bloqueios, centro: Vector2, andar: float, alcance: float, pe_do_olho: float) -> void:
-	var niv := bl.niveis()
-	var outros: Array = niv.filter(func(n): return absf(float(n) - andar) > 0.05)
-	outros.sort_custom(func(a, b): return absf(float(a) - andar) < absf(float(b) - andar))
-	outros = outros.slice(0, CAMADAS - 1)
-	var vistos := Visao.entre_andares(bl, centro, pe_do_olho, alcance, poligono_visao, outros)
+func _outros_andares(niv: Array, andar: float, outros: Array, vistos: Dictionary) -> void:
 	var antigas := {}
 	for c in nevoa.camadas:
 		antigas[roundi(float(c.cota) * 10.0)] = c

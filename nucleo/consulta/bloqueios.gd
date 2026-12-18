@@ -241,6 +241,23 @@ func niveis() -> Array:
 	return saida
 
 
+## Os níveis (como niveis()) que têm piso dentro da caixa (mundo). Chão sem piso (mapa sem terreno) conta
+## sempre. Serve para a névoa entre andares não olhar o andar de uma casa a 50 m (custava 100-400 ms por
+## casa andada dentro de casa no mapa com várias casas).
+func niveis_perto(caixa: Rect2) -> Array:
+	var saida: Array = []
+	for n in niveis():
+		var k := _chave_cota(float(n))
+		if _chao.has(k) or not _pisos.has(k):
+			saida.append(n)
+			continue
+		for pz in _pisos[k]:
+			if (pz.caixa as Rect2).intersects(caixa):
+				saida.append(n)
+				break
+	return saida
+
+
 ## O andar (cota de niveis()) mais perto de uma altura qualquer: o token num degrau da escada conta como
 ## do andar mais perto (no meio exato, o de baixo). Serve para visão, névoa e paredes de quem está na escada.
 func andar_de(cota: float) -> float:

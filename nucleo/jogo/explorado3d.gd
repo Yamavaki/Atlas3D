@@ -16,6 +16,7 @@ var ny := 1
 var nz := 1
 var bytes := PackedByteArray()
 var versao := 0  ## sobe quando algum cubinho novo é marcado (a textura só é refeita então)
+var sujas := {}  ## camadas de altura (j) com cubinho novo desde a última subida (sobe só elas)
 
 
 ## Grade que cobre a caixa (mundo), com os cubinhos mais finos que cabem em MAX_CUBOS.
@@ -72,6 +73,7 @@ func marcar(pontos: PackedVector3Array) -> int:
 		if bytes[n] == 0:
 			bytes[n] = 255
 			novos += 1
+			sujas[j] = true
 	if novos > 0:
 		versao += 1
 	return novos
@@ -85,6 +87,8 @@ func visto(p: Vector3) -> bool:
 func limpar() -> void:
 	bytes.fill(0)
 	versao += 1
+	for j in ny:
+		sujas[j] = true
 
 
 ## Uma imagem L8 (nx × nz) por camada de altura, de baixo para cima: o formato da ImageTexture3D.
@@ -93,4 +97,11 @@ func imagens() -> Array[Image]:
 	var camada := nx * nz
 	for j in ny:
 		saida.append(Image.create_from_data(nx, nz, false, Image.FORMAT_L8, bytes.slice(j * camada, (j + 1) * camada)))
+	sujas.clear()
 	return saida
+
+
+## A camada de altura j (L8, nx × nz), para subir só ela na textura.
+func imagem_camada(j: int) -> Image:
+	var camada := nx * nz
+	return Image.create_from_data(nx, nz, false, Image.FORMAT_L8, bytes.slice(j * camada, (j + 1) * camada))
