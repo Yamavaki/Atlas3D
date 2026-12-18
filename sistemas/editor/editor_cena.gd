@@ -229,7 +229,17 @@ func apagar_andar() -> bool:
 	return aplicar(EdicaoAndares.apagar(dados, andar))
 
 
-## Telhado automático da construção ativa (troca o que houver); mostra a casa inteira para ver o resultado.
+## Arma o telhado automático de uma casa só: vai para o modo Telhado e o próximo clique escolhe a casa.
+func armar_telhado_da_casa() -> void:
+	if historico == null or andar.is_empty():
+		return
+	trocar_modo("telhado")
+	var f := get_parent().find_children("*", "FerramentaTelhado", true, false)
+	if not f.is_empty():
+		(f[0] as FerramentaTelhado).armado = "automatico"
+
+
+## Telhado automático de todas as casas da construção ativa (troca o que houver); mostra a casa inteira.
 func telhado_automatico(opc := {}) -> bool:
 	if historico == null or andar.is_empty():
 		return false

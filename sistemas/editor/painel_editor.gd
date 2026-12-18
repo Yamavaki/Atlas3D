@@ -132,8 +132,11 @@ func _ready() -> void:
 	# telhado: automático pela planta, tirar, e ver a casa inteira (U)
 	var ltel := _linha(v, "Telhado")
 	var auto := _botao("Automático", ltel)
-	auto.tooltip_text = "Telhado pela planta: L, T, U e pátio viram alas que se cruzam (Ctrl+Z desfaz)"
-	auto.pressed.connect(func(): editor.telhado_automatico())
+	auto.tooltip_text = "Telhado pela planta de uma casa: clique na casa depois (L, T, U, pátio, torre redonda; Ctrl+Z desfaz)"
+	auto.pressed.connect(func(): editor.armar_telhado_da_casa())
+	var todas := _botao("Todas", ltel)
+	todas.tooltip_text = "Telhado automático em todas as casas de uma vez (troca o que houver)"
+	todas.pressed.connect(func(): editor.telhado_automatico())
 	var tirar := _botao("Tirar", ltel)
 	tirar.tooltip_text = "Tira o telhado desta casa (Ctrl+Z desfaz)"
 	tirar.pressed.connect(func(): editor.tirar_telhado())

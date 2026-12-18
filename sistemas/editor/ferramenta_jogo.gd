@@ -51,7 +51,7 @@ func dica() -> String:
 		if editor.estado.tokens.is_empty():
 			return "N põe um token na casa do mouse"
 		return "Clique num token para escolher (N põe outro)"
-	return "Clique numa casa para andar · Esc solta (volta a ver tudo) · F %s · Delete tira o token" % ("para de seguir a visão dele" if seguir_visao else "segue a visão dele")
+	return "Clique numa casa para andar · Shift+clique leva direto · Esc solta (volta a ver tudo) · F %s · Delete tira o token" % ("para de seguir a visão dele" if seguir_visao else "segue a visão dele")
 
 
 # ------------------------------------------------------------------ pedidos (também usados pelos testes)
@@ -83,6 +83,20 @@ func andar_ate(casa: Vector2i, cota := NAN) -> bool:
 		editor.ir_para_cota(bl.andar_do_token(fim, h) if no_andar or bl.no_telhado(fim, h) else bl.andar_sob(h))
 		if bl.no_telhado(fim, float(r.cotas[-1])):
 			editor.ir_para_telhado()
+	return true
+
+
+## O mestre leva o token escolhido direto para a casa (sem caminho: Shift+clique). Serve para tirar
+## token preso (fora do andar, em cima do nada) e para pôr onde quiser.
+func levar_token(casa: Vector2i, cota: float) -> bool:
+	if escolhido == "" or not editor.estado.tokens.has(escolhido):
+		return false
+	var outro := editor.estado.token_na_casa(editor.grade, casa, cota)
+	if outro != "" and outro != escolhido:
+		return false
+	editor.estado.por_token(escolhido, casa, [casa], cota, [cota])
+	caminho = []
+	cotas = []
 	return true
 
 
@@ -142,7 +156,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			get_viewport().gui_release_focus()
 		if e.button_index == MOUSE_BUTTON_LEFT:
 			if e.pressed:
-				_ao_clicar()
+				_ao_clicar((e as InputEventMouseButton).shift_pressed)
 			get_viewport().set_input_as_handled()
 		else:
 			_clique_direito(e)
@@ -305,9 +319,16 @@ func alvo_telhado(tela: Vector2) -> Dictionary:
 	return {"casa": casa, "cota": h}
 
 
-func _ao_clicar() -> void:
+func _ao_clicar(levar := false) -> void:
 	_ao_mover()
-	if not _porta.is_empty():
+	var cam3d := get_viewport().get_camera_3d()
+	var na_tela := editor.construtor.token_na_tela(cam3d, mouse_tela) if editor.construtor and cam3d else ""
+	if levar and escolhido != "" and _tem_casa:
+		levar_token(_casa, _cota)
+	elif na_tela != "":
+		escolhido = "" if na_tela == escolhido else na_tela
+		_caminho_para = Vector2i(1 << 30, 0)
+	elif not _porta.is_empty():
 		editor.estado.alternar_porta(String(_porta.id))
 		_caminho_para = Vector2i(1 << 30, 0)  # a porta mudou: o caminho pode mudar
 	elif _tem_casa:

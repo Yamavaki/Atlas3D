@@ -21,14 +21,73 @@ static func automatico(dados: Dictionary, cam: Array, opc := {}) -> Dictionary:
 	if typeof(c) != TYPE_DICTIONARY:
 		return _vazio()
 	var ids := _Ids.new(dados, c)
-	var alas := alas_automaticas(c, opc)
+	var o := opc.duplicate()
+	var area: Array = []
+	if opc.has("ponto") and cam.size() >= 4:
+		area = predio_em(Receita.resolver(dados, cam), opc.ponto)
+		if area.is_empty():
+			return _vazio()
+		o["area"] = area
+	var alas := alas_automaticas(c, o)
 	if alas.is_empty():
 		return _vazio()
 	for a: Dictionary in alas:
 		a.id = ids.novo("al")
+	var velhos: Array = c.get("telhados", [])
+	if not area.is_empty() and not velhos.is_empty():
+		# só a casa escolhida: as alas das outras casas (e os detalhes delas) ficam como estão
+		var t0: Dictionary = (velhos[0] as Dictionary).duplicate(true)
+		var ficam: Array = []
+		for a in t0.get("alas", []):
+			if not _dentro_da_casa(_poli(a.contorno), area):
+				ficam.append(a)
+		t0["alas"] = ficam + alas
+		var op0 := Operacoes.muda(dados, cc, {"telhados": [t0] + velhos.slice(1)})
+		return {"ops": [op0] if not op0.is_empty() else [], "nome": "Telhado automático da casa"}
 	var t := {"id": ids.novo("tl"), "material": String(opc.get("material", "telhado")), "alas": alas, "auto": true}
 	var op := Operacoes.muda(dados, cc, {"telhados": [t]})
 	return {"ops": [op] if not op.is_empty() else [], "nome": "Telhado automático"}
+
+
+## Planta da casa do ponto p no andar: os cômodos ligados (paredes que se tocam) ao cômodo que tem p.
+## [] se p não está em cômodo. Várias casas desenhadas na mesma construção são separadas assim.
+static func predio_em(andar_d: Dictionary, p: Vector2) -> Array:
+	var pl := Planta.do_andar(andar_d)
+	var comodos: Array = pl.comodos
+	var inicio := -1
+	for i in comodos.size():
+		if Geometry2D.is_point_in_polygon(p, comodos[i].contorno):
+			inicio = i
+	if inicio < 0:
+		return []
+	var visto := {inicio: true}
+	var fila: Array[int] = [inicio]
+	while not fila.is_empty():
+		var i: int = fila.pop_back()
+		var nos_i := {}
+		for n in comodos[i].nos:
+			nos_i[String(n)] = true
+		for j in comodos.size():
+			if visto.has(j):
+				continue
+			for n in comodos[j].nos:
+				if nos_i.has(String(n)):
+					visto[j] = true
+					fila.append(j)
+					break
+	var saida: Array = []
+	for i in visto:
+		saida.append(comodos[i].contorno)
+	return saida
+
+
+## O polígono P cai na planta da casa (área)? Encosta não conta.
+static func _dentro_da_casa(P: PackedVector2Array, area: Array) -> bool:
+	for A: PackedVector2Array in area:
+		for parte in Geometry2D.intersect_polygons(P, A):
+			if absf(Vetor2D.area(parte)) > 0.05:
+				return true
+	return false
 
 
 static func apagar(dados: Dictionary, cam: Array) -> Dictionary:
@@ -478,6 +537,8 @@ static func alas_automaticas(c: Dictionary, opc := {}) -> Array:
 			for q in Planta.do_andar(lista[j]).comodos:
 				acima.append(q.contorno)
 		var info := _andar(a)
+		if opc.has("area"):
+			info.comodos = info.comodos.filter(func(q): return _dentro_da_casa(q.contorno, opc.area))
 		if info.comodos.is_empty():
 			continue
 		var cota := float(a.get("cota_m", 0))

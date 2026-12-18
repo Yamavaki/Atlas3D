@@ -124,7 +124,31 @@ static func apagar(dados: Dictionary, cam: Array) -> Dictionary:
 	var outro := vizinho(dados, cam, -1)
 	if outro.is_empty():
 		outro = vizinho(dados, cam, 1)
-	return {"ops": [Operacoes.apaga(dados, cam.slice(0, 3), String(cam[3]))], "nome": "Apagar andar", "andar": outro}
+	var ops: Array = [Operacoes.apaga(dados, cam.slice(0, 3), String(cam[3]))]
+	# tokens que estavam neste andar descem (ou sobem) para o andar que fica: não somem no ar
+	var A = Receita.resolver(dados, cam)
+	var B = Receita.resolver(dados, outro)
+	var c = Receita.resolver(dados, cam.slice(0, 2))
+	if typeof(A) == TYPE_DICTIONARY and typeof(B) == TYPE_DICTIONARY and typeof(c) == TYPE_DICTIONARY:
+		var y := float(c.get("pos", [0, 0, 0])[1])
+		var ya := y + float(A.get("cota_m", 0))
+		var yb := y + float(B.get("cota_m", 0))
+		var topo := ya + float(A.get("pe_direito_m", PE_DIREITO))
+		var g := Grade.de_receita(dados)
+		for t in dados.get("tokens_iniciais", []):
+			var cota := float(t.get("cota_m", 0))
+			if cota < ya - 0.05 or cota >= topo - 0.05:
+				continue
+			var casa: Array = t.get("casa", [0, 0])
+			var outra := construcao_em(dados, g.centro(Vector2i(int(casa[0]), int(casa[1])), int(t.get("tamanho", 1))))
+			if outra != "" and outra != String(cam[1]):
+				continue  # está em outra construção
+			var o := Operacoes.muda(dados, ["tokens_iniciais", String(t.id)], {"cota_m": snappedf(yb, 0.01)})
+			if not o.is_empty():
+				ops.append(o)
+	return {"ops": ops, "nome": "Apagar andar", "andar": outro}
+
+
 
 
 ## Muda campos do andar (pe_direito_m, cota_m). Mudar o pé-direito sobe ou desce os andares de cima

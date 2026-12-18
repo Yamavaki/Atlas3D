@@ -16,6 +16,7 @@ const FOLHA_ESPESSURA := 0.05
 ## Índice da parede dos triângulos que saem agora (vai no UV2.x; 0 = nunca é cortado pelo recorte das
 ## paredes: piso, pilar, telhado; -1 = escada). Quem dá os índices é o RecorteParedes passado em construir.
 static var _indice := 0
+static var _centro: Variant = null  ## centro do círculo da parede curva que está sendo feita (normal pelo raio)
 static var _reg: RecorteParedes
 static var _mat_porta: StandardMaterial3D
 static var _mat_vidro: StandardMaterial3D
@@ -138,11 +139,25 @@ static func _paredes(pac: Pacote, pl: Dictionary, lim: Limites, vaos: Dictionary
 				for v: Vector2 in q.contorno:
 					P.append(_no_mundo(origem, giro, v))
 				_reg.comodo(id_c, cota_mundo, P)
+	# nós lisos: só duas paredes do mesmo círculo (pedacinhos de uma curva, quartos da sala redonda)
+	var por_no := {}
+	for id in em.trechos:
+		var t: Dictionary = pl.trechos[id]
+		for k in ["de", "para"]:
+			if not por_no.has(String(t[k])):
+				por_no[String(t[k])] = []
+			por_no[String(t[k])].append(t)
+	var liso := {}
+	for id_no in por_no:
+		var L: Array = por_no[id_no]
+		if L.size() == 2 and L[0].has("centro") and L[1].has("centro") and (L[0].centro as Vector2).distance_to(L[1].centro) < 0.01:
+			liso[id_no] = true
 	for id in em.trechos:
 		var t: Dictionary = pl.trechos[id]
 		var g: Dictionary = em.trechos[id]
 		var alt := lim.altura(t)
 		alturas[id] = alt
+		_centro = t.get("centro")
 		var ini: Vector2 = pl.nos[String(t.de)]
 		var d: Vector2 = g.dir
 		var nE := Vector2(-d.y, d.x)
@@ -170,7 +185,8 @@ static func _paredes(pac: Pacote, pl: Dictionary, lim: Limites, vaos: Dictionary
 		var larg := float(t.get("espessura_m", 0.3)) + 2.0
 		var hh := float(t.get("espessura_m", 0.3)) * 0.5 + 0.08
 		var meio_c: Vector2 = (ini + pl.nos[String(t.para)]) * 0.5
-		_enfeites(pac, t, g, ini, d, y0, alt, mat_a, mat_b, _tem_comodo(pl.comodos, caixas, meio_c + nE * hh), _tem_comodo(pl.comodos, caixas, meio_c - nE * hh), vaos.get(id, []))
+		_enfeites(pac, t, g, ini, d, y0, alt, mat_a, mat_b, _tem_comodo(pl.comodos, caixas, meio_c + nE * hh), _tem_comodo(pl.comodos, caixas, meio_c - nE * hh), vaos.get(id, []),
+			liso.has(String(t.de)), liso.has(String(t.para)))
 		if String(t.get("perfil", "")) == "balaustrada":
 			n = 0  # o corpo é feito de peças (base, balaústres, corrimão) em _enfeites
 		for k in n:
@@ -191,6 +207,7 @@ static func _paredes(pac: Pacote, pl: Dictionary, lim: Limites, vaos: Dictionary
 				_parede(pac.st(chave, mat_a), g.a[0], g.b[0], y0, alt, Vector3(-d.x, 0, -d.y), 0.0)
 			if k == n - 1 and g.ponta_para:
 				_parede(pac.st(chave, mat_a), g.b[1], g.a[1], y0, alt, Vector3(d.x, 0, d.y), 0.0)
+	_centro = null
 	# a espessura dentro de cada buraco: batentes dos lados, peitoril embaixo e verga em cima
 	for id in vaos:
 		var t: Dictionary = pl.trechos[id]
@@ -222,7 +239,7 @@ const AMEIA_ALTURA := 0.8
 
 ## Ameias (perfil "ameia"), balaustrada e os acabamentos (cornija, embasamento, rodapé, friso) de um trecho.
 ## Os dentes e balaústres seguem a parede inteira da receita (s0_m/comp_pai_m nos pedacinhos de curva).
-static func _enfeites(pac: Pacote, t: Dictionary, g: Dictionary, ini: Vector2, d: Vector2, y0: float, alt: float, mat_a: String, mat_b: String, comodo_a: bool, comodo_b: bool, furos: Array) -> void:
+static func _enfeites(pac: Pacote, t: Dictionary, g: Dictionary, ini: Vector2, d: Vector2, y0: float, alt: float, mat_a: String, mat_b: String, comodo_a: bool, comodo_b: bool, furos: Array, liso_de := false, liso_para := false) -> void:
 	var perfil := String(t.get("perfil", "cheia"))
 	var esp := float(t.get("espessura_m", 0.3))
 	var comp: float = g.comp
@@ -257,7 +274,7 @@ static func _enfeites(pac: Pacote, t: Dictionary, g: Dictionary, ini: Vector2, d
 			var linha: Array = g.a if qual == "a" else g.b
 			var n := nA if qual == "a" else -nA
 			var mat := String(ac.get("material", mat_a if qual == "a" else mat_b))
-			_faixa_perfil(pac.st(chave, mat), linha[0], linha[1], ini, d, n, _perfil_acabamento(ac, y0, alt), furos)
+			_faixa_perfil(pac.st(chave, mat), linha[0], linha[1], ini, d, n, _perfil_acabamento(ac, y0, alt), furos, liso_de, liso_para)
 
 
 ## Dentes da ameia num pedaço [s0, s0 + comp] de uma parede de comprimento Lp: intervalos (início, fim)
@@ -298,7 +315,7 @@ static func _perfil_acabamento(ac: Dictionary, y0: float, alt: float) -> PackedV
 
 ## Faixa com o corte P (saliência, altura) correndo pela linha p-q do lado n da parede; as pontas passam
 ## a saliência (fecha o canto com a parede vizinha). Pula os vãos (porta, janela) que cruzam a faixa.
-static func _faixa_perfil(st: SurfaceTool, p: Vector2, q: Vector2, ini: Vector2, d: Vector2, n: Vector2, P: PackedVector2Array, furos: Array) -> void:
+static func _faixa_perfil(st: SurfaceTool, p: Vector2, q: Vector2, ini: Vector2, d: Vector2, n: Vector2, P: PackedVector2Array, furos: Array, liso_p := false, liso_q := false) -> void:
 	if P.size() < 2:
 		return
 	var ap := (p - ini).dot(d)
@@ -310,8 +327,12 @@ static func _faixa_perfil(st: SurfaceTool, p: Vector2, q: Vector2, ini: Vector2,
 		lo = minf(lo, c.y)
 		hi = maxf(hi, c.y)
 		smax = maxf(smax, c.x)
-	# trechos livres ao longo da parede (sem vão no meio da faixa)
-	var livres: Array = [[minf(ap, aq) - smax, maxf(ap, aq) + smax]]
+	# ponta lisa (emenda no meio de uma curva): sem sobra nem tampa, o corte segue o raio (meia-esquadria)
+	var s_min := minf(ap, aq)
+	var s_max := maxf(ap, aq)
+	var liso_min := liso_p if ap <= aq else liso_q
+	var liso_max := liso_q if ap <= aq else liso_p
+	var livres: Array = [[s_min - (0.0 if liso_min else smax), s_max + (0.0 if liso_max else smax)]]
 	for v in furos:
 		if float(v.y1) <= lo or float(v.y0) >= hi:
 			continue
@@ -326,6 +347,20 @@ static func _faixa_perfil(st: SurfaceTool, p: Vector2, q: Vector2, ini: Vector2,
 				novos.append([float(v.s1), L[1]])
 		livres = novos
 	var base := p - d * ap  # ponto da linha do lado na coordenada 0
+	# direção do corte em cada ponta lisa: o raio do círculo (do lado de n)
+	var corte := func(s: float) -> Vector2:
+		if _centro == null:
+			return n
+		var r := (base + d * s - (_centro as Vector2)).normalized()
+		return r if r.dot(n) > 0.0 else -r
+	var m_min: Vector2 = corte.call(s_min) if liso_min else n
+	var m_max: Vector2 = corte.call(s_max) if liso_max else n
+	var ponto := func(s: float, cx: float) -> Vector2:
+		if liso_min and absf(s - s_min) < 1e-6:
+			return base + d * s + m_min * (cx / maxf(m_min.dot(n), 0.5))
+		if liso_max and absf(s - s_max) < 1e-6:
+			return base + d * s + m_max * (cx / maxf(m_max.dot(n), 0.5))
+		return base + d * s + n * cx
 	for L in livres:
 		var s_a: float = L[0]
 		var s_b: float = L[1]
@@ -338,10 +373,10 @@ static func _faixa_perfil(st: SurfaceTool, p: Vector2, q: Vector2, ini: Vector2,
 			if nf.length() < 1e-6:
 				continue
 			nf = nf.normalized()
-			var A0 := base + d * s_a + n * c0.x
-			var B0 := base + d * s_b + n * c0.x
-			var A1 := base + d * s_a + n * c1.x
-			var B1 := base + d * s_b + n * c1.x
+			var A0: Vector2 = ponto.call(s_a, c0.x)
+			var B0: Vector2 = ponto.call(s_b, c0.x)
+			var A1: Vector2 = ponto.call(s_a, c1.x)
+			var B1: Vector2 = ponto.call(s_b, c1.x)
 			var V0 := Vector3(A0.x, c0.y, A0.y)
 			var W0 := Vector3(B0.x, c0.y, B0.y)
 			var V1 := Vector3(A1.x, c1.y, A1.y)
@@ -349,9 +384,11 @@ static func _faixa_perfil(st: SurfaceTool, p: Vector2, q: Vector2, ini: Vector2,
 			var Lx := s_b - s_a
 			_tri(st, V0, W0, W1, nf, Vector2(0, -c0.y), Vector2(Lx, -c0.y), Vector2(Lx, -c1.y))
 			_tri(st, V0, W1, V1, nf, Vector2(0, -c0.y), Vector2(Lx, -c1.y), Vector2(0, -c1.y))
-		# tampas das pontas (o corte do acabamento)
+		# tampas das pontas (o corte do acabamento), menos nas emendas lisas
 		var tri := Geometry2D.triangulate_polygon(P)
 		for s_fim: float in [s_a, s_b]:
+			if (liso_min and absf(s_fim - s_min) < 1e-6) or (liso_max and absf(s_fim - s_max) < 1e-6):
+				continue
 			var sinal := -1.0 if s_fim == s_a else 1.0
 			var o := base + d * s_fim
 			for j in range(0, tri.size(), 3):
@@ -535,17 +572,38 @@ static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3
 		uc = tu
 	var u2 := Vector2(_indice, 0)
 	st.set_uv2(u2)
-	st.set_normal(n)
+	st.set_normal(_liso(n, a))
 	st.set_uv(ua)
 	st.add_vertex(a)
 	st.set_uv2(u2)
-	st.set_normal(n)
+	st.set_normal(_liso(n, b))
 	st.set_uv(ub)
 	st.add_vertex(b)
 	st.set_uv2(u2)
-	st.set_normal(n)
+	st.set_normal(_liso(n, c))
 	st.set_uv(uc)
 	st.add_vertex(c)
+
+
+## Na parede curva a parte de lado da normal segue o raio no próprio vértice: a luz corre lisa pela curva
+## em vez de mudar de pedacinho em pedacinho. Faces de ponta (normal ao longo da parede) ficam como estão.
+static func _liso(n: Vector3, v: Vector3) -> Vector3:
+	if _centro == null:
+		return n
+	var h := Vector2(n.x, n.z)
+	var lh := h.length()
+	if lh < 0.05:
+		return n
+	var r := Vector2(v.x, v.z) - (_centro as Vector2)
+	if r.length() < 1e-4:
+		return n
+	r = r.normalized()
+	var cosseno := r.dot(h / lh)
+	if absf(cosseno) < 0.7:
+		return n
+	if cosseno < 0.0:
+		r = -r
+	return Vector3(r.x * lh, n.y, r.y * lh).normalized()
 
 
 # ---------------------------------------------------------------- pilares

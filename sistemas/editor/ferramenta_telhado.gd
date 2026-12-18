@@ -15,7 +15,7 @@ extends FerramentaBase
 ## Entrada: mouse e teclas. Saída: pedidos de EdicaoTelhado aplicados pelo EditorCena.
 
 var selecionado := {}  ## {telhado, ala} da ala escolhida
-var armado := ""  ## "agua_furtada", "chamine" ou "furo": o próximo clique põe o detalhe
+var armado := ""  ## "agua_furtada", "chamine", "furo" ou "automatico" (telhado só da casa clicada): o próximo clique
 
 var _sob := {}  # ala debaixo do mouse: {telhado, ala, contorno, base, ponto (planta da construção)}
 var _lado := -1  # lado da ala escolhida debaixo do mouse
@@ -40,6 +40,8 @@ func cancelar() -> void:
 
 
 func dica() -> String:
+	if armado == "automatico":
+		return "Clique na casa que vai ganhar o telhado automático (as outras ficam como estão) · Esc cancela"
 	if armado == "chamine":
 		return "Clique no telhado onde vai a chaminé · Esc cancela"
 	if armado == "furo":
@@ -157,6 +159,14 @@ func chamine(id_telhado: String, p: Vector2) -> bool:
 	return editor.aplicar(EdicaoTelhado.chamine(editor.dados, editor.andar, id_telhado, p))
 
 
+## Telhado automático só da casa (cômodos ligados) no ponto p do andar ativo.
+func telhado_da_casa(p: Vector2) -> bool:
+	if not editor.aplicar(EdicaoTelhado.automatico(editor.dados, editor.andar, {"ponto": p})):
+		return false
+	editor.ver_tudo = true
+	return true
+
+
 ## Cômodo do ponto p (andar ativo, espaço da construção) descoberto/coberto; telhado automático é refeito.
 func alternar_descoberto(p: Vector2) -> bool:
 	if not editor.aplicar(EdicaoTelhado.alternar_descoberto(editor.dados, editor.andar, p)):
@@ -225,7 +235,11 @@ func _ao_mover() -> void:
 
 func _ao_apertar() -> void:
 	_ao_mover()
-	if armado == "chamine":
+	if armado == "automatico":
+		var ponto: Variant = _sob.ponto if not _sob.is_empty() else _p
+		if ponto != null and telhado_da_casa(ponto):
+			armado = ""
+	elif armado == "chamine":
 		if not _sob.is_empty():
 			chamine(String(_sob.telhado), _sob.ponto)
 			armado = ""

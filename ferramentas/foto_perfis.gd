@@ -7,10 +7,13 @@ func _initialize() -> void:
 	var nivel: String = args[0] if args.size() > 0 else "medio"
 	var pre: String = args[1] if args.size() > 1 else "/tmp/perfis"
 	var dados := Receita.nova("Perfis", 1.0)
+	var exemplo := Receita.ler("res://mapas/sobrado_teste.json")
+	if exemplo.erros.is_empty():
+		dados.materiais = exemplo.dados.get("materiais", {}).duplicate(true)
 	var h := Historico.new(dados)
 	var AC := EdicaoParedes.ACABAMENTOS
 	# casa 6 x 5 com embasamento, friso e cornija; porta e janela
-	var r := EdicaoParedes.sala(dados, [], Vector2(0, 0), Vector2(6, 5), {"material_a": "pedra",
+	var r := EdicaoParedes.sala(dados, [], Vector2(0, 0), Vector2(6, 5), {
 		"acabamentos": [AC.embasamento.duplicate(), AC.cornija.duplicate(), AC.friso.duplicate(), AC.rodape.duplicate()]})
 	h.exec(r.ops, r.nome)
 	var cam: Array = r.andar
@@ -50,7 +53,7 @@ func _initialize() -> void:
 		(ct as Control).visible = false
 	var cmr: CameraMesa = cena.get_node("Camera")
 	var i := 0
-	for v in [[Vector3(10, 0, 5), 20.0, 40.0, 24.0], [Vector3(10, 0, 4), 160.0, 35.0, 22.0], [Vector3(3, 0, 6), 20.0, 30.0, 13.0]]:
+	for v in [[Vector3(10, 0, 5), 20.0, 40.0, 24.0], [Vector3(10, 0, 4), 160.0, 35.0, 22.0], [Vector3(11, 1.5, 2.5), 160.0, 15.0, 7.0], [Vector3(3, 0, 6), 20.0, 30.0, 13.0]]:
 		cmr.centralizar(v[0])
 		cmr.giro = v[1]
 		cmr.inclinacao = v[2]

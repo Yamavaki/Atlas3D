@@ -22,12 +22,13 @@ func mover(mundo: Vector3, teclas := {}) -> void:
 	vp.push_input(e, true)
 
 
-func botao(mundo: Vector3, apertado: bool, qual := MOUSE_BUTTON_LEFT) -> void:
+func botao(mundo: Vector3, apertado: bool, qual := MOUSE_BUTTON_LEFT, teclas := {}) -> void:
 	var e := InputEventMouseButton.new()
 	e.button_index = qual
 	e.pressed = apertado
 	e.position = tela(mundo)
 	e.global_position = e.position
+	_mods(e, teclas)
 	vp.push_input(e, true)
 
 

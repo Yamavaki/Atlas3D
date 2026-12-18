@@ -20,7 +20,7 @@ func _initialize() -> void:
 		(ct as Control).visible = false
 	var cmr: CameraMesa = cena.get_node("Camera")
 	var i := 0
-	for v in [[Vector3(10, 0, 10), 20.0, 40.0, 42.0], [Vector3(10, 0, 10), 200.0, 35.0, 40.0], [Vector3(17, 4, 12), 60.0, 30.0, 18.0]]:
+	for v in [[Vector3(10, 0, 10), 20.0, 40.0, 42.0], [Vector3(10, 0, 10), 200.0, 35.0, 40.0], [Vector3(17, 4, 12), 60.0, 30.0, 18.0], [Vector3(20, 2, 0), 200.0, 12.0, 10.0]]:
 		cmr.centralizar(v[0])
 		cmr.giro = v[1]
 		cmr.inclinacao = v[2]

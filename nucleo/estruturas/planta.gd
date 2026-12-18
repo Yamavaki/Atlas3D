@@ -258,6 +258,7 @@ static func expandir(andar: Dictionary, passos_quarto := PASSOS_GRAFO, pedaco_m 
 				limpos.append(ti)
 		limpos[0] = 0.0
 		limpos[-1] = 1.0
+		var centro: Vector2 = Arco.circulo(a, b, f).get("centro", (a + b) * 0.5)
 		var ids: Array[String] = [de]
 		for i in range(1, limpos.size() - 1):
 			var p := Arco.ponto(a, b, f, limpos[i])
@@ -274,6 +275,7 @@ static func expandir(andar: Dictionary, passos_quarto := PASSOS_GRAFO, pedaco_m 
 			sub["pai"] = tid
 			sub["s0_m"] = limpos[i] * L  # onde o pedacinho começa, ao longo da parede (ameias, balaústres)
 			sub["comp_pai_m"] = L
+			sub["centro"] = centro  # luz lisa na malha (normal pelo raio) e emendas sem risco
 			tr_l.append(sub)
 			for v in vaos:
 				if absf(float(v[0]) - limpos[i]) < 1e-5 and absf(float(v[1]) - limpos[i + 1]) < 1e-5:

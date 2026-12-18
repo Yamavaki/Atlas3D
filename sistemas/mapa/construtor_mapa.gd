@@ -545,6 +545,28 @@ func cota_token(id: String) -> float:
 
 
 # ---------- tokens ----------
+## O token visível mais perto do mouse na tela (o boneco inteiro, da base à cabeça), até raio px; "" se nenhum.
+## Acha também token fora do andar que se vê (por exemplo, sobrou num andar apagado).
+func token_na_tela(cam: Camera3D, tela: Vector2, raio := 28.0) -> String:
+	var melhor := ""
+	var dist := raio
+	for id in _tokens:
+		var tk: Node3D = _tokens[id]
+		if not is_instance_valid(tk) or not tk.is_visible_in_tree():
+			continue
+		var base := tk.global_position
+		var cabeca := base + Vector3.UP * float(tk.get("altura_m"))
+		if cam.is_position_behind(base) or cam.is_position_behind(cabeca):
+			continue
+		var a := cam.unproject_position(base)
+		var b := cam.unproject_position(cabeca)
+		var q := Geometry2D.get_closest_point_to_segment(tela, a, b)
+		if q.distance_to(tela) < dist:
+			dist = q.distance_to(tela)
+			melhor = String(id)
+	return melhor
+
+
 func _criar_tokens() -> void:
 	for id in _tokens:
 		var velho: Node = _tokens[id]
