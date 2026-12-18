@@ -1,9 +1,10 @@
 class_name GradeVisivel
 extends MeshInstance3D
-## Grade do jogo na tela. Três jeitos (EditorCena.grade_guia):
+## Grade do jogo na tela. Jeitos (EditorCena.grade_guia):
 ## - "chao": desenhada no próprio chão (terreno, pisos, degraus, telhados andáveis), seguindo relevo e
 ##   andares, sem malha extra (o shader de cada material desenha: grade.gdshaderinc). Vão de escada e
 ##   cômodo sem piso ficam sem grade sozinhos (não há chão ali).
+## - "local": como "chao", mas só perto do mouse (o jeito do jogador: a grade aparece onde ele mexe).
 ## - "mouse": um plano guia na altura do chão debaixo do mouse (sobe e desce com o relevo e os andares).
 ##   Sem terreno no mapa, fora das casas não há chão desenhado: aí vale um plano no piso do andar ativo.
 ## - "fixa": um plano guia numa altura fixa do mundo (EditorCena.grade_altura, 0 = nível do mar do mapa).
@@ -15,7 +16,8 @@ extends MeshInstance3D
 @export var cor := Color(1, 1, 1, 0.28)
 @export var altura := 0.015  ## o plano fica um pouco acima da altura pedida
 
-const JEITOS := ["chao", "mouse", "fixa"]
+const JEITOS := ["chao", "local", "mouse", "fixa"]
+const RAIO_LOCAL := 3.0  ## casas em volta do mouse no jeito "local"
 
 const SHADER := """
 shader_type spatial;
@@ -87,14 +89,28 @@ func _process(_d: float) -> void:
 	var g := editor.grade
 	# no chão: os materiais desenham; o plano guia some
 	var no_chao := visible and jeito == "chao"
+	var local := visible and jeito == "local"
+	var mouse := ponto_sob_mouse(get_viewport().get_mouse_position())
+	var marcas: MarcasGrade = editor.marcas
+	if marcas.versao != _versao_marcas:
+		_versao_marcas = marcas.versao
+		_subir_marcas(marcas)
 	for m in (editor.construtor.materiais_do_chao() if editor.construtor else []):
 		m.set_shader_parameter("grade_ligada", 1.0 if no_chao else 0.0)
-		if no_chao:
-			m.set_shader_parameter("grade_lado", g.lado_m)
-			m.set_shader_parameter("grade_origem", g.origem)
-			m.set_shader_parameter("grade_cor", cor)
-			m.set_shader_parameter("grade_centro", centro)
-			m.set_shader_parameter("grade_raio", raio)
+		m.set_shader_parameter("grade_local", 1.0 if local else 0.0)
+		m.set_shader_parameter("grade_mouse", mouse)
+		m.set_shader_parameter("grade_local_raio", RAIO_LOCAL)
+		m.set_shader_parameter("grade_lado", g.lado_m)
+		m.set_shader_parameter("grade_origem", g.origem)
+		m.set_shader_parameter("grade_cor", cor)
+		m.set_shader_parameter("grade_centro", centro)
+		m.set_shader_parameter("grade_raio", raio)
+		m.set_shader_parameter("grade_marcas", _tex_marcas)
+		m.set_shader_parameter("grade_marcas_y", _tex_alturas)
+		m.set_shader_parameter("grade_janela", _janela)
+	if jeito == "local":
+		mesh = null
+		return
 	var y := editor.grade_altura
 	if jeito == "chao":
 		# sem terreno não há malha de chão fora das casas: o plano fica no piso do andar ativo
@@ -103,7 +119,7 @@ func _process(_d: float) -> void:
 			return
 		y = editor.altura_ativa()
 	elif jeito == "mouse":
-		y = altura_sob_mouse(get_viewport().get_mouse_position(), y)
+		y = mouse.y if mouse.y > -1.0e5 else y
 	mesh = _plano
 	if not is_equal_approx(_plano.size.x, raio * 2.0):
 		_plano.size = Vector2.ONE * raio * 2.0
@@ -117,24 +133,35 @@ func _process(_d: float) -> void:
 
 ## Altura do primeiro chão (terreno ou piso de andar que aparece) que o raio do mouse acerta; sem nada,
 ## "padrao". Com o mouse em cima do painel, fica a última.
-var _ultima := 0.0
 func altura_sob_mouse(tela: Vector2, padrao: float) -> float:
+	var p := ponto_sob_mouse(tela)
+	return p.y if p.y > -1.0e5 else padrao
+
+
+## Ponto do primeiro chão (terreno ou piso de andar que aparece) que o raio do mouse acerta; sem nada,
+## y = -1e6. Com o mouse em cima do painel, fica o último. Uma conta por quadro (guardada).
+var _ultimo := Vector3(0, -1.0e6, 0)
+var _quadro_ultimo := -1
+func ponto_sob_mouse(tela: Vector2) -> Vector3:
+	if Engine.get_process_frames() == _quadro_ultimo:
+		return _ultimo
+	_quadro_ultimo = Engine.get_process_frames()
 	if get_viewport().gui_get_hovered_control() != null:
-		return _ultima
+		return _ultimo
 	var cam := get_viewport().get_camera_3d()
-	if cam == null:
-		return padrao
+	if cam == null or editor.historico == null:
+		return _ultimo
 	var o := cam.project_ray_origin(tela)
 	var d := cam.project_ray_normal(tela)
 	var melhor := INF
-	var y := padrao
+	var achado := Vector3(0, -1.0e6, 0)
 	var bl := editor.bloqueios()
 	var t := editor.construtor.terreno() if editor.construtor else null
 	if t and typeof(editor.dados.get("terreno")) == TYPE_DICTIONARY:
 		var hit = t.raio(o, d)
 		if hit != null:
 			melhor = o.distance_to(hit)
-			y = (hit as Vector3).y
+			achado = hit
 	for cota in bl.niveis():
 		if float(cota) > editor.altura_ativa() + 0.01:
 			continue  # andar de cima cortado: não aparece
@@ -144,9 +171,34 @@ func altura_sob_mouse(tela: Vector2, padrao: float) -> float:
 		var dist := o.distance_to(p)
 		if dist < melhor and bl.tem_piso(Vector2(p.x, p.z), float(cota)):
 			melhor = dist
-			y = float(cota)
-	_ultima = y
-	return y
+			achado = p
+	if achado.y < -1.0e5:
+		var p0 = RaioTela.no_plano(cam, tela, editor.altura_ativa())
+		if p0 != null:
+			achado = p0
+	_ultimo = achado
+	return achado
+
+
+var _versao_marcas := -1
+var _tex_marcas: ImageTexture
+var _tex_alturas: ImageTexture
+var _janela := Vector4.ZERO
+
+
+func _subir_marcas(marcas: MarcasGrade) -> void:
+	if marcas.vazio():
+		_janela = Vector4.ZERO
+		return
+	var imgs := marcas.imagens()
+	var r := marcas.janela()
+	if _tex_marcas and _tex_marcas.get_size() == Vector2(imgs[0].get_size()):
+		_tex_marcas.update(imgs[0])
+		_tex_alturas.update(imgs[1])
+	else:
+		_tex_marcas = ImageTexture.create_from_image(imgs[0])
+		_tex_alturas = ImageTexture.create_from_image(imgs[1])
+	_janela = Vector4(r.position.x, r.position.y, r.size.x, r.size.y)
 
 
 func _unhandled_key_input(e: InputEvent) -> void:

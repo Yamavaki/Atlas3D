@@ -13,7 +13,7 @@ extends CanvasLayer
 @export var ferr_telhado: FerramentaTelhado
 
 const GRADES := [["1 m", 1.0], ["1,5 m", 1.5], ["2 m", 2.0], ["Outra", 0.0]]
-const JEITOS_GRADE := [["No chão", "chao"], ["Segue o mouse", "mouse"], ["Fixa na altura", "fixa"]]
+const JEITOS_GRADE := [["No chão", "chao"], ["Só perto do mouse", "local"], ["Plano no mouse", "mouse"], ["Fixa na altura", "fixa"]]
 
 ## Os controles estão sendo preenchidos daqui: os sinais deles não agem.
 var mudando := false

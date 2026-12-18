@@ -30,6 +30,8 @@ var _cota := NAN  ## andar (m) da casa do mouse: o que se vê, ou a outra ponta 
 var _cota_para := NAN
 var _escada := ""  ## id da escada debaixo do mouse
 const LIMITE_PREVIA := 8000  ## casas visitadas pelo A* da prévia do mouse
+const MARCA_MOUSE := Color(1, 1, 1, 0.45)  ## casa debaixo do mouse (pintada na grade do chão)
+const MARCA_CAMINHO := Color(0.45, 1.0, 0.55, 0.22)  ## casas por onde o token passa
 const PREVIA_MS := 60  ## intervalo mínimo entre dois A* da prévia (mouse correndo pelo mapa não trava)
 var _ultima_previa_ms := -100000
 var _previa_pendente := false
@@ -382,18 +384,22 @@ func _ao_clicar(levar := false) -> void:
 
 # ------------------------------------------------------------------ prévia (desenhada no mundo, convertida para a construção)
 func _refazer_previa() -> void:
+	editor.marcas.limpar()
 	if not _comecar_previa():
 		_mostrar_fantasma(false)
 		return
 	var g := editor.grade
 	var lado := g.lado_m
 	var com_fantasma := false
+	# as casas (mouse, token, caminho, destino) são pintadas na própria grade do chão (MarcasGrade)
 	if _tem_casa and _porta.is_empty():
-		_casa_contorno(_casa, 1, Color(1, 1, 1, 0.5), _cota)
+		editor.marcas.marcar([_casa], MARCA_MOUSE, _cota)
 	if escolhido != "" and editor.estado.tokens.has(escolhido):
 		var tk: Dictionary = editor.estado.tokens[escolhido]
-		_casa_contorno(tk.casa, int(tk.tamanho), CORES.angulo, float(tk.cota))
+		editor.marcas.marcar(g.casas_ocupadas(tk.casa, int(tk.tamanho)), Color(CORES.angulo, 0.6), float(tk.cota))
 		if caminho.size() >= 2:
+			for i in range(1, caminho.size() - 1):
+				editor.marcas.marcar(g.casas_ocupadas(caminho[i], int(tk.tamanho)), MARCA_CAMINHO, _cota_i(i))
 			# o caminho na altura de cada casa (telhado, degraus), não no piso do andar que se vê
 			var meio := Vector2.ONE * lado * (int(tk.tamanho) - 1) * 0.5
 			var bl := editor.bloqueios()
@@ -424,7 +430,7 @@ func _refazer_previa() -> void:
 						y_t = yq
 				else:
 					_linha_y(_local_de_mundo(p0), _local_de_mundo(p1), _cota_i(i - 1), _cota_i(i), CORES.ok)
-			_casa_contorno(caminho[-1], int(tk.tamanho), CORES.ok, _cota_i(caminho.size() - 1))
+			editor.marcas.marcar(g.casas_ocupadas(caminho[-1], int(tk.tamanho)), Color(CORES.ok, 0.7), _cota_i(caminho.size() - 1))
 			var n := Caminho.casas_andares(g, {"casas": caminho, "cotas": cotas})
 			medida = "%d casas · %s m" % [n, _num(n * lado)]
 			if _escada != "":

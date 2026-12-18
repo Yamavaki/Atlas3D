@@ -80,7 +80,7 @@ void fragment() {
 		}
 		vec3 n_mundo = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 		if (parede < 0.5 && n_mundo.y > GRADE_DEITADO) {
-			ALBEDO = mix(ALBEDO, grade_cor.rgb * 0.8, 0.8 * grade_linha(mundo.xz));
+			ALBEDO = grade_aplicar(ALBEDO, mundo);
 		}
 		ROUGHNESS = aspereza;
 		SPECULAR = 0.5;

@@ -50,7 +50,7 @@ void fragment() {
 		float w = smoothstep(0.3, 0.7, m[k] + quebra * 0.4);
 		c = mix(c, cor_da(k, p, n), w);
 	}
-	c = mix(c, grade_cor.rgb * 0.8, 0.8 * grade_linha(p));
+	c = grade_aplicar(c, mundo);
 	ALBEDO = c;
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.2;

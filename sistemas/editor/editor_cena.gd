@@ -38,6 +38,8 @@ const MODOS := [
 ## (plano guia na altura do chão sob o mouse) ou "fixa" (plano guia na altura grade_altura do mundo).
 var grade_guia := "chao"
 var grade_altura := 0.0
+## Casas marcadas no chão (mouse, destino, área): a GradeVisivel pinta no próprio chão.
+var marcas := MarcasGrade.new()
 var historico: Historico
 ## Caminho do andar em que se desenha. Trocar de andar corta a vista (andares de cima somem).
 var andar: Array = []:
