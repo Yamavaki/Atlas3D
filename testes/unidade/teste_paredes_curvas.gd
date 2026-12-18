@@ -170,7 +170,8 @@ func teste_editor_curva_pelo_mouse() -> void:
 	# sala retangular e depois curvar a parede de baixo pela alça
 	m.arrastar(Vector3(2, 0, 2), Vector3(6, 0, 6))
 	A = Receita.resolver(ed.dados, ed.andar)
-	igual(A.trechos.size(), 8, "sala retangular")
+	igual(A.trechos.size(), 4, "sala retangular (solta no chão: casa nova)")
+	igual(ed.dados.construcoes.size(), 2, "a torre e a sala são casas separadas")
 	m.tecla(KEY_V)
 	m.clicar(Vector3(3, 0, 6))  # escolhe a parede de baixo (z = 6)
 	verdade(fp.selecionado != "", "parede escolhida")

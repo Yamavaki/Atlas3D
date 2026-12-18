@@ -816,7 +816,7 @@ static func _cria_construcao(w: Trabalho) -> Array:
 	var c_id := Receita.novo_id(w.dados, "c")
 	var a_id := Receita.novo_id(w.dados, "a")
 	var c := {
-		"id": c_id, "nome": "Construção", "pos": [0, 0, 0], "giro": 0, "modo": "completa",
+		"id": c_id, "nome": Construcoes.nome_novo(w.dados), "pos": [0, 0, 0], "giro": 0, "modo": "completa",
 		"andares": [{"id": a_id, "cota_m": 0, "pe_direito_m": 3, "nos": [], "trechos": [], "aberturas": [], "comodos": [], "escadas": []}],
 	}
 	w.faz(Operacoes.cria(["construcoes"], c))

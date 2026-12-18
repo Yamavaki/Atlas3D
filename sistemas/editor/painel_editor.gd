@@ -52,6 +52,8 @@ var _ver_tudo: CheckBox
 var _pe: SpinBox
 var _perfil: OptionButton
 var _acabamentos := {}  ## tipo -> CheckBox
+var _casa_rotulo: Label
+var _separar: Button
 var _linha_canto: Control  ## aparece com um canto escolhido no Mover
 var _botoes_canto: Array[Control] = []  ## Arredondar, Chanfrar e o tamanho (só com um nó escolhido)
 var _tirar_canto: Button  ## só com uma parede de canto escolhida
@@ -114,6 +116,15 @@ func _ready() -> void:
 		_botoes_modo[m] = b
 
 	# andares: trocar (PageUp/PageDown), criar em cima (copia as paredes de fora), apagar, pé-direito
+	# casa ativa (cada casa é uma construção: desenhar solto no chão começa outra; clicar numa casa escolhe)
+	var lcasa := _linha(v, "Casa")
+	_casa_rotulo = Label.new()
+	_casa_rotulo.custom_minimum_size.x = 58
+	_casa_rotulo.tooltip_text = "Casa que está sendo editada. Clique numa casa (fora de Parede e Sala) para trocar"
+	lcasa.add_child(_casa_rotulo)
+	_separar = _botao("Separar casas", lcasa)
+	_separar.tooltip_text = "Mapa antigo com tudo junto: cada grupo de paredes ligadas vira uma casa própria (Ctrl+Z desfaz)"
+	_separar.pressed.connect(func(): editor.separar_casas())
 	var ln := _linha(v, "Andar")
 	_andar_rotulo = Label.new()
 	_andar_rotulo.custom_minimum_size.x = 58
@@ -124,12 +135,16 @@ func _ready() -> void:
 	_subir = _botao("Subir", ln)
 	_subir.tooltip_text = "Andar de cima (PageUp)"
 	_subir.pressed.connect(func(): editor.trocar_andar(1))
-	var novo := _botao("+ Andar", ln)
-	novo.tooltip_text = "Andar novo em cima, com as paredes de fora do andar de baixo"
-	novo.pressed.connect(func(): editor.novo_andar())
 	_apagar_andar = _botao("Apagar", ln)
 	_apagar_andar.tooltip_text = "Apaga este andar (Ctrl+Z desfaz)"
 	_apagar_andar.pressed.connect(func(): editor.apagar_andar())
+	var lnovo := _linha(v, "Novo andar")
+	var novo := _botao("+ Cópia", lnovo)
+	novo.tooltip_text = "Andar novo em cima desta casa, com as paredes de fora do andar de baixo"
+	novo.pressed.connect(func(): editor.novo_andar(true))
+	var novo_vazio := _botao("+ Vazio", lnovo)
+	novo_vazio.tooltip_text = "Andar novo em cima desta casa, sem paredes (desenhe o que quiser)"
+	novo_vazio.pressed.connect(func(): editor.novo_andar(false))
 	var lpe := _linha(v, "Pé-direito")
 	_pe = _numero(lpe, 1.0, 12.0, 0.1, 3.0, " m")
 	_pe.tooltip_text = "Altura do piso deste andar até o piso do de cima"
@@ -139,11 +154,11 @@ func _ready() -> void:
 	# telhado: automático pela planta, tirar, e ver a casa inteira (U)
 	var ltel := _linha(v, "Telhado")
 	var auto := _botao("Automático", ltel)
-	auto.tooltip_text = "Telhado pela planta de uma casa: clique na casa depois (L, T, U, pátio, torre redonda; Ctrl+Z desfaz)"
-	auto.pressed.connect(func(): editor.armar_telhado_da_casa())
+	auto.tooltip_text = "Telhado pela planta da casa ativa (L, T, U, pátio, torre redonda; troca o dela; Ctrl+Z desfaz)"
+	auto.pressed.connect(func(): editor.telhado_automatico())
 	var todas := _botao("Todas", ltel)
 	todas.tooltip_text = "Telhado automático em todas as casas de uma vez (troca o que houver)"
-	todas.pressed.connect(func(): editor.telhado_automatico())
+	todas.pressed.connect(func(): editor.telhado_em_todas())
 	var tirar := _botao("Tirar", ltel)
 	tirar.tooltip_text = "Tira o telhado desta casa (Ctrl+Z desfaz)"
 	tirar.pressed.connect(func(): editor.tirar_telhado())
@@ -599,6 +614,9 @@ func _mudar_hmax(x: float) -> void:
 func _atualizar_andar() -> void:
 	var n := EdicaoAndares.numero(editor.dados, editor.andar) if editor.andar.size() >= 4 else [0, 0]
 	_andar_rotulo.text = "%d de %d" % n if n[1] > 0 else "—"
+	var nome := editor.nome_da_casa()
+	_casa_rotulo.text = nome if nome != "" else "nova (desenhe)"
+	_separar.disabled = editor.andar.size() < 4
 	if editor.vendo_telhado:
 		_andar_rotulo.text = "Telhado"
 	_descer.disabled = n[0] <= 1 and not editor.vendo_telhado

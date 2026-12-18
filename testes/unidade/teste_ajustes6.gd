@@ -369,3 +369,99 @@ func teste_ala_a_mao_nasce_no_andar_desenhado() -> void:
 	h.exec(ra.ops, ra.nome)
 	var c: Dictionary = Receita.resolver(dados, cam2.slice(0, 2))
 	perto(float(c.telhados[0].alas[0].base_m), pe, 1e-6, "ala do 2º andar vazio em cima do 1º")
+
+
+func teste_casas_separadas() -> void:
+	var dados := Receita.nova("Casas", 1.0)
+	var h := Historico.new(dados)
+	# casa 1 e um desenho solto no chão: casa nova
+	var r := EdicaoParedes.sala(dados, [], Vector2(0, 0), Vector2(6, 4), {})
+	h.exec(r.ops, r.nome)
+	var cam1: Array = r.andar
+	igual(Construcoes.alvo(dados, cam1, [Vector2(20, 0), Vector2(26, 0), Vector2(26, 4), Vector2(20, 4)], true, 0.0), [], "solto no térreo: casa nova")
+	igual(Construcoes.alvo(dados, cam1, [Vector2(6, 1), Vector2(9, 1)], false, 0.0), cam1, "encostando na parede: a mesma casa")
+	igual(Construcoes.alvo(dados, cam1, [Vector2(2, 1), Vector2(2, 3)], false, 0.0), cam1, "dentro do cômodo: a mesma casa")
+	var r2 := EdicaoParedes.sala(dados, [], Vector2(20, 0), Vector2(26, 4), {})
+	h.exec(r2.ops, r2.nome)
+	igual(dados.construcoes.size(), 2, "duas casas")
+	igual(String(dados.construcoes[1].nome), "Casa 2", "nome da casa nova")
+	igual(Construcoes.alvo(dados, cam1, [Vector2(26, 1), Vector2(28, 1)], false, 0.0), r2.andar, "encostar na casa 2 desenha na casa 2")
+	# andar vazio em cima da casa 1: desenho solto lá continua na casa 1
+	var rn := EdicaoAndares.novo(dados, cam1, false)
+	h.exec(rn.ops, rn.nome)
+	igual(Receita.resolver(dados, rn.andar).trechos.size(), 0, "+ Vazio: andar sem paredes")
+	igual(Construcoes.alvo(dados, rn.andar, [Vector2(1, 1), Vector2(3, 1)], false, 3.0), rn.andar, "andar de cima: fica na casa")
+	# telhado automático só da casa ativa
+	var rt := EdicaoTelhado.automatico(dados, r2.andar)
+	h.exec(rt.ops, rt.nome)
+	verdade(not dados.construcoes[1].get("telhados", []).is_empty(), "casa 2 com telhado")
+	verdade(dados.construcoes[0].get("telhados", []).is_empty(), "casa 1 sem telhado")
+
+
+func teste_separar_mapa_antigo() -> void:
+	var dados := Receita.nova("Antigo", 1.0)
+	var h := Historico.new(dados)
+	var r := EdicaoParedes.sala(dados, [], Vector2(0, 0), Vector2(8, 6), {})
+	h.exec(r.ops, r.nome)
+	var cam: Array = r.andar
+	var r2 := EdicaoParedes.sala(dados, cam, Vector2(20, 0), Vector2(24, 4), {})  # tudo numa construção (como antes)
+	h.exec(r2.ops, r2.nome)
+	var rn := EdicaoAndares.novo(dados, cam, true)
+	h.exec(rn.ops, rn.nome)
+	var rt := EdicaoTelhado.automatico(dados, rn.andar)
+	h.exec(rt.ops, rt.nome)
+	igual(dados.construcoes.size(), 1, "mapa antigo: uma construção")
+	var rs := Construcoes.separar(dados, String(cam[1]))
+	verdade(not rs.ops.is_empty(), "separou")
+	h.exec(rs.ops, rs.nome)
+	igual(dados.construcoes.size(), 2, "duas casas")
+	var c1: Dictionary = dados.construcoes[0]
+	var c2: Dictionary = dados.construcoes[1]
+	igual(c1.andares[0].trechos.size(), 4, "a maior fica com as 4 paredes dela")
+	igual(c2.andares[0].trechos.size(), 4, "a menor leva as 4 dela")
+	igual(c2.andares.size(), 2, "o andar de cima também foi repartido")
+	igual(c1.andares[1].trechos.size(), 4, "paredes de cima da maior")
+	igual(c2.andares[1].trechos.size(), 4, "paredes de cima da menor")
+	verdade(not c2.get("telhados", []).is_empty() and not c2.telhados[0].alas.is_empty(), "a menor leva as alas dela")
+	igual(Receita.validar(dados).erros, [], "receita válida depois de separar")
+	h.desfazer()
+	igual(dados.construcoes.size(), 1, "Ctrl+Z junta de novo")
+
+
+func teste_editor_casas_separadas() -> void:
+	const ARQ := "user://teste_casas.json"
+	if FileAccess.file_exists(ARQ):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(ARQ))
+	var cena: Node = load("res://cenas/editor_paredes.tscn").instantiate()
+	var ed: EditorCena = cena.get_node("Editor")
+	ed.arquivo = ARQ
+	arvore.root.add_child(cena)
+	ed.abrir()
+	var cam: CameraMesa = cena.get_node("Camera")
+	cam.centralizar(Vector3(10, 0, 6))
+	cam.giro = 0.0
+	cam.inclinacao = 80.0
+	cam.distancia = 28.0
+	cam._atualizar(1.0)
+	var m := MouseSimulado.new(arvore.root)
+	ed.mudar_grade(1.0)
+	var painel: Node = cena.get_node("PainelEditor")
+	m.tecla(KEY_R)
+	m.arrastar(Vector3(4, 0, 2), Vector3(9, 0, 7))
+	m.arrastar(Vector3(13, 0, 2), Vector3(17, 0, 6))
+	igual(ed.dados.construcoes.size(), 2, "duas salas soltas = duas casas")
+	var casa2 := String(ed.andar[1])
+	painel._atualizar()
+	igual(painel._casa_rotulo.text, "Casa 2", "painel mostra a casa ativa")
+	# no modo Porta, clicar dentro da casa 1 passa a editar ela
+	m.tecla(KEY_O)
+	m.clicar(Vector3(6, 0, 4))
+	verdade(String(ed.andar[1]) != casa2, "clique na casa 1 escolhe a casa 1")
+	# + Vazio e Automático valem só para a casa ativa
+	verdade(ed.novo_andar(false), "+ Vazio")
+	igual(Receita.resolver(ed.dados, ed.andar).trechos.size(), 0, "andar novo sem paredes")
+	verdade(ed.telhado_automatico(), "telhado automático da casa 1")
+	igual(ed.dados.construcoes[1].get("telhados", []).size(), 0, "a casa 2 ficou sem telhado")
+	verdade(ed.telhado_em_todas(), "Todas")
+	verdade(not ed.dados.construcoes[1].get("telhados", []).is_empty(), "agora a casa 2 também")
+	cena.queue_free()

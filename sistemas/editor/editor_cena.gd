@@ -239,7 +239,86 @@ func armar_telhado_da_casa() -> void:
 		(f[0] as FerramentaTelhado).armado = "automatico"
 
 
-## Telhado automático de todas as casas da construção ativa (troca o que houver); mostra a casa inteira.
+## Telhado automático de todas as casas do mapa (cada uma ganha o seu), num passo só do histórico.
+func telhado_em_todas() -> bool:
+	if historico == null:
+		return false
+	cancelar.emit()
+	var ops: Array = []
+	for c in dados.get("construcoes", []):
+		var lista: Array = c.get("andares", [])
+		if lista.is_empty():
+			continue
+		var r := EdicaoTelhado.automatico(dados, ["construcoes", String(c.id), "andares", String(lista[0].id)])
+		ops.append_array(r.get("ops", []))
+	var ok := aplicar({"ops": ops, "nome": "Telhado automático em todas"})
+	if ok:
+		ver_tudo = true
+	return ok
+
+
+## Divide a construção ativa em uma casa por grupo de paredes ligadas do térreo (mapa antigo).
+func separar_casas() -> bool:
+	if historico == null or andar.size() < 4:
+		return false
+	cancelar.emit()
+	return aplicar(Construcoes.separar(dados, String(andar[1])))
+
+
+## Nome da casa ativa ("" sem casa).
+func nome_da_casa() -> String:
+	if andar.size() < 2:
+		return ""
+	var c = Receita.resolver(dados, andar.slice(0, 2))
+	return String(c.get("nome", "")) if typeof(c) == TYPE_DICTIONARY else ""
+
+
+## Passa a editar a casa id_c, no andar dela mais perto da altura ativa (no "andar" do telhado, o telhado dela).
+func ir_para_casa(id_c: String) -> bool:
+	if historico == null or id_c == "" or (andar.size() >= 2 and String(andar[1]) == id_c):
+		return false
+	var c = Receita.resolver(dados, ["construcoes", id_c])
+	if typeof(c) != TYPE_DICTIONARY or c.get("andares", []).is_empty():
+		return false
+	var telhado := vendo_telhado
+	var melhor: Dictionary = {}
+	var dmin := INF
+	for a in c.get("andares", []):
+		var d := absf(Construcoes.cota_mundo(c, a) - _altura)
+		if d < dmin - 1e-4:
+			dmin = d
+			melhor = a
+	if telhado:
+		andar = ["construcoes", id_c, "andares", String(melhor.id)]
+		ir_para_telhado()
+	else:
+		andar = ["construcoes", id_c, "andares", String(melhor.id)]
+		mudou.emit()
+	return true
+
+
+## Clique (fora do painel) nos modos de construção, menos Parede e Sala (essas acham a casa pelo desenho):
+## a casa debaixo do mouse vira a ativa antes da ferramenta agir.
+func _trocar_casa_pelo_clique(tela: Vector2) -> void:
+	if modo in ["jogar", "parede", "sala"] or historico == null:
+		return
+	if get_viewport().gui_get_hovered_control() != null:
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var o := cam.project_ray_origin(tela)
+	var d := cam.project_ray_normal(tela)
+	if absf(d.y) < 1e-6:
+		return
+	var t := (_altura - o.y) / d.y
+	if t < 0.0:
+		return
+	var p := o + d * t
+	ir_para_casa(EdicaoAndares.construcao_em(dados, Vector2(p.x, p.z)))
+
+
+## Telhado automático da casa ativa (troca o que houver nela); mostra a casa inteira.
 func telhado_automatico(opc := {}) -> bool:
 	if historico == null or andar.is_empty():
 		return false
@@ -498,6 +577,10 @@ func _caminho_usuario() -> String:
 
 ## Ctrl+Z/Y/S/O vêm antes da interface: valem mesmo com um campo de número em foco.
 func _input(e: InputEvent) -> void:
+	var mb := e as InputEventMouseButton
+	if mb and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+		_trocar_casa_pelo_clique(mb.position)
+		return
 	var k := e as InputEventKey
 	if k == null or not k.pressed or k.echo or not (k.ctrl_pressed or k.meta_pressed):
 		return

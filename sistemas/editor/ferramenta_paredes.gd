@@ -203,7 +203,9 @@ func _ao_apertar() -> void:
 				else:
 					var o := _opcoes()
 					o["curva_m"] = _flecha_do_mouse()
-					editor.aplicar(EdicaoParedes.desenhar(editor.dados, editor.andar, _inicio, _fim, o))
+					var ds := _destino([_inicio, _fim], false)
+					editor.aplicar(EdicaoParedes.desenhar(editor.dados, ds.cam, ds.pts[0], ds.pts[1], o))
+					_fim = ds.pts[1]
 					_inicio = _fim  # continua a linha do fim (Esc termina)
 					_fim = null
 				_ao_mover()
@@ -244,13 +246,27 @@ func _ao_soltar() -> void:
 				var f := _flecha_puxada()
 				if absf(f) > 0.01:
 					o["curva_m"] = f
-				editor.aplicar(EdicaoParedes.desenhar(editor.dados, editor.andar, _inicio, _puxar, o))
-				_inicio = null if _puxar_fecha else _puxar
+				var ds := _destino([_inicio, _puxar], false)
+				editor.aplicar(EdicaoParedes.desenhar(editor.dados, ds.cam, ds.pts[0], ds.pts[1], o))
+				_inicio = null if _puxar_fecha else ds.pts[1]
 			_puxar = null
 		"sala":
 			if _inicio != null and not _cursor.is_empty():
 				var forma := _forma_redonda() if curva else {"tipo": "retangulo", "a": _inicio, "b": _cursor.p}
-				editor.aplicar(EdicaoParedes.sala_combinada(editor.dados, editor.andar, forma, operacao_sala, _opcoes()))
+				var contorno: Array = []
+				if curva:
+					for i in 16:
+						contorno.append(forma.c + Vector2.from_angle(TAU * i / 16.0) * float(forma.r))
+				else:
+					contorno = [forma.a, Vector2(forma.b.x, forma.a.y), forma.b, Vector2(forma.a.x, forma.b.y)]
+				var ds := _destino(contorno + ([forma.c] if curva else [forma.a, forma.b]), true, contorno.size())
+				var k := contorno.size()
+				if curva:
+					forma.c = ds.pts[k]
+				else:
+					forma.a = ds.pts[k]
+					forma.b = ds.pts[k + 1]
+				editor.aplicar(EdicaoParedes.sala_combinada(editor.dados, ds.cam, forma, operacao_sala, _opcoes()))
 			_inicio = null
 		"mover":
 			_soltar_alca(true)
@@ -387,6 +403,21 @@ func fazer_canto(tipo: String) -> bool:
 	if ok:
 		canto_escolhido = ""
 	return ok
+
+
+## Em que casa vai o desenho (pts no espaço da casa ativa; os n primeiros são o contorno que encosta):
+## {cam, pts} com cam = andar de destino ([] = casa nova) e pts no espaço dele. Ver Construcoes.alvo.
+func _destino(pts: Array, fechada: bool, n := -1) -> Dictionary:
+	var x3 := _xf()
+	var mundo: Array = pts.map(func(p: Vector2) -> Vector2:
+		var w := x3 * Vector3(p.x, 0, p.y)
+		return Vector2(w.x, w.z))
+	var cam: Array = Construcoes.alvo(editor.dados, editor.andar, mundo.slice(0, n) if n >= 0 else mundo, fechada, x3.origin.y)
+	if cam == editor.andar:
+		return {"cam": cam, "pts": pts}
+	var c = Receita.resolver(editor.dados, cam.slice(0, 2)) if cam.size() >= 2 else {}
+	var inv: Transform2D = Construcoes.xf(c if typeof(c) == TYPE_DICTIONARY else {}).affine_inverse()
+	return {"cam": cam, "pts": mundo.map(func(w: Vector2) -> Vector2: return inv * w)}
 
 
 ## A parede escolhida no Mover é um canto (arredondado ou chanfrado) que dá para tirar?
