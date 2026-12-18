@@ -111,6 +111,7 @@ func montar(receita_v2: Dictionary) -> void:
 	_camadas_sujas = true
 	_construcoes.clear()
 	_objetos.clear()
+	_luzes.clear()
 	_versao_partes += 1
 	_folhas.clear()
 	_tokens.clear()
@@ -158,9 +159,11 @@ var _escondidas := {}  ## peças de grupos desligados (Grupos.escondidas): não 
 func atualizar(lote: Dictionary, _sentido := 1) -> void:
 	var al := Historico.alcance(lote)
 	_casa_do_token.clear()
-	if al.tudo or al.secoes.any(func(x): return not x in ["construcoes", "tokens_iniciais", "terreno", "grupos", "objetos"]):
+	if al.tudo or al.secoes.any(func(x): return not x in ["construcoes", "tokens_iniciais", "terreno", "grupos", "objetos", "materiais", "luzes"]):
 		montar(dados)
 		return
+	if "materiais" in al.secoes:
+		_atualizar_materiais()  # muda na hora; casas que trocaram de material refazem abaixo
 	if "terreno" in al.secoes:
 		_terreno_m.atualizar(dados, lote, caixa_construcoes())
 		lotes.refazer()  # fundações refeitas perto dos blocos tocados
@@ -172,9 +175,11 @@ func atualizar(lote: Dictionary, _sentido := 1) -> void:
 	if "grupos" in al.secoes:  # grupo ligado ou desligado: só as peças que mudaram
 		var novas := Grupos.escondidas(dados)
 		for it in dados.get("luzes", []):
-			if novas.has(String(it.get("id", ""))) != _escondidas.has(String(it.get("id", ""))):
-				montar(dados)
-				return
+			var lid := String(it.get("id", ""))
+			if novas.has(lid) != _escondidas.has(lid):
+				ids[lid] = true
+				if not "luzes" in al.secoes:
+					al.secoes.append("luzes")
 		for it in dados.get("objetos", []):
 			var oid := String(it.get("id", ""))
 			if novas.has(oid) != _escondidas.has(oid):
@@ -188,6 +193,8 @@ func atualizar(lote: Dictionary, _sentido := 1) -> void:
 		_escondidas = novas
 	if "objetos" in al.secoes:
 		_atualizar_objetos(ids)
+	if "luzes" in al.secoes:
+		_atualizar_luzes(ids)
 	if not "construcoes" in al.secoes and not "grupos" in al.secoes:
 		return
 	if ids.is_empty():
@@ -431,27 +438,70 @@ static func _vidro(tinta: Color) -> StandardMaterial3D:
 
 func _criar_materiais(receita_defs: Dictionary) -> Dictionary:
 	var saida := {}
+	for nome in _defs_materiais(receita_defs):
+		_por_material(saida, nome, _defs_materiais(receita_defs)[nome])
+	return saida
+
+
+## Os materiais da receita mais os padrão que ela não tem.
+static func _defs_materiais(receita_defs: Dictionary) -> Dictionary:
 	var defs := receita_defs.duplicate()
 	for nome in MATERIAIS_PADRAO:
 		if not defs.has(nome):
 			defs[nome] = MATERIAIS_PADRAO[nome]
+	return defs
+
+
+## Cria (ou acerta) o material "nome" e a variação @uv (panos de telhado: telhas paralelas ao beiral).
+## Já existindo, só os uniforms mudam (e a textura, se trocou): nada de malha é refeito.
+func _por_material(saida: Dictionary, nome: String, d: Dictionary) -> void:
+	var tinta := Color.from_string(d.get("tinta", "#ffffff"), Color.WHITE)
+	if bool(d.get("vidro", false)):
+		saida[nome] = _vidro(tinta)
+		saida[nome + "@uv"] = saida[nome]
+		return
+	var base: String = d.get("textura", "")
+	for k in [nome, nome + "@uv"]:
+		var m: Material = saida.get(k)
+		if not MaterialMesa.e_da_mesa(m):
+			var tex := _texturas(base)
+			m = MaterialMesa.novo(tex[0], tinta, float(d.get("metros_por_repeticao", 2.0)), tex[1], 0.9, k.ends_with("@uv"))
+			m.set_meta("textura", base)
+			saida[k] = m
+		elif String(m.get_meta("textura", "")) != base:
+			var tex := _texturas(base)
+			(m as ShaderMaterial).set_shader_parameter("textura_cor", tex[0])
+			(m as ShaderMaterial).set_shader_parameter("textura_normal", tex[1])
+			(m as ShaderMaterial).set_shader_parameter("com_normal", tex[1] != null)
+			m.set_meta("textura", base)
+		MaterialMesa.aplicar(m, d)
+
+
+## [cor, normal] da textura "base" (sem extensão), no tamanho do nível; null se não há.
+func _texturas(base: String) -> Array:
+	if base == "":
+		return [null, null]
+	var sufixo := String(ajustes().textura_cor).get_basename()  # "_cor512" ou "_cor"
+	var cor := _textura_em(base + sufixo)
+	if cor == null:
+		cor = _textura_em(base + "_cor")
+	var normal: Texture2D = _textura_em(base + "_normal") if ajustes().normal else null
+	return [cor, normal]
+
+
+## Textura "arquivo" (sem extensão) em .jpg ou .png; null se não há.
+static func _textura_em(arquivo: String) -> Texture2D:
+	for ext in [".jpg", ".png"]:
+		if ResourceLoader.exists(arquivo + ext):
+			return load(arquivo + ext)
+	return null
+
+
+## Materiais mudaram na receita: acerta os que existem na hora e cria os novos.
+func _atualizar_materiais() -> void:
+	var defs := _defs_materiais(dados.get("materiais", {}))
 	for nome in defs:
-		var d: Dictionary = defs[nome]
-		var base: String = d.get("textura", "")
-		var arq_cor := base + String(ajustes().textura_cor)
-		var cor: Texture2D = load(arq_cor) if base != "" and ResourceLoader.exists(arq_cor) else null
-		var normal: Texture2D = null
-		if ajustes().normal and base != "" and ResourceLoader.exists(base + "_normal.jpg"):
-			normal = load(base + "_normal.jpg")
-		var tinta := Color.from_string(d.get("tinta", "#ffffff"), Color.WHITE)
-		if bool(d.get("vidro", false)):
-			saida[nome] = _vidro(tinta)
-			saida[nome + "@uv"] = saida[nome]
-			continue
-		saida[nome] = MaterialMesa.novo(cor, tinta, float(d.get("metros_por_repeticao", 2.0)), normal)
-		# o mesmo material com a textura pela UV da malha (panos de telhado: telhas paralelas ao beiral)
-		saida[nome + "@uv"] = MaterialMesa.novo(cor, tinta, float(d.get("metros_por_repeticao", 2.0)), normal, 0.9, true)
-	return saida
+		_por_material(_mats, nome, defs[nome])
 
 
 ## Recorte das paredes (como no The Sims, ver RecorteParedes): a parede virada para a câmera com cômodo
@@ -628,6 +678,36 @@ func _criar_luz(l: Dictionary) -> void:
 	_tochas.append(t)
 	_camadas_de_objeto(t)
 	folhas_lote.registrar_no(t.name, t)
+	_luzes[String(t.name)] = t
+
+
+var _luzes := {}  ## id da luz -> Tocha
+
+
+func _tirar_luz(id: String) -> void:
+	folhas_lote.tirar(id)
+	var t: Node3D = _luzes.get(id)
+	if is_instance_valid(t):
+		_tochas.erase(t)
+		t.queue_free()
+	_luzes.erase(id)
+
+
+## Refaz só as luzes tocadas (pôr uma tocha numa cidade refazia o mapa inteiro: ~1 s).
+func _atualizar_luzes(ids: Dictionary) -> void:
+	var existem := {}
+	for l in dados.get("luzes", []):
+		var id := String(l.get("id", ""))
+		existem[id] = true
+		if not ids.has(id) and _luzes.has(id):
+			continue
+		_tirar_luz(id)
+		if not _escondidas.has(id):
+			_criar_luz(l)
+	for id in _luzes.keys():
+		if not existem.has(id):
+			_tirar_luz(id)
+	_sombras.rever()
 
 
 ## No nível baixo a CamadaVisao pinta a luz das tochas (sem vazar parede); a luz real fica apagada.

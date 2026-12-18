@@ -23,6 +23,33 @@ static func novo(cor: Texture2D, tinta: Color, metros_por_repeticao: float, norm
 	return m
 
 
+## Leva os campos do material da receita (EdicaoMateriais.CAMPOS) aos uniforms: muda na hora, sem refazer
+## malha (o editor de materiais mexe aqui enquanto o mestre arrasta). A textura fica com quem chama.
+static func aplicar(m: Material, d: Dictionary) -> void:
+	if not e_da_mesa(m):
+		return
+	var sm := m as ShaderMaterial
+	var p := EdicaoMateriais.com_padrao(d)
+	sm.set_shader_parameter("tinta", Color.from_string(String(p.tinta), Color.WHITE))
+	sm.set_shader_parameter("escala", Vector3.ONE / maxf(float(p.metros_por_repeticao), 0.01))
+	var rep: Array = p.repeticao
+	sm.set_shader_parameter("repeticao", Vector2(float(rep[0]), float(rep[1])))
+	sm.set_shader_parameter("giro", deg_to_rad(float(p.giro)))
+	var des: Array = p.deslocamento
+	sm.set_shader_parameter("deslocamento", Vector2(float(des[0]), float(des[1])))
+	sm.set_shader_parameter("aspereza", float(p.aspereza))
+	sm.set_shader_parameter("forca_normal", float(p.relevo))
+	sm.set_shader_parameter("brilho", float(p.brilho))
+	sm.set_shader_parameter("contraste", float(p.contraste))
+	sm.set_shader_parameter("saturacao", float(p.saturacao))
+	sm.set_shader_parameter("matiz", deg_to_rad(float(p.matiz)))
+	sm.set_shader_parameter("com_ajustes", EdicaoMateriais.tem_ajustes(p))
+	var c2 := String(d.get("cor2", ""))
+	sm.set_shader_parameter("com_cor2", c2 != "")
+	if c2 != "":
+		sm.set_shader_parameter("cor2", Color.from_string(c2, Color.WHITE))
+
+
 ## Textura dos cortes das paredes (RecorteParedes): por índice de parede, a altura do corte no mundo.
 static func cortes(m: Material, textura: Texture2D) -> void:
 	var sm := m as ShaderMaterial

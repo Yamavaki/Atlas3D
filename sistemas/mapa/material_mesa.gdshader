@@ -14,6 +14,18 @@ uniform float forca_normal = 1.0;
 uniform float aspereza : hint_range(0.0, 1.0) = 0.9;
 uniform vec3 escala = vec3(0.5);  // repetições por metro
 uniform bool por_uv = false;      // textura pela UV da malha (em metros), não pelo mundo: telhados
+// editor de materiais (Etapa 8): giro, deslocamento (fração da repetição), repetição extra em X e Y e
+// ajustes de cor. Com os padrões o resultado é o de antes (com_ajustes = false pula as contas de cor).
+uniform float giro = 0.0;  // radianos
+uniform vec2 deslocamento = vec2(0.0);
+uniform vec2 repeticao = vec2(1.0);
+uniform bool com_ajustes = false;
+uniform float brilho = 0.0;      // -1..1
+uniform float contraste = 1.0;   // 0..2
+uniform float saturacao = 1.0;   // 0..2
+uniform float matiz = 0.0;       // radianos
+uniform bool com_cor2 = false;
+uniform vec4 cor2 : source_color = vec4(1.0);  // tinge as partes claras da textura (a tinta fica nas escuras)
 
 // recorte das paredes (RecorteParedes): por índice de parede (UV2.x), a altura do corte no mundo
 uniform sampler2D cortes : filter_nearest, repeat_disable;
@@ -52,8 +64,43 @@ void vertex() {
 	}
 }
 
+// giro, repetição e deslocamento numa coordenada da textura (em repetições)
+vec2 arrumar(vec2 uv) {
+	uv *= repeticao;
+	float c = cos(giro);
+	float s = sin(giro);
+	return vec2(c * uv.x - s * uv.y, s * uv.x + c * uv.y) + deslocamento;
+}
+
 vec4 triplanar(sampler2D s, vec3 w, vec3 p) {
-	return texture(s, p.xy) * w.z + texture(s, p.xz) * w.y + texture(s, p.zy * vec2(-1.0, 1.0)) * w.x;
+	return texture(s, arrumar(p.xy)) * w.z + texture(s, arrumar(p.xz)) * w.y + texture(s, arrumar(p.zy * vec2(-1.0, 1.0))) * w.x;
+}
+
+// a cor da textura com a tinta (e a segunda cor) e os ajustes de brilho, contraste, saturação e matiz
+vec3 colorir(vec3 t) {
+	vec3 tinta_ = tinta.rgb;
+	if (com_cor2) {
+		float l = dot(t, vec3(0.299, 0.587, 0.114));
+		tinta_ = mix(tinta.rgb, cor2.rgb, smoothstep(0.05, 0.6, l));
+	}
+	vec3 c = t * tinta_;
+	if (com_ajustes) {
+		// matiz: giro em volta do eixo cinza (YIQ)
+		if (abs(matiz) > 0.001) {
+			mat3 a_yiq = mat3(vec3(0.299, 0.596, 0.211), vec3(0.587, -0.274, -0.523), vec3(0.114, -0.322, 0.312));
+			mat3 de_yiq = mat3(vec3(1.0, 1.0, 1.0), vec3(0.956, -0.272, -1.106), vec3(0.621, -0.647, 1.703));
+			vec3 yiq = a_yiq * c;
+			float h = matiz;
+			yiq.yz = vec2(cos(h) * yiq.y - sin(h) * yiq.z, sin(h) * yiq.y + cos(h) * yiq.z);
+			c = de_yiq * yiq;
+		}
+		float l2 = dot(c, vec3(0.299, 0.587, 0.114));
+		c = mix(vec3(l2), c, saturacao);
+		c = (c - 0.18) * contraste + 0.18;  // 0,18 = cinza médio em linear
+		c += brilho * 0.5;
+		c = max(c, vec3(0.0));
+	}
+	return c;
 }
 
 void fragment() {
@@ -75,7 +122,7 @@ void fragment() {
 		// escura que a parede (como no The Sims), em vez de um buraco preto
 		// o avesso fica dentro da sombra da própria parede (no passe de sombra nada é cortado):
 		// um pouco de brilho próprio para a tampa não sumir no escuro
-		vec3 tampa = tinta.rgb * triplanar(textura_cor, vec3(0.0, 1.0, 0.0), pos_tri).rgb;
+		vec3 tampa = colorir(triplanar(textura_cor, vec3(0.0, 1.0, 0.0), pos_tri).rgb);
 		ALBEDO = tampa * 0.5;
 		EMISSION = tampa * 0.22;
 		NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
@@ -88,14 +135,14 @@ void fragment() {
 		SPECULAR = 0.0;
 	} else {
 		if (por_uv) {
-			vec2 uv = UV * escala.xy;
-			ALBEDO = tinta.rgb * texture(textura_cor, uv).rgb;
+			vec2 uv = arrumar(UV * escala.xy);
+			ALBEDO = colorir(texture(textura_cor, uv).rgb);
 			if (com_normal) {
 				NORMAL_MAP = texture(textura_normal, uv).rgb;
 				NORMAL_MAP_DEPTH = forca_normal;
 			}
 		} else {
-			ALBEDO = tinta.rgb * triplanar(textura_cor, peso, pos_tri).rgb;
+			ALBEDO = colorir(triplanar(textura_cor, peso, pos_tri).rgb);
 			if (com_normal) {
 				NORMAL_MAP = triplanar(textura_normal, peso, pos_tri).rgb;
 				NORMAL_MAP_DEPTH = forca_normal;

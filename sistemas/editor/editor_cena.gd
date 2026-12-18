@@ -33,6 +33,8 @@ const MODOS := [
 	["objetos", "Objetos", KEY_F4, "decorar", "Decorar"],
 	["jogar", "Jogar", KEY_T, "jogar", ""],
 ]
+## Partes da receita que mudam o que barra movimento e visão (Bloqueios) e as caixas das casas (RaioCasas).
+const SECOES_QUE_BARRAM := ["construcoes", "terreno", "grupos", "grade"]
 ## Espaços de trabalho (barra de cima): [id, nome, modo em que entra da primeira vez].
 const ESPACOS := [["construir", "Construir", "parede"], ["terreno", "Terreno", "terreno"],
 	["grupos", "Grupos", "grupos"], ["decorar", "Decorar", "objetos"], ["jogar", "Jogar", "jogar"]]
@@ -733,8 +735,12 @@ func _ao_mudar(lote: Dictionary, sentido: int) -> void:
 	estado.sincronizar(dados)  # porta ou token novo entra no estado; o que sumiu sai
 	if ver_como != "" and not estado.tokens.has(ver_como):
 		ver_como = ""
-	_bloqueios = null
-	_raio_casas = null
+	# o que barra (paredes, terreno, grupos escondidos) só muda com essas partes da receita: pôr tocha,
+	# objeto, token ou mudar material não refaz os bloqueios (na cidade de 33 casas eram ~160 ms)
+	var al := Historico.alcance(lote)
+	if al.tudo or al.secoes.any(func(x): return x in SECOES_QUE_BARRAM):
+		_bloqueios = null
+		_raio_casas = null
 	sujo_mouse = true
 	if construtor:
 		construtor.atualizar(lote, sentido)

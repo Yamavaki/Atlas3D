@@ -270,7 +270,7 @@ static func acompanhar(dados: Dictionary, ops: Array) -> Array:
 		elif op.get("op") == "muda" and op.get("alvo", []).size() == 2 and op.alvo[0] == LISTA:
 			for m in op.get("para", {}).get("membros", []):
 				ja_em_grupo[String(m)] = true
-	var ids := EdicaoAndares._Ids.new(dados)
+	var ids: EdicaoAndares._Ids = null  # só quando nasce casa: varrer todos os ids custa ~40 ms na cidade
 	var esvaziados := {}  # grupo -> membros que sobram
 	for op in ops:
 		var L: Array = op.get("lista", [])
@@ -280,6 +280,8 @@ static func acompanhar(dados: Dictionary, ops: Array) -> Array:
 		if op.op == "cria" and L[0] == "construcoes" and not ja_em_grupo.has(pid) and pai_de(dados, pid) == "":
 			if extra.is_empty() and not dados.has(LISTA):
 				_garantir_lista(dados)
+			if ids == null:
+				ids = EdicaoAndares._Ids.new(dados)
 			var nome := String(op.item.get("nome", ""))
 			extra.append(Operacoes.cria([LISTA], {"id": ids.novo("g"), "nome": nome if nome != "" else "Casa", "pai": "", "membros": [pid]}))
 		elif op.op == "apaga":
