@@ -28,6 +28,7 @@ var _construcoes: Dictionary = {}  # id -> Node3D
 var _folhas: Dictionary = {}  # id da abertura -> Node3D (com um pivô por folha)
 var _tokens: Dictionary = {}  # id do token -> TokenEmPe
 var _tochas: Array = []
+var _sombras := SombrasTochas.new()  ## quais tochas fazem sombra (as mais perto da câmera)
 var _luz_pintada := false
 var _ja_montou := false
 
@@ -61,6 +62,8 @@ var estado: EstadoMesa:
 
 
 func _ready() -> void:
+	_sombras.name = "SombrasTochas"
+	add_child(_sombras)
 	construir.call_deferred()  # espera os outros nós ligarem o sinal
 
 
@@ -111,6 +114,8 @@ func montar(receita_v2: Dictionary) -> void:
 	_folhas.clear()
 	_tokens.clear()
 	_tochas.clear()
+	_sombras.tochas = _tochas
+	_sombras.rever()
 
 	_aplicar_qualidade()
 	_mats = _criar_materiais(dados.get("materiais", {}))
@@ -382,6 +387,12 @@ func _aplicar_qualidade() -> void:
 			d.layers = OlhoVisao.CAMADA_LUZES  # as câmeras do olho não acendem o sol nem fazem a sombra dele
 			d.shadow_enabled = q.sombra_sol
 			d.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if q.divisoes_sol == 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	# tochas com sombra: só as mais perto, e o atlas tem vaga para todas (ver SombrasTochas)
+	_sombras.maximo = int(q.get("tochas_com_sombra", 0)) if bool(q.sombra_tochas) and not _luz_pintada else 0
+	_sombras.alcance_m = float(q.get("sombra_luz_longe_m", 25.0))
+	if vp:
+		SombrasTochas.preparar_atlas(vp, int(q.get("atlas_sombras", 2048)), maxi(_sombras.maximo, 1))
+	_sombras.rever()
 	var mundo := get_world_3d()
 	if mundo and mundo.environment:
 		mundo.environment.ssao_enabled = q.ssao
@@ -552,13 +563,13 @@ func _criar_luz(l: Dictionary) -> void:
 	t.light_color = Color.from_string(l.get("cor", "#ffad5c"), Color.ORANGE)
 	t.omni_range = float(l.get("alcance_m", 8.0))
 	t.energia_base = float(l.get("energia", 2.0))
-	t.shadow_enabled = ajustes().sombra_tochas
+	t.shadow_enabled = false  # quem liga é o SombrasTochas (só as mais perto da câmera)
 	var longe := float(ajustes().get("luz_longe_m", 0.0))
 	if longe > 0.0:  # de perto igual; de longe a tocha some aos poucos (cidade inteira na tela)
 		t.distance_fade_enabled = true
 		t.distance_fade_begin = longe
 		t.distance_fade_length = longe * 0.25
-		t.distance_fade_shadow = float(ajustes().get("sombra_luz_longe_m", longe))
+		t.distance_fade_shadow = longe
 	t.pintada = _luz_pintada
 	_raiz.add_child(t)
 	_tochas.append(t)

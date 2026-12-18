@@ -49,7 +49,9 @@ const NIVEIS := {
 		"passo_terreno": 1,
 		"regiao_lotes": 32.0,  # cidade: poucas tochas por região de 32 m (o limite é 16 luzes por malha)
 		"luz_longe_m": 45.0,  # tocha mais longe da câmera que isto se apaga devagar (não ilumina nem faz sombra)
-		"sombra_luz_longe_m": 25.0,  # sombra de tocha só até aqui (cada sombra de tocha = 6 passadas)
+		"sombra_luz_longe_m": 25.0,  # sombra de tocha só até aqui da câmera (cada sombra de tocha = 6 passadas)
+		"tochas_com_sombra": 4,  # no máximo tantas tochas com sombra (as mais perto; ver SombrasTochas)
+		"atlas_sombras": 2048,
 		"resolucao_olho": 256,
 		"estimar_fraca": true,
 		"meta": {"desenhos": 800, "triangulos": 500000, "vram_mb": 1024, "quadro_ms": 33.3},
@@ -71,6 +73,8 @@ const NIVEIS := {
 		"regiao_lotes": 16.0,
 		"luz_longe_m": 90.0,
 		"sombra_luz_longe_m": 45.0,
+		"tochas_com_sombra": 12,
+		"atlas_sombras": 4096,
 		"resolucao_olho": 384,
 		"estimar_fraca": false,
 		"meta": {"desenhos": 2000, "triangulos": 2000000, "vram_mb": 2048, "quadro_ms": 16.7},

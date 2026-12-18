@@ -74,7 +74,10 @@ func teste_nivel_liga_o_que_a_tabela_diz() -> void:
 	verdade(not tocha.shadow_enabled, "baixo: tocha sem sombra")
 	cm.trocar_nivel("alto")
 	tocha = cm.find_children("*", "Tocha", true, false)[0]
-	verdade(tocha.shadow_enabled, "alto: tocha com sombra")
+	var sombras: SombrasTochas = cm.get_node("SombrasTochas")
+	verdade(sombras.maximo > 0, "alto: tochas com sombra (as mais perto da câmera)")
+	sombras.aplicar(tocha.global_position)
+	verdade(tocha.shadow_enabled, "alto: a tocha perto da câmera faz sombra")
 	igual(cm.ajustes(), Qualidade.de("alto"))
 	cm.queue_free()
 
