@@ -13,7 +13,7 @@ const TECLAS := {
 	"construir": "Shift: 15°\nAlt: sem grade\nPageUp/Down: andar\nU: ver tudo · C: recorte\nEsc: cancela",
 	"terreno": "[ ]: tamanho do pincel\nCtrl+Z: desfaz a pincelada",
 	"grupos": "Clique: grupo de fora\nAlt+clique: a peça\nShift: soma à escolha\nArrastar: move\n[ ]: gira 15° (Shift 90°)\nCtrl+G agrupa\nCtrl+Shift+G desfaz\nCtrl+D duplica\nDelete apaga",
-	"decorar": "Navegador: escolhe o asset\nClique: coloca / escolhe\nShift: soma à escolha\nArrastar: move\nAlt: sem grade · Ctrl: meia\n[ ]: gira 15° (Shift 90°)\nAlt+roda: tamanho\nCtrl+D duplica\nDelete apaga\nEsc: para de colocar",
+	"decorar": "Navegador: escolhe o asset\nClique: coloca / escolhe\nShift: soma à escolha\nArrastar: move\nAlt: sem grade · Ctrl: meia\n[ ]: gira 15° (Shift 90°)\nAlt+roda: tamanho\nCtrl+D duplica\nDelete apaga\nEsc: para de colocar\n\nMateriais:\nClique pinta · arrastar\nShift: a casa toda\nAlt+clique: pega",
 	"jogar": "Clique: escolhe e anda\nN: novo token\nL: tocha\nF: a vista segue o token\nDelete: tira o token\nEsc: solta\nShift+clique: leva direto",
 }
 
@@ -79,7 +79,7 @@ func _refazer_botoes() -> void:
 					UI.titulo(_coluna, titulo_antes)
 			var modo: String = m[0]
 			var tecla := OS.get_keycode_string(m[2])
-			_botao(String(m[1]), tecla, "%s (%s)" % [m[1], tecla], grupo, modo, func(): editor.trocar_modo(modo))
+			_botao(String(m[1]), tecla, "%s (%s)" % [m[1], tecla] if tecla != "" else String(m[1]), grupo, modo, func(): editor.trocar_modo(modo))
 	var sep := HSeparator.new()
 	_coluna.add_child(sep)
 	_teclas = Label.new()

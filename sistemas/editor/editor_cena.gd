@@ -30,7 +30,7 @@ const MODOS := [
 	["telhado", "Telhado", KEY_Y, "construir", "Telhado"],
 	["terreno", "Terreno", KEY_F2, "terreno", ""],
 	["grupos", "Grupos", KEY_F3, "grupos", ""],
-	["objetos", "Objetos", KEY_F4, "decorar", "Decorar"],
+	["objetos", "Objetos", KEY_F4, "decorar", "Decorar"], ["materiais", "Materiais", KEY_NONE, "decorar", "Decorar"],
 	["jogar", "Jogar", KEY_T, "jogar", ""],
 ]
 ## Partes da receita que mudam o que barra movimento e visão (Bloqueios) e as caixas das casas (RaioCasas).
@@ -97,11 +97,11 @@ func _ready() -> void:
 	destaque.editor = self
 	add_child(destaque)
 	# ferramentas criadas aqui (a cena do editor pode ter sido regravada pelo Godot de cada máquina)
-	var objetos := FerramentaObjetos.new()
-	objetos.name = "Objetos"
-	objetos.editor = self
-	objetos.camera = camera
-	add_child(objetos)
+	for f: FerramentaBase in [FerramentaObjetos.new(), FerramentaMateriais.new()]:
+		f.name = "Objetos" if f is FerramentaObjetos else "Materiais"
+		f.editor = self
+		f.camera = camera
+		add_child(f)
 	if sala:
 		sala.recebeu.connect(_ao_receber)
 		sala.entrou.connect(_mandar_tudo)
@@ -738,7 +738,7 @@ func _ao_mudar(lote: Dictionary, sentido: int) -> void:
 	# o que barra (paredes, terreno, grupos escondidos) só muda com essas partes da receita: pôr tocha,
 	# objeto, token ou mudar material não refaz os bloqueios (na cidade de 33 casas eram ~160 ms)
 	var al := Historico.alcance(lote)
-	if al.tudo or al.secoes.any(func(x): return x in SECOES_QUE_BARRAM):
+	if al.tudo or (al.secoes.any(func(x): return x in SECOES_QUE_BARRAM) and not EdicaoMateriais.so_aparencia(lote.ops)):
 		_bloqueios = null
 		_raio_casas = null
 	sujo_mouse = true

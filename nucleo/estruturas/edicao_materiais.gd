@@ -88,7 +88,7 @@ static func renomear(dados: Dictionary, nome: String, novo: String) -> Dictionar
 
 ## Apaga o material se ninguém usa (senão devolve VAZIO).
 static func apagar(dados: Dictionary, nome: String) -> Dictionary:
-	if de(dados, nome).is_empty() or not usos(dados, nome).is_empty():
+	if de(dados, nome).is_empty() or em_uso(dados, nome):
 		return VAZIO
 	return {"ops": [Operacoes.muda(dados, ["materiais"], {nome: null})], "nome": "Apagar material"}
 
@@ -101,6 +101,80 @@ static func aplicar_em(dados: Dictionary, alvos: Array, nome: String) -> Diction
 		if typeof(item) == TYPE_DICTIONARY and item.get(a.chave) != nome:
 			ops.append(Operacoes.muda(dados, a.caminho, {a.chave: nome}))
 	return {"ops": ops, "nome": "Pintar %s" % nome} if not ops.is_empty() else VAZIO
+
+
+## Pinta o alvo do AlvoMaterial com o material "nome" (balde). toda_casa: tudo o que, na mesma casa, usa o
+## material do alvo (paredes, pisos, telhado) troca junto. junta: arrastar pintando vira um passo só.
+static func pintar(dados: Dictionary, alvo: Dictionary, nome: String, toda_casa := false, junta := "") -> Dictionary:
+	if alvo.is_empty() or nome == "" or (String(alvo.get("material", "")) == nome):
+		return VAZIO
+	var r: Dictionary
+	if toda_casa:
+		var cid := String(alvo.get("construcao", ""))
+		var velho := String(alvo.material)
+		var alvos := usos(dados, velho).filter(func(u): return u.caminho.size() > 1 and u.caminho[1] == cid)
+		if velho == Planta.PISO_PADRAO:  # andar sem piso_padrao: os cômodos sem registro usam o padrão
+			for c in dados.get("construcoes", []):
+				if String(c.get("id", "")) == cid:
+					for a in c.get("andares", []):
+						if not a.has("piso_padrao"):
+							alvos.append({"caminho": ["construcoes", cid, "andares", String(a.get("id", ""))], "chave": "piso_padrao"})
+		r = aplicar_em(dados, alvos, nome)
+	elif alvo.tipo == "piso":
+		r = EdicaoAndares.mudar_comodo(dados, alvo.andar, alvo.p, {"piso": nome})
+	else:
+		r = aplicar_em(dados, [{"caminho": alvo.caminho, "chave": alvo.chave}], nome)
+	if r.get("ops", []).is_empty():
+		return VAZIO
+	return {"ops": r.ops, "nome": "Pintar %s" % nome, "junta": junta}
+
+
+## O lote só troca aparência (nomes de material, biblioteca de materiais, registro de cômodo com piso)?
+## Então o que barra movimento e visão não muda (o EditorCena não refaz os Bloqueios).
+static func so_aparencia(ops: Array) -> bool:
+	for o in ops:
+		var cam: Array = o.get("alvo", o.get("lista", []))
+		if cam.is_empty():
+			return false
+		if cam[0] == "materiais":
+			continue
+		if cam[0] != "construcoes":
+			return false
+		if o.get("op") == "muda":
+			for k in o.get("para", {}):
+				if not k in CHAVES_USO:
+					return false
+		elif o.get("op") == "cria" and cam[-1] == "comodos":
+			for k in o.get("item", {}):
+				if not k in ["id", "ponto", "piso", "teto"]:
+					return false
+		else:
+			return false
+	return true
+
+
+## Alguém usa o material? (para quando a lista inteira não importa: para no primeiro uso)
+static func em_uso(dados: Dictionary, nome: String) -> bool:
+	for c in dados.get("construcoes", []):
+		if _usa(c, nome):
+			return true
+	return false
+
+
+static func _usa(v: Variant, nome: String) -> bool:
+	if typeof(v) == TYPE_DICTIONARY:
+		for k in v:
+			var x = v[k]
+			if typeof(x) == TYPE_STRING:
+				if x == nome and k in CHAVES_USO:
+					return true
+			elif typeof(x) in [TYPE_ARRAY, TYPE_DICTIONARY] and _usa(x, nome):
+				return true
+	elif typeof(v) == TYPE_ARRAY:
+		for x in v:
+			if typeof(x) in [TYPE_ARRAY, TYPE_DICTIONARY] and _usa(x, nome):
+				return true
+	return false
 
 
 ## Quem usa o material: [{caminho, chave}] (dentro das construções).

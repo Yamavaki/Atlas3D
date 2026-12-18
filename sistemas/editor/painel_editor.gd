@@ -31,6 +31,8 @@ var grupos: SecaoGrupos
 var token: SecaoToken
 var objeto: SecaoObjeto
 var objetos: FerramentaObjetos
+var materiais: FerramentaMateriais
+var secao_materiais: SecaoMateriais
 var navegador: NavegadorAssets
 var topo: BarraTopo
 var ferramentas: BarraFerramentas
@@ -44,6 +46,7 @@ func _ready() -> void:
 	ferr_terreno = _do_tipo(editor.ferramentas, "FerramentaTerreno") as FerramentaTerreno
 	desempenho = _do_tipo(get_parent().get_children(), "PainelDesempenho") as PainelDesempenho
 	objetos = _do_tipo(editor.ferramentas, "FerramentaObjetos") as FerramentaObjetos
+	materiais = _do_tipo(editor.ferramentas, "FerramentaMateriais") as FerramentaMateriais
 	# a coluna da direita primeiro (os campos dela vêm antes na árvore)
 	propriedades = Propriedades.new(self)
 	_por(propriedades)
@@ -56,7 +59,8 @@ func _ready() -> void:
 	grupos = SecaoGrupos.new(self)
 	token = SecaoToken.new(self)
 	objeto = SecaoObjeto.new(self)
-	for s: SecaoPainel in [casa, andar, parede, pecas, telhado, terreno, grupos, token, objeto]:
+	secao_materiais = SecaoMateriais.new(self)
+	for s: SecaoPainel in [casa, andar, parede, pecas, telhado, terreno, grupos, token, objeto, secao_materiais]:
 		propriedades.por(s)
 	topo = BarraTopo.new(self)
 	_por(topo)
@@ -81,6 +85,8 @@ func _ready() -> void:
 	if objetos:
 		objetos.selecao_mudou.connect(atualizar)
 		objetos.asset_mudou.connect(atualizar)
+	if materiais:
+		materiais.material_mudou.connect(atualizar)
 	_ao_mudar_receita()
 
 
