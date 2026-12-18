@@ -33,7 +33,8 @@ const LIMITE_PREVIA := 8000  ## casas visitadas pelo A* da prévia do mouse
 const MARCA_MOUSE := Color(1, 1, 1, 0.45)  ## casa debaixo do mouse (pintada na grade do chão)
 const MARCA_CAMINHO := Color(0.45, 1.0, 0.55, 0.22)  ## casas por onde o token passa
 const PREVIA_US := 8000.0  ## a prévia do caminho não leva mais que isso (sem resposta: não mostra caminho)
-const REGIAO_US := 4000.0  ## microssegundos por quadro para conhecer a região do token (_preparar_regiao)
+const REGIAO_US := 1500.0  ## microssegundos por quadro para conhecer a região do token (_preparar_regiao)
+const CLIQUE_US := 40000.0  ## o A* do clique não leva mais que isso (mapa grande, lugar sem caminho)
 const PREVIA_MS := 60  ## intervalo mínimo entre dois A* da prévia (mouse correndo pelo mapa não trava)
 var _ultima_previa_ms := -100000
 var _previa_pendente := false
@@ -71,11 +72,8 @@ func andar_ate(casa: Vector2i, cota := NAN) -> bool:
 		return false
 	if is_nan(cota):
 		cota = editor.altura_ativa()
-	# a região do token agora (o clique pode esperar um pouco): mirou num chão que não se alcança (o telhado
-	# visto de fora), vai para o chão dessa casa que se alcança
-	var tk0: Dictionary = editor.estado.tokens[escolhido]
-	var s := Caminho.superficies(editor.bloqueios(), editor.grade)
-	s.regiao(s.no_em(tk0.casa, float(tk0.cota), Caminho.ALCANCE))
+	# mirou num chão que não se alcança (o telhado visto de fora): vai para o chão dessa casa que se alcança
+	# (se a região do token já é conhecida; o clique nunca espera ela: num mapa grande seriam segundos)
 	if casa == _casa and is_equal_approx(cota, _cota):
 		_alvo_alcancavel()
 		cota = _cota
@@ -119,13 +117,10 @@ func levar_token(casa: Vector2i, cota: float) -> bool:
 
 ## limite: casas que o A* visita. A prévia do mouse usa LIMITE_PREVIA (lugar sem caminho, como o outro lado
 ## do rio, não trava a tela); o clique procura tudo.
-## limite_us: a prévia não espera mais que isso (sem a região conhecida, um lugar sem caminho faria o A*
-## andar o mapa inteiro). O clique primeiro termina a região do token: "sem caminho" sai na hora.
-func _achar(casa: Vector2i, cota: float, limite := 40000, limite_us := INF) -> Dictionary:
+## limite_us: quanto o A* pode levar (sem a região conhecida, um lugar sem caminho faria o A* andar o mapa
+## inteiro). Com a região conhecida, "sem caminho" sai na hora. O clique espera no máximo CLIQUE_US.
+func _achar(casa: Vector2i, cota: float, limite := 40000, limite_us := CLIQUE_US) -> Dictionary:
 	var tk: Dictionary = editor.estado.tokens[escolhido]
-	if limite_us == INF:
-		var s := Caminho.superficies(editor.bloqueios(), editor.grade)
-		s.regiao(s.no_em(tk.casa, float(tk.cota), Caminho.ALCANCE))
 	return Caminho.achar_andares(editor.bloqueios(), editor.grade, tk.casa, float(tk.cota), casa, cota, int(tk.tamanho), limite, limite_us)
 
 

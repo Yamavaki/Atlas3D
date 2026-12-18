@@ -151,29 +151,51 @@ static func lado_de(d: Vector3) -> int:
 func pontos_vistos(amostras := 64) -> PackedVector3Array:
 	var saida := PackedVector3Array()
 	for i in 6:
-		var img := _vps[i].get_texture().get_image()
-		if img == null or img.is_empty():
-			continue
-		img.convert(Image.FORMAT_RF)
-		var w := img.get_width()
-		var h := img.get_height()
-		var dados := img.get_data().to_float32_array()
-		var n := mini(amostras, w)
-		var base: Basis = Basis.looking_at(LADOS[i][0], LADOS[i][1])
-		for a in n:
-			var v := (a + 0.5) / n
-			var py := mini(int(v * h), h - 1)
-			for b in n:
-				var u := (b + 0.5) / n
-				var g := dados[py * w + mini(int(u * w), w - 1)]
-				if g >= 0.999 or g < BASE - 0.01:
-					continue  # céu (nada até o alcance) ou imagem vazia (sem placa de vídeo)
-				var dist := (g - BASE) / (1.0 - BASE) * alcance
-				var d := (base * Vector3(u * 2.0 - 1.0, 1.0 - v * 2.0, -1.0)).normalized()
-				saida.append(olho + d * dist)
-				if dist > 1.0:
-					saida.append(olho + d * (dist - 0.4))  # um pouco antes: superfície vista de raspão não fica com furos
+		saida.append_array(pontos_do_lado(i, amostras))
 	return saida
+
+
+## O mesmo de pontos_vistos, só de um lado do cubo (para espalhar a leitura por vários quadros).
+func pontos_do_lado(i: int, amostras := 64) -> PackedVector3Array:
+	var saida := PackedVector3Array()
+	var img := _vps[i].get_texture().get_image()
+	if img == null or img.is_empty():
+		return saida
+	# só n × n pontos interessam: diminui na placa de pixels antes de converter e ler (nativo, rápido)
+	var n := mini(amostras, img.get_width())
+	img.resize(n, n, Image.INTERPOLATE_NEAREST)
+	img.convert(Image.FORMAT_RF)
+	var dados := img.get_data().to_float32_array()
+	var dirs := _direcoes(i, n)
+	for k in dados.size():
+		var g := dados[k]
+		if g >= 0.999 or g < BASE - 0.01:
+			continue  # céu (nada até o alcance) ou imagem vazia (sem placa de vídeo)
+		var dist := (g - BASE) / (1.0 - BASE) * alcance
+		var d := dirs[k]
+		saida.append(olho + d * dist)
+		if dist > 1.0:
+			saida.append(olho + d * (dist - 0.4))  # um pouco antes: superfície vista de raspão não fica com furos
+	return saida
+
+
+var _dirs_cache := {}  ## "lado/n" -> direções (uma por pixel, já normalizadas)
+
+
+func _direcoes(i: int, n: int) -> PackedVector3Array:
+	var chave := "%d/%d" % [i, n]
+	if _dirs_cache.has(chave):
+		return _dirs_cache[chave]
+	var base: Basis = Basis.looking_at(LADOS[i][0], LADOS[i][1])
+	var dirs := PackedVector3Array()
+	dirs.resize(n * n)
+	for a in n:
+		var v := (a + 0.5) / n
+		for b in n:
+			var u := (b + 0.5) / n
+			dirs[a * n + b] = (base * Vector3(u * 2.0 - 1.0, 1.0 - v * 2.0, -1.0)).normalized()
+	_dirs_cache[chave] = dirs
+	return dirs
 
 
 ## Distância (m) guardada no lado i na direção d (lê a imagem da placa: só para testes e medidas).

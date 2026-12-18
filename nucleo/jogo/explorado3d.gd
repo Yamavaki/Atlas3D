@@ -56,9 +56,20 @@ func _indice(p: Vector3) -> int:
 ## Marca os pontos (mundo). Devolve quantos cubinhos eram novos.
 func marcar(pontos: PackedVector3Array) -> int:
 	var novos := 0
+	# o mesmo que _indice, por dentro do laço (chamar função por ponto custava a metade do tempo)
+	var ox := origem.x
+	var oy := origem.y
+	var oz := origem.z
+	var il := 1.0 / lado
+	var ily := 1.0 / lado_y
 	for p in pontos:
-		var n := _indice(p)
-		if n >= 0 and bytes[n] == 0:
+		var i := floori((p.x - ox) * il)
+		var j := floori((p.y - oy) * ily)
+		var k := floori((p.z - oz) * il)
+		if i < 0 or j < 0 or k < 0 or i >= nx or j >= ny or k >= nz:
+			continue
+		var n := (j * nz + k) * nx + i
+		if bytes[n] == 0:
 			bytes[n] = 255
 			novos += 1
 	if novos > 0:

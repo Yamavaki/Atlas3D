@@ -53,11 +53,16 @@ func imagem_coberto() -> Image:
 
 ## Troca o que está visível agora (e soma ao explorado).
 func ver(poligonos: Array) -> void:
-	visivel.fill(0)
+	# pinta faixas inteiras numa imagem (fill_rect é nativo): texel por texel levava ~7 ms por passo
+	var vis := Image.create_empty(largura, altura, false, Image.FORMAT_L8)
+	var expl := Image.create_from_data(largura, altura, false, Image.FORMAT_L8, explorado)
 	for poli in poligonos:
-		_preencher(poli, func(i: int, _p: Vector2) -> void:
-			visivel[i] = 255
-			explorado[i] = 255)
+		for f in _faixas(poli):
+			var r := Rect2i(f.y, f.x, f.z - f.y + 1, 1)
+			vis.fill_rect(r, Color.WHITE)
+			expl.fill_rect(r, Color.WHITE)
+	visivel = vis.get_data()
+	explorado = expl.get_data()
 
 
 ## Pinta uma camada de outro andar: vis = só o de agora; expl (o explorado daquele andar) soma.

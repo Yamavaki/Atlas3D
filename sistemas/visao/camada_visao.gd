@@ -26,11 +26,12 @@ var _luz_andar := NAN  ## andar (cota) da luz pintada que está na textura
 var _altura_vista := NAN
 ## O que já foi visto em 3D (parede de fora, telhado): marcado com os pontos que o olho enxergou.
 var explorado3d: Explorado3D
-const AMOSTRAS_OLHO := 64  ## direções por lado do cubo (64 × 64 × 6) lidas do olho para o explorado 3D
+const AMOSTRAS_OLHO := 48  ## direções por lado do cubo (48 × 48 × 6) lidas do olho para o explorado 3D
 var ms_explorar := 0.0  ## quanto custou ler o olho e marcar (medida)
 var _tex3d: ImageTexture3D
 var _versao3d := -1
 var _ler_olho_apos := -1  ## quadro depois do qual o desenho do olho está pronto para ler (-1: nada)
+var _lado_lendo := 0  ## lado do cubo do olho que o próximo quadro lê (_explorar_3d)
 var _explorados := {}  ## cota*10 -> explorado de cada andar (Image L8); o do andar do token fica na Nevoa
 var _andar_nevoa := 0
 var _bl: Bloqueios
@@ -227,6 +228,7 @@ func refazer() -> void:
 		olho.olhar(Vector3(centro.x, float(tk.cota) + Visao.OLHO, centro.y), _visao_m(quem))
 		olho.ligar_no(_mat)
 		_ler_olho_apos = Engine.get_frames_drawn()
+		_lado_lendo = 0
 		nevoa.ver([poligono_visao])
 		_subir("visivel", nevoa.imagem_visivel())
 		_subir("explorado", nevoa.imagem_explorado())
@@ -325,14 +327,20 @@ func _acertar_explorado3d(dados: Dictionary, cx: AABB) -> void:
 		_versao3d = -1
 
 
-## Um quadro depois do olhar: lê o que o olho enxergou e marca no explorado 3D (a textura só sobe se mudou).
+## Depois do olhar: lê o que o olho enxergou e marca no explorado 3D, um lado do cubo por quadro (seis
+## quadros; ler tudo de uma vez travava o andar). A textura sobe no fim, se mudou.
 func _explorar_3d() -> void:
-	_ler_olho_apos = -1
 	if explorado3d == null:
+		_ler_olho_apos = -1
 		return
 	var t0 := Time.get_ticks_usec()
-	explorado3d.marcar(olho.pontos_vistos(AMOSTRAS_OLHO))
+	explorado3d.marcar(olho.pontos_do_lado(_lado_lendo, AMOSTRAS_OLHO))
 	ms_explorar = (Time.get_ticks_usec() - t0) / 1000.0
+	_lado_lendo += 1
+	if _lado_lendo < 6:
+		return
+	_lado_lendo = 0
+	_ler_olho_apos = -1
 	if explorado3d.versao == _versao3d:
 		return
 	_versao3d = explorado3d.versao

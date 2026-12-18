@@ -10,7 +10,7 @@ extends RefCounted
 const ANEL := 48  ## raios do círculo do alcance (sem parede, o polígono é um círculo de 48 lados)
 const OLHO := 1.6  ## m: altura do olho acima do chão
 const ALVO := 1.0  ## m: do alvo atrás do morro, quanto precisa aparecer (meio corpo) para ser visto
-const PASSO_MORRO := 0.5  ## m entre amostras do relevo ao longo de um raio
+const PASSO_MORRO := 1.0  ## m entre amostras do relevo ao longo de um raio (o terreno tem um ponto por metro)
 const DESVIO := 0.0005  ## radianos: raio "raspando" cada ponta, para ver atrás do canto
 
 

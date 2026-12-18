@@ -128,11 +128,32 @@ func altura_em(p: Vector2) -> float:
 	var fx := q.x - i
 	var fz := q.y - j
 	# dois triângulos por quadrado (igual à malha): a diagonal vai de (i, j) a (i+1, j+1)
-	var h00 := ponto(i, j)
-	var h11 := ponto(i + 1, j + 1)
+	var h00: float
+	var h10: float
+	var h01: float
+	var h11: float
+	var bx := floori(float(i) / BLOCO)
+	var bz := floori(float(j) / BLOCO)
+	var li := i - bx * BLOCO
+	var lj := j - bz * BLOCO
+	if li < BLOCO - 1 and lj < BLOCO - 1:
+		# os 4 pontos no mesmo bloco (quase sempre): uma busca só no dicionário
+		var h: PackedFloat32Array = _alt.get(Vector2i(bx, bz), PackedFloat32Array())
+		if h.is_empty():
+			return 0.0
+		var k := lj * BLOCO + li
+		h00 = h[k]
+		h10 = h[k + 1]
+		h01 = h[k + BLOCO]
+		h11 = h[k + BLOCO + 1]
+	else:
+		h00 = ponto(i, j)
+		h10 = ponto(i + 1, j)
+		h01 = ponto(i, j + 1)
+		h11 = ponto(i + 1, j + 1)
 	if fx >= fz:
-		return h00 + (ponto(i + 1, j) - h00) * fx + (h11 - ponto(i + 1, j)) * fz
-	return h00 + (ponto(i, j + 1) - h00) * fz + (h11 - ponto(i, j + 1)) * fx
+		return h00 + (h10 - h00) * fx + (h11 - h10) * fz
+	return h00 + (h01 - h00) * fz + (h11 - h01) * fx
 
 
 ## Normal (para cima) no ponto p do mundo.
