@@ -403,6 +403,7 @@ static func _vidro(tinta: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color(tinta.r, tinta.g, tinta.b, 0.32)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.render_priority = Material.RENDER_PRIORITY_MIN  # antes do quadro da névoa (CamadaVisao): fica sob ela
 	m.roughness = 0.08
 	m.metallic_specular = 0.9
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED

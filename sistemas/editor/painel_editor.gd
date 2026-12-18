@@ -68,6 +68,7 @@ func _ready() -> void:
 	editor.modo_mudou.connect(func(_m): atualizar())
 	editor.visao_mudou.connect(atualizar)
 	editor.andar_mudou.connect(_ao_mudar_receita)
+	editor.casa_do_mouse_mudou.connect(func(): status.atualizar(_contagem))  # o rodapé diz o andar da casa
 	editor.pedir_arquivo.connect(escolher_arquivo)
 	_ao_mudar_receita()
 

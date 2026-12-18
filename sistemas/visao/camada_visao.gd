@@ -51,7 +51,9 @@ func _ready() -> void:
 	_quadro.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mat = ShaderMaterial.new()
 	_mat.shader = preload("res://sistemas/visao/nevoa_tela.gdshader")
-	_mat.render_priority = Material.RENDER_PRIORITY_MIN  # antes dos outros transparentes: prévias e vidros ficam por cima
+	# depois do vidro (que fica na prioridade mínima: a névoa escurece o vidro de casa não vista) e antes das
+	# prévias, do fantasma e dos destaques (ficam por cima da névoa)
+	_mat.render_priority = Material.RENDER_PRIORITY_MIN + 1
 	_quadro.material_override = _mat
 	_quadro.visible = false
 	_quadro.layers = OlhoVisao.CAMADA_TELA  # só a câmera do jogo (as do olho não desenham a névoa)

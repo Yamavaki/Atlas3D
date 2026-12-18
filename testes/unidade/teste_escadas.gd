@@ -391,3 +391,40 @@ func teste_nevoa_entre_andares_pelo_vao() -> void:
 	verdade(not _em_algum(cima, Vector2(8, 2)), "não vê o quarto fechado de cima")
 	# no chão (andar mais baixo) não há nada embaixo
 	verdade(Visao.entre_andares(b, o2, 0.0, 24.0, vis2, [-3.0]).get(-3.0, []).is_empty(), "chão não tem vão")
+
+
+## Pedido do Gustavo (18/12): casas em alturas diferentes. No Jogar cada casa tem o seu andar à vista (como
+## no BG3): o mouse numa casa mais baixa mostra o térreo DELA; PageUp/PageDown sobe e desce só nela.
+func teste_andar_visto_por_casa() -> void:
+	var s: Dictionary = Sobrado.montar()
+	var arq := "user://teste_andar_por_casa.json"
+	Receita.gravar(arq, s.dados)
+	var cena: Node = load("res://cenas/editor_paredes.tscn").instantiate()
+	var ed: EditorCena = cena.get_node("Editor")
+	var cm: ConstrutorMapa = cena.get_node("Construtor")
+	ed.arquivo = arq
+	arvore.root.add_child(cena)
+	ed.abrir()
+	await arvore.process_frame
+	var alta := String(ed.dados.construcoes[0].id)
+	var base := Construcoes.base(ed.dados.construcoes[0])
+	verdade(ed.aplicar(Grupos.duplicar(ed.dados, [alta], Vector3(40, -1.4, 0))), "cópia 40 m ao lado, 1,4 m mais baixa")
+	var baixa := String(ed.dados.construcoes.back().id)
+	var y := base - 1.4
+	ed.trocar_modo("jogar")
+	ed.mouse_na_casa(baixa)
+	perto(float(cm.cortes.get(baixa, NAN)), y, 1e-3, "mouse na casa baixa: o térreo dela")
+	verdade(not cm.cortes.has(alta), "a outra fica inteira")
+	verdade(ed.trocar_andar(1), "PageUp na casa do mouse")
+	perto(float(cm.cortes.get(baixa, NAN)), y + 3.0, 1e-3, "andar de cima da casa baixa")
+	verdade(ed.andar_visto_texto().contains("andar 2 de 2"), "rodapé: %s" % ed.andar_visto_texto())
+	ed.trocar_andar(1)
+	verdade(not cm.cortes.has(baixa), "acima do último: casa inteira")
+	ed.mouse_na_casa(alta)
+	perto(float(cm.cortes.get(alta, NAN)), base, 1e-3, "mouse na outra: o térreo dela (não o andar visto da baixa)")
+	ed.mouse_na_casa(baixa)
+	verdade(not cm.cortes.has(baixa), "a casa baixa lembra a escolha (inteira)")
+	ed.trocar_andar(-1)
+	ed.trocar_andar(-1)
+	perto(float(cm.cortes.get(baixa, NAN)), y, 1e-3, "PageDown volta ao térreo dela")
+	cena.queue_free()

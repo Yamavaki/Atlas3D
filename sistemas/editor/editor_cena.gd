@@ -215,6 +215,8 @@ func altura_ativa() -> float:
 func trocar_andar(passo: int) -> bool:
 	if historico == null or andar.is_empty():
 		return false
+	if modo == "jogar" and trocar_andar_da_casa(passo):
+		return true
 	# no Jogar o token escolhido continua escolhido (pedido do Gustavo): PageUp para ver o andar de cima e
 	# clicar lá. A vista fica no andar escolhido até o token andar de novo.
 	vista_manual = modo == "jogar"
@@ -463,35 +465,105 @@ func _atualizar_corte() -> void:
 			# em cima do telhado: a casa aparece inteira (com o telhado)
 			if cid != "" and not bloqueios().no_telhado(p, float(tk.cota)):
 				novos[cid] = float(tk.cota)
-		elif modo == "jogar":
-			# mestre no Jogar (ou PageUp/PageDown com token): só a casa debaixo do mouse é cortada, no andar
-			# que se vê; com o mouse fora, todas aparecem inteiras (com telhado)
-			# no "andar" do telhado nada corta: o telhado e quem está nele aparecem
-			if _casa_do_mouse != "" and not ver_tudo and not vendo_telhado:
-				novos[_casa_do_mouse] = _cota_na_casa(_casa_do_mouse, _altura)
+		elif modo == "jogar" and not ver_tudo:
+			# mestre no Jogar (ou PageUp/PageDown com token): cada casa no andar dela (andar_visto), como no
+			# BG3: a do token (vista escolhida à mão) e a debaixo do mouse; as outras aparecem inteiras
+			for cid in [casa_do_token_seguido(), _casa_do_mouse]:
+				if cid != "" and not novos.has(cid):
+					var y := cota_vista(cid)
+					if is_finite(y):
+						novos[cid] = y
 		elif andar.size() >= 4 and not ver_tudo:  # no "andar" do telhado o corte fica no topo: ele aparece
 			novos[String(andar[1])] = _altura
 	construtor.corte_m = INF
 	construtor.cortes = novos
 
 
-## O andar da casa "cid" que se vê na altura "altura" (mundo): o mais alto que não passa dela; abaixo de
-## todos, o de baixo. Cada casa tem a sua base (no relevo uma fica a -0,8 m, outra a 1,1 m): cortar todas na
-## mesma altura do mundo sumia com a casa mais alta inteira (só sobrava a fundação).
-func _cota_na_casa(cid: String, altura: float) -> float:
-	var melhor := NAN
-	var mais_baixa := INF
+## No Jogar, o andar que se vê em cada casa: {id da casa: índice do andar (0 = o mais baixo)}; o índice
+## igual ao número de andares = casa inteira (com telhado). Casa sem escolha: o térreo. Cada casa tem o seu
+## (casas em alturas diferentes não dependem de um andar do mundo). Não vai na receita.
+var andar_visto := {}
+
+
+## Cotas (mundo) dos andares da casa cid, de baixo para cima.
+func cotas_da_casa(cid: String) -> Array:
+	var cotas: Array = []
 	for c in dados.get("construcoes", []):
-		if String(c.get("id", "")) != cid:
-			continue
-		for a in c.get("andares", []):
-			var y := Construcoes.cota_mundo(c, a)
-			mais_baixa = minf(mais_baixa, y)
-			if y <= altura + 0.5 and (is_nan(melhor) or y > melhor):
-				melhor = y
-	if is_nan(melhor):
-		return altura if mais_baixa == INF else mais_baixa
-	return melhor
+		if String(c.get("id", "")) == cid:
+			for a in c.get("andares", []):
+				cotas.append(Construcoes.cota_mundo(c, a))
+			break
+	cotas.sort()
+	return cotas
+
+
+## Cota (mundo) do andar que se vê na casa cid no Jogar; INF = a casa inteira (nada corta).
+func cota_vista(cid: String) -> float:
+	var cotas := cotas_da_casa(cid)
+	if cotas.is_empty():
+		return INF
+	var i := int(andar_visto.get(cid, 0))
+	return INF if i >= cotas.size() else float(cotas[clampi(i, 0, cotas.size() - 1)])
+
+
+## A casa onde está o token seguido ("" = nenhum ou fora de casa).
+func casa_do_token_seguido() -> String:
+	if ver_como == "" or estado == null or not estado.tokens.has(ver_como):
+		return ""
+	var tk: Dictionary = estado.tokens[ver_como]
+	return EdicaoAndares.construcao_em(dados, grade.centro(tk.casa, int(tk.tamanho)))
+
+
+## PageUp/PageDown no Jogar: sobe ou desce o andar visto da casa do token seguido ou, sem ele, da casa
+## debaixo do mouse. Acima do último andar a casa fica inteira (telhado). false = nenhuma casa à vista.
+func trocar_andar_da_casa(passo: int) -> bool:
+	var cid := casa_do_token_seguido()
+	if cid == "":
+		cid = _casa_do_mouse
+	if cid == "":
+		return false
+	var n := cotas_da_casa(cid).size()
+	var atual := int(andar_visto.get(cid, 0))
+	if cid == casa_do_token_seguido() and not vista_manual:
+		atual = _indice_da_cota(cid, float(estado.tokens[ver_como].cota))  # começa do andar do token
+	andar_visto[cid] = clampi(atual + passo, 0, n)
+	vista_manual = cid == casa_do_token_seguido()
+	# a grade, o plano do mouse e a câmera vão para o andar visto dessa casa
+	var y := cota_vista(cid)
+	_altura = y if is_finite(y) else float(cotas_da_casa(cid).back()) + 3.0
+	if camera:
+		camera.mudar_altura(_altura)
+	_atualizar_corte()
+	andar_mudou.emit()
+	return true
+
+
+func _indice_da_cota(cid: String, cota: float) -> int:
+	var cotas := cotas_da_casa(cid)
+	var i := 0
+	for k in cotas.size():
+		if float(cotas[k]) <= cota + 0.15:  # no meio da escada: o andar de baixo (o que se vê)
+			i = k
+	return i
+
+
+## "Casa: andar 2 de 3" da casa do token seguido ou debaixo do mouse ("" = nenhuma).
+func andar_visto_texto() -> String:
+	var cid := casa_do_token_seguido() if vista_manual else ""
+	if cid == "":
+		cid = _casa_do_mouse
+	if cid == "":
+		return ""
+	var n := cotas_da_casa(cid).size()
+	var i := int(andar_visto.get(cid, 0))
+	return "%s: %s" % [nome_de(cid), "inteira" if i >= n else "andar %d de %d" % [i + 1, n]]
+
+
+func nome_de(cid: String) -> String:
+	for c in dados.get("construcoes", []):
+		if String(c.get("id", "")) == cid:
+			return String(c.get("nome", cid))
+	return cid
 
 
 var _casa_do_mouse := ""

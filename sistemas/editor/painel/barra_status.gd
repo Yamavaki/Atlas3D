@@ -44,6 +44,9 @@ func atualizar(contagem: String) -> void:
 	_medida.text = editor.medida()
 	var partes: Array = []
 	if editor.modo == "jogar":
+		var andar_visto := editor.andar_visto_texto()
+		if andar_visto != "":
+			partes.append(andar_visto + " (PgUp/PgDn)")
 		partes.append("vista: " + ("mestre" if editor.ver_como == "" else "token"))
 	elif contagem != "":
 		partes.append(contagem)
