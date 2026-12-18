@@ -22,7 +22,7 @@ static var _mat_vidro: StandardMaterial3D
 const SOBRA := 0.6
 
 
-static func construir(c: Dictionary, mats: Dictionary, pedaco_m: float, mat_padrao: Material = null, faixas_telhado := Telhado.FAIXAS, recorte: RecorteParedes = null) -> Dictionary:
+static func construir(c: Dictionary, mats: Dictionary, pedaco_m: float, mat_padrao: Material = null, faixas_telhado := Telhado.FAIXAS, recorte: RecorteParedes = null, passos_curva := Arco.PASSOS_QUARTO) -> Dictionary:
 	_reg = recorte
 	_indice = 0
 	var raiz := Node3D.new()
@@ -33,7 +33,9 @@ static func construir(c: Dictionary, mats: Dictionary, pedaco_m: float, mat_padr
 	var pecas := 0
 	var folhas := {}
 	var cotas: Array = c.get("andares", []).map(func(x): return float(x.get("cota_m", 0)))
-	for a in c.get("andares", []):
+	for a_receita in c.get("andares", []):
+		# parede curva: pedacinhos retos na resolução do nível gráfico
+		var a := Planta.expandir(a_receita, passos_curva, INF)
 		var no_andar := Node3D.new()
 		no_andar.name = "Andar_%s" % a.get("id", "?")
 		no_andar.position.y = float(a.get("cota_m", 0))

@@ -168,7 +168,7 @@ func caixa_construcoes() -> AABB:
 
 
 func _montar_construcao(c: Dictionary) -> int:
-	var r := MalhaEstrutura.construir(c, _mats, pedaco_m, _material_padrao(), int(ajustes().get("faixas_telhado", Telhado.FAIXAS)), recorte)
+	var r := MalhaEstrutura.construir(c, _mats, pedaco_m, _material_padrao(), int(ajustes().get("faixas_telhado", Telhado.FAIXAS)), recorte, int(ajustes().get("passos_curva", Arco.PASSOS_QUARTO)))
 	_raiz.add_child(r.no)
 	_construcoes[String(c.get("id", ""))] = r.no
 	_aplicar_corte(r.no)

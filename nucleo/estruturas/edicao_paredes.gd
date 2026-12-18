@@ -11,7 +11,7 @@ extends RefCounted
 const TOL := 0.005  ## 5 mm: abaixo disto dois pontos são o mesmo
 const PASSO := 0.0001  ## coordenadas gravadas com 0,1 mm
 const PADRAO := {"espessura_m": 0.2, "perfil": "cheia", "material_a": "parede", "material_b": "parede"}
-const CAMPOS_PAREDE := ["espessura_m", "perfil", "material_a", "material_b", "altura_m"]
+const CAMPOS_PAREDE := ["espessura_m", "perfil", "material_a", "material_b", "altura_m", "curva_m"]
 
 
 # ------------------------------------------------------------------ entrada
@@ -118,7 +118,7 @@ static func lugar_da_abertura(andar_d: Dictionary, id_trecho: String, d: float, 
 	if t.is_empty():
 		return -1.0
 	var nos := Planta.pontos(andar_d)
-	var comp: float = nos[String(t.de)].distance_to(nos[String(t.para)])
+	var comp := Arco.comprimento(nos[String(t.de)], nos[String(t.para)], float(t.get("curva_m", 0.0)))  # na curva, pelo arco
 	var meia := larg * 0.5
 	var ini := meia + FOLGA_PONTA + float(t.get("espessura_m", 0.2)) * 0.5
 	if comp - 2.0 * ini < -1e-6:

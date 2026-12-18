@@ -277,6 +277,7 @@ func _escadas(c: Dictionary, a: Dictionary, xf: Transform2D, base_y: float) -> v
 
 
 func _andar(a: Dictionary, xf: Transform2D, cota: float, portas_abertas: Dictionary) -> void:
+	a = Planta.expandir(a)  # parede curva: os pedacinhos retos (iguais em todo nível gráfico)
 	var nos := Planta.pontos(a)
 	var pe := float(a.get("pe_direito_m", EdicaoAndares.PE_DIREITO))
 	var por_trecho := {}
