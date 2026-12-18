@@ -672,6 +672,21 @@ func _trocar_porta(id: String) -> void:
 	_bloqueios = novo
 
 
+## Objetos mudaram: troca só as bordas dos que barram (armário, estante) nos Bloqueios e na grade de
+## superfícies (na cidade, remontar tudo levava ~160 ms por objeto movido).
+func _trocar_objetos() -> void:
+	if _bloqueios == null:
+		return
+	for f in ferramentas:
+		if is_instance_valid(f):
+			f.esperar_contas()
+	var novo := _bloqueios.com_objetos(dados)
+	var caixa: Rect2 = novo.get_meta("caixa_mudou")
+	if caixa.has_area():  # nada barrava antes nem agora (tapete, cadeira): fica o que estava
+		Caminho.trocar_bloqueios(_bloqueios, novo, caixa)
+		_bloqueios = novo
+
+
 func trocar_modo(novo: String) -> void:
 	if novo == modo or not MODOS.any(func(m): return m[0] == novo):
 		return
@@ -742,6 +757,8 @@ func _ao_mudar(lote: Dictionary, sentido: int) -> void:
 	if al.tudo or (al.secoes.any(func(x): return x in SECOES_QUE_BARRAM) and not EdicaoMateriais.so_aparencia(lote.ops)):
 		_bloqueios = null
 		_raio_casas = null
+	elif "objetos" in al.secoes:
+		_trocar_objetos()
 	sujo_mouse = true
 	if construtor:
 		construtor.atualizar(lote, sentido)

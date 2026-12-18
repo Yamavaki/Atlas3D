@@ -12,7 +12,8 @@ const MOV := 1
 const VISAO := 2
 const LUZ := 4
 const TUDO := MOV | VISAO | LUZ
-const POR_TIPO := {"parede": TUDO, "porta_fechada": TUDO, "janela": MOV, "porta_aberta": 0, "vao": 0, "guarda_corpo": MOV, "pilar": TUDO, "escada": MOV}
+const POR_TIPO := {"parede": TUDO, "porta_fechada": TUDO, "janela": MOV, "porta_aberta": 0, "vao": 0, "guarda_corpo": MOV, "pilar": TUDO, "escada": MOV,
+	"objeto": MOV, "objeto_tapa": MOV | VISAO, "nada": 0}
 ## Perfis de parede baixa: barram o movimento, não a visão nem a luz.
 const PERFIL_BAIXO := {"guarda_corpo": "guarda_corpo", "ameia": "guarda_corpo", "meia": "guarda_corpo", "balaustrada": "guarda_corpo"}
 const ALTURA_TAPA := 1.6  ## parede de perfil baixo mais alta que isto (muralha com ameias) tapa a visão
@@ -29,6 +30,7 @@ var segmentos: Array = []
 ## em ordem de preferência (reto, depois pelos lados): a escada que termina numa parede sai de lado.
 var ligacoes: Array = []
 var _baldes := {}
+var _baldes_meus = null  ## com_objetos: baldes já copiados desta cópia (null = todos são dela)
 ## Pisos dos andares de cima: cota -> [{caixa: Rect2, poli, furos: Array, construcao (id)}] (mundo). Andar mais baixo de
 ## cada construção é chão: anda-se em qualquer lugar (dentro e fora da casa).
 var _pisos := {}
@@ -109,7 +111,75 @@ static func da_receita(dados: Dictionary, portas_abertas := {}) -> Bloqueios:
 			bl.telhados.append({"inv": xf.affine_inverse(), "y": base, "caixa": caixa, "pecas": pecas, "pegadas": pegadas,
 				"construcao": String(c.get("id", "")), "base": Telhado.base_min(t),
 				"chamines": Telhado.chamines(t, pecas).map(func(ch): return xf * PackedVector2Array(ch.poli))})
+	bl._objetos(dados, escondidas)
 	return bl
+
+
+# ------------------------------------------------------------------ objetos (Etapa 8, A4)
+## Objetos que barram (armário, estante, barril grande: Catalogo.hitbox_tipo "barra") viram as 4 bordas da
+## pegada (caixa do catálogo girada), tipo "objeto" (só movimento) ou "objeto_tapa" (tapa a visão também).
+## Da altura em que o objeto está até o topo dele. Os que sobem (mesa, cadeira) e os rasteiros não barram.
+func _objetos(dados: Dictionary, escondidas: Dictionary) -> void:
+	var cat := Catalogo.padrao()
+	for o in dados.get("objetos", []):
+		var id := String(o.get("id", ""))
+		if escondidas.has(id):
+			continue
+		var e := cat.de(Catalogo.asset_de(o))
+		if Catalogo.hitbox_tipo(e, o) != "barra":
+			continue
+		var h: Dictionary = o.get("hitbox", {}) if typeof(o.get("hitbox")) == TYPE_DICTIONARY else {}
+		var tapa := bool(h.get("tapa_visao", e.get("hitbox", {}).get("tapa_visao", false)))
+		var tam := Catalogo.tamanho(e, o)
+		var pos: Array = o.get("pos", [0, 0, 0])
+		var c := Vector2(float(pos[0]), float(pos[2]))
+		var y := float(pos[1])
+		var giro := -deg_to_rad(float(o.get("giro", 0.0)))  # Basis(UP, giro) no plano x-z
+		var P: Array = []
+		for q in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			P.append(c + (q * Vector2(tam.x, tam.z) * 0.5).rotated(giro))
+		_altura = Vector2(y, y + tam.y)
+		for i in 4:
+			_poe(P[i], P[(i + 1) % 4], "objeto_tapa" if tapa else "objeto", id, y)
+			segmentos[-1]["objeto"] = true
+
+
+## Cópia com os objetos da receita no lugar dos de antes (mover ou pôr um armário numa cidade inteira sem
+## remontar as casas). Divide o resto com esta (as listas dos baldes tocados são copiadas antes de mudar):
+## esta não muda. A caixa (mundo) do que mudou fica em meta "caixa_mudou" (vazia se nada barrava).
+func com_objetos(dados: Dictionary) -> Bloqueios:
+	var bl := Bloqueios.new()
+	for campo in ["ligacoes", "_pisos", "_chao", "_exata", "_vazios", "telhados", "terreno", "area_terreno"]:
+		bl.set(campo, get(campo))
+	bl.segmentos = segmentos.duplicate()
+	bl._baldes = _baldes.duplicate()
+	bl._baldes_meus = {}
+	var velhos := {}  ## chave da borda -> borda (as que não voltarem iguais mudaram)
+	for i in bl.segmentos.size():
+		var s: Dictionary = bl.segmentos[i]
+		if s.has("objeto"):
+			bl.segmentos[i] = {"a": s.a, "b": s.b, "tipo": "nada", "id": "", "bloqueia": 0, "cota": s.cota, "y0": 0.0, "y1": 0.0, "so_3d": true}
+			velhos[_chave_borda(s)] = s
+	var antes := bl.segmentos.size()
+	bl._objetos(dados, Grupos.escondidas(dados))
+	var caixa := Rect2(Vector2.INF, Vector2.ZERO)
+	for i in range(antes, bl.segmentos.size()):
+		var s: Dictionary = bl.segmentos[i]
+		if not velhos.erase(_chave_borda(s)):
+			caixa = _juntar(caixa, s.a, s.b)
+	for s in velhos.values():
+		caixa = _juntar(caixa, s.a, s.b)
+	bl.set_meta("caixa_mudou", Rect2() if caixa.position.x == INF else caixa.grow(0.5))
+	return bl
+
+
+static func _chave_borda(s: Dictionary) -> String:
+	return "%s|%s|%s|%s|%s|%s" % [s.a, s.b, s.tipo, s.cota, s.y0, s.y1]
+
+
+static func _juntar(caixa: Rect2, a: Vector2, b: Vector2) -> Rect2:
+	var r := Rect2(a, Vector2.ZERO).expand(b)
+	return r if caixa.position.x == INF else caixa.merge(r)
 
 
 ## Cópia com a porta aberta ou fechada, sem remontar a receita (abrir porta no jogo de uma cidade inteira).
@@ -499,6 +569,10 @@ func _poe(a: Vector2, b: Vector2, tipo: String, id: String, cota: float, so_3d :
 	for k in _baldes_de(a, b):
 		if not _baldes.has(k):
 			_baldes[k] = []
+		elif _baldes_meus != null and not _baldes_meus.has(k):
+			_baldes[k] = (_baldes[k] as Array).duplicate()  # a lista é dividida com os Bloqueios de antes
+		if _baldes_meus != null:
+			_baldes_meus[k] = true
 		_baldes[k].append(i)
 
 
