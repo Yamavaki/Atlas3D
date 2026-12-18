@@ -232,6 +232,18 @@ func teste_token_sobe_pelo_modo_jogar() -> void:
 	var tri := GradeVisivel.triangulos_dos_furos(ed.bloqueios(), 3.0)
 	verdade(tri.size() >= 3 and tri.size() % 3 == 0, "vão da escada vira triângulos sem grade (%d pontas)" % tri.size())
 	igual(GradeVisivel.triangulos_dos_furos(ed.bloqueios(), 0.0).size(), 0, "térreo: grade inteira")
+	# prévia: cópia transparente do token no fim do caminho, na altura de lá (andar de cima)
+	var prev := Caminho.achar_andares(ed.bloqueios(), ed.grade, Vector2i(3, 6), 0.0, Vector2i(3, 1), 3.0)
+	fj.caminho.assign(prev.casas)
+	fj.cotas.assign(prev.cotas)
+	fj._refazer_previa()
+	verdade(fj.fantasma != null and fj.fantasma.visible, "cópia transparente do token no destino")
+	if fj.fantasma:
+		perto(fj.fantasma.global_position.y, 3.0, 0.01, "na altura do andar de cima")
+	fj.caminho = []
+	fj.cotas = []
+	fj._refazer_previa()
+	verdade(fj.fantasma == null or not fj.fantasma.visible, "sem caminho: some")
 	verdade(fj.andar_ate(Vector2i(3, 1), 3.0), "anda até o mezanino")
 	perto(float(ed.estado.tokens[id].cota), 3.0, 1e-6, "subiu")
 	perto(ed.altura_ativa(), 3.0, 1e-6, "a vista foi para o andar de cima junto")

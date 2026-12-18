@@ -9,6 +9,8 @@ extends Node3D
 @export var raio_base_m := 0.6
 @export var cor_base := Color(0.12, 0.11, 0.1)
 @export var cor_peao := Color(0.75, 0.62, 0.38)  ## token sem imagem vira um peão desta cor
+@export var fantasma := false  ## cópia transparente (prévia de onde o token vai parar): sem sombra
+const ALFA_FANTASMA := 0.45
 
 var figura: Sprite3D
 
@@ -25,8 +27,11 @@ func _ready() -> void:
 	var mb := StandardMaterial3D.new()
 	mb.albedo_color = cor_base
 	mb.roughness = 0.6
+	_transparente(mb)
 	base.material_override = mb
 	base.position.y = 0.025
+	if fantasma:
+		base.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(base)
 
 	if imagem == null:
@@ -40,7 +45,10 @@ func _ready() -> void:
 	figura.shaded = true
 	figura.double_sided = true
 	figura.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	figura.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	figura.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if fantasma else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if fantasma:
+		figura.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+		figura.modulate.a = ALFA_FANTASMA
 	figura.position.y = 0.05 + altura_m * 0.5
 	add_child(figura)
 
@@ -58,6 +66,17 @@ func _peao() -> void:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = cor_peao
 	m.roughness = 0.7
+	_transparente(m)
 	mi.material_override = m
 	mi.position.y = 0.05 + cap.height * 0.5
+	if fantasma:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+
+
+func _transparente(m: StandardMaterial3D) -> void:
+	if not fantasma:
+		return
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color.a = ALFA_FANTASMA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

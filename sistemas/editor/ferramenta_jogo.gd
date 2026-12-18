@@ -322,18 +322,22 @@ func _ao_clicar() -> void:
 # ------------------------------------------------------------------ prévia (desenhada no mundo, convertida para a construção)
 func _refazer_previa() -> void:
 	if not _comecar_previa():
+		_mostrar_fantasma(false)
 		return
 	var g := editor.grade
 	var lado := g.lado_m
+	var com_fantasma := false
 	if _tem_casa and _porta.is_empty():
-		_casa_contorno(_casa, 1, Color(1, 1, 1, 0.5))
+		_casa_contorno(_casa, 1, Color(1, 1, 1, 0.5), _cota)
 	if escolhido != "" and editor.estado.tokens.has(escolhido):
 		var tk: Dictionary = editor.estado.tokens[escolhido]
-		_casa_contorno(tk.casa, int(tk.tamanho), CORES.angulo)
+		_casa_contorno(tk.casa, int(tk.tamanho), CORES.angulo, float(tk.cota))
 		if caminho.size() >= 2:
+			# o caminho na altura de cada casa (telhado, degraus), não no piso do andar que se vê
 			var meio := Vector2.ONE * lado * (int(tk.tamanho) - 1) * 0.5
 			for i in range(1, caminho.size()):
-				_linha(_local_de_mundo(g.centro(caminho[i - 1]) + meio), _local_de_mundo(g.centro(caminho[i]) + meio), CORES.ok)
+				_linha_y(_local_de_mundo(g.centro(caminho[i - 1]) + meio), _local_de_mundo(g.centro(caminho[i]) + meio), _cota_i(i - 1), _cota_i(i), CORES.ok)
+			_casa_contorno(caminho[-1], int(tk.tamanho), CORES.ok, _cota_i(caminho.size() - 1))
 			var n := Caminho.casas_andares(g, {"casas": caminho, "cotas": cotas})
 			medida = "%d casas · %s m" % [n, _num(n * lado)]
 			if _escada != "":
@@ -342,23 +346,63 @@ func _refazer_previa() -> void:
 				medida += " · no telhado"
 			elif float(cotas[-1]) != editor.bloqueios().andar_de(float(cotas[-1])):
 				medida += " · para no degrau"
-			_rotular(_local_de_mundo(g.centro(caminho[-1]) + meio), medida)
+			var fim := g.centro(caminho[-1], int(tk.tamanho))
+			_rotular(_local_de_mundo(fim), medida, _cota_i(caminho.size() - 1) + 1.6)
+			# cópia transparente do token onde ele vai parar
+			_por_fantasma(Vector3(fim.x, _cota_i(caminho.size() - 1), fim.y))
+			com_fantasma = true
 		elif _tem_casa and _casa != tk.casa and _porta.is_empty() and editor.estado.token_na_casa(g, _casa, _cota) == "":
 			var c := _local_de_mundo(g.centro(_casa))
 			var r := lado * 0.3
-			_linha(c + Vector2(-r, -r), c + Vector2(r, r), CORES.nao)
-			_linha(c + Vector2(-r, r), c + Vector2(r, -r), CORES.nao)
+			var y := _cota if not is_nan(_cota) else editor.altura_ativa()
+			_linha_y(c + Vector2(-r, -r), c + Vector2(r, r), y, y, CORES.nao)
+			_linha_y(c + Vector2(-r, r), c + Vector2(r, -r), y, y, CORES.nao)
 			medida = "Sem caminho até aqui"
+	_mostrar_fantasma(com_fantasma)
 	if not _porta.is_empty():
 		_marcar_abertura(_andar(), String(_porta.trecho), float(_porta.d), _largura_da(_andar(), String(_porta.id)), CORES.trecho)
 	_fechar_previa()
 
 
-func _casa_contorno(casa: Vector2i, tamanho: int, cor: Color) -> void:
+func _cota_i(i: int) -> float:
+	return float(cotas[i]) if i < cotas.size() else editor.altura_ativa()
+
+
+## Cópia transparente do token escolhido no fim do caminho (a mesma imagem; funciona em qualquer nível).
+var fantasma: TokenEmPe
+
+
+func _por_fantasma(p: Vector3) -> void:
+	var orig: TokenEmPe = editor.construtor.token_no(escolhido) as TokenEmPe if editor.construtor else null
+	var img: Texture2D = orig.imagem if orig else null
+	if fantasma == null or fantasma.imagem != img or String(fantasma.get_meta("de", "")) != escolhido:
+		if fantasma:
+			fantasma.queue_free()
+		fantasma = TokenEmPe.new()
+		fantasma.name = "Fantasma"
+		fantasma.fantasma = true
+		fantasma.imagem = img
+		if orig:
+			fantasma.altura_m = orig.altura_m
+			fantasma.raio_base_m = orig.raio_base_m
+		fantasma.set_meta("de", escolhido)
+		add_child(fantasma)
+	fantasma.top_level = true
+	fantasma.global_position = p
+
+
+func _mostrar_fantasma(sim: bool) -> void:
+	if fantasma:
+		fantasma.visible = sim
+
+
+func _casa_contorno(casa: Vector2i, tamanho: int, cor: Color, y_mundo := NAN) -> void:
 	var g := editor.grade
 	var a := g.canto(casa)
 	var t := g.lado_m * tamanho
 	var P := PackedVector2Array()
 	for q in [a, a + Vector2(t, 0), a + Vector2(t, t), a + Vector2(0, t)]:
 		P.append(_local_de_mundo(q))
-	_contorno(P, cor)
+	var y := editor.altura_ativa() if is_nan(y_mundo) else y_mundo
+	for i in P.size():
+		_linha_y(P[i], P[(i + 1) % P.size()], y, y, cor)

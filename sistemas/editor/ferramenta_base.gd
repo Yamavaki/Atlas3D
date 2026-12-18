@@ -204,6 +204,16 @@ func _linha(a: Vector2, b: Vector2, cor: Color) -> void:
 	_linhas.surface_add_vertex(Vector3(b.x, 0.03, b.y))
 
 
+## Linha numa altura do mundo (y_mundo em m: telhado, degrau de escada), pontas no espaço da construção.
+func _linha_y(a: Vector2, b: Vector2, ya_mundo: float, yb_mundo: float, cor: Color) -> void:
+	var y0 := _previa.transform.origin.y
+	_tem_linha = true
+	_linhas.surface_set_color(cor)
+	_linhas.surface_add_vertex(Vector3(a.x, ya_mundo - y0 + 0.05, a.y))
+	_linhas.surface_set_color(cor)
+	_linhas.surface_add_vertex(Vector3(b.x, yb_mundo - y0 + 0.05, b.y))
+
+
 func _contorno(P: PackedVector2Array, cor: Color) -> void:
 	for i in P.size():
 		_linha(P[i], P[(i + 1) % P.size()], cor)
@@ -215,10 +225,11 @@ func _circulo(c: Vector2, r: float, cor: Color) -> void:
 		_linha(c + Vector2.from_angle(TAU * i / n) * r, c + Vector2.from_angle(TAU * (i + 1) / n) * r, cor)
 
 
-func _rotular(p: Vector2, texto: String) -> void:
+func _rotular(p: Vector2, texto: String, y_mundo := NAN) -> void:
 	_rotulo.visible = true
 	_rotulo.text = texto
-	_rotulo.position = Vector3(p.x, 0.4, p.y)
+	var y := 0.4 if is_nan(y_mundo) else y_mundo - _previa.transform.origin.y + 0.4
+	_rotulo.position = Vector3(p.x, y, p.y)
 
 
 static func _num(x: float) -> String:
