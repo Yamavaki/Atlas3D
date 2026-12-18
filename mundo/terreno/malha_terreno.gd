@@ -3,8 +3,7 @@ extends RefCounted
 ## Malha do terreno, sem nó: um pedaço quadrado (PEDACO blocos de lado) vira uma ArrayMesh, e a água
 ## vira outra. Entrada: Terreno (núcleo) e o passo (1 = um vértice por ponto; 2 = um a cada dois, nível
 ## baixo). Saída: malhas prontas; quem põe na cena é o ConstrutorMapa.
-## Pintura: a máscara das camadas 2..5 vai na cor do vértice (r, g, b, a) e a das camadas 6..7 no UV2;
-## o shader (terreno.gdshader) mistura de baixo para cima, cada camada com cor e cor2.
+## Pintura: não vai na malha (MascarasTerreno, uma textura): pintar não refaz o relevo.
 
 const PEDACO := 4  ## blocos por lado de um pedaço (4 × 16 m = 64 m): poucos desenhos no mapa grande
 const CORES := {  ## cor e segunda cor de cada material sem textura (a camada tinge por cima)
@@ -38,9 +37,6 @@ static func pedaco(t: Terreno, kp: Vector2i, area: Rect2, passo := 1) -> ArrayMe
 	var j1 := mini((kp.y + 1) * n_lado, ceili(area.end.y / t.lado))
 	if i1 <= i0 or j1 <= j0:
 		return null
-	var ids_camadas: Array = []
-	for n in range(1, mini(t.camadas.size(), 7)):
-		ids_camadas.append(String(t.camadas[n].get("id", "")) if t.camadas[n].get("visivel", true) else "")
 	var xs: Array[int] = []
 	var i := i0
 	while i < i1:
@@ -55,22 +51,19 @@ static func pedaco(t: Terreno, kp: Vector2i, area: Rect2, passo := 1) -> ArrayMe
 	zs.append(j1)
 	var V := PackedVector3Array()
 	var Nn := PackedVector3Array()
-	var C := PackedColorArray()
-	var U2 := PackedVector2Array()
 	var U := PackedVector2Array()
+	# alturas lidas uma vez (com uma volta de borda para as normais)
+	var hs := _alturas(t, i0 - passo, j0 - passo, i1 + passo, j1 + passo)
+	var lw := i1 - i0 + 1 + 2 * passo
 	for z in zs:
+		var lz := (z - j0 + passo) * lw
 		for x in xs:
-			var h := t.ponto(x, z)
+			var lx := x - i0 + passo
+			var h := hs[lz + lx]
 			V.append(Vector3(x * t.lado, h, z * t.lado))
-			var dx := t.ponto(x + passo, z) - t.ponto(x - passo, z)
-			var dz := t.ponto(x, z + passo) - t.ponto(x, z - passo)
+			var dx := hs[lz + lx + passo] - hs[lz + lx - passo]
+			var dz := hs[lz + passo * lw + lx] - hs[lz - passo * lw + lx]
 			Nn.append(Vector3(-dx, 2.0 * passo * t.lado, -dz).normalized())
-			var m: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-			for c in ids_camadas.size():
-				if ids_camadas[c] != "":
-					m[c] = t.mascara(ids_camadas[c], x, z)
-			C.append(Color(m[0], m[1], m[2], m[3]))
-			U2.append(Vector2(m[4], m[5]))
 			U.append(Vector2(x * t.lado, z * t.lado))
 	var I := PackedInt32Array()
 	var w := xs.size()
@@ -92,13 +85,44 @@ static func pedaco(t: Terreno, kp: Vector2i, area: Rect2, passo := 1) -> ArrayMe
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = V
 	arr[Mesh.ARRAY_NORMAL] = Nn
-	arr[Mesh.ARRAY_COLOR] = C
 	arr[Mesh.ARRAY_TEX_UV] = U
-	arr[Mesh.ARRAY_TEX_UV2] = U2
 	arr[Mesh.ARRAY_INDEX] = I
 	var malha := ArrayMesh.new()
 	malha.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return malha
+
+
+## Alturas dos pontos de (i0, j0) a (i1, j1) inclusive, linha a linha (lê bloco a bloco, sem dicionário
+## por ponto).
+static func _alturas(t: Terreno, i0: int, j0: int, i1: int, j1: int) -> PackedFloat32Array:
+	var B := Terreno.BLOCO
+	var lw := i1 - i0 + 1
+	var hs := PackedFloat32Array()
+	hs.resize(lw * (j1 - j0 + 1))
+	hs.fill(0.0)
+	for kj in range(floori(float(j0) / B), floori(float(j1) / B) + 1):
+		for ki in range(floori(float(i0) / B), floori(float(i1) / B) + 1):
+			var a := t.alturas_do_bloco(Vector2i(ki, kj))
+			if a.is_empty():
+				continue
+			for jj in range(maxi(j0, kj * B), mini(j1, kj * B + B - 1) + 1):
+				var base := (jj - kj * B) * B - ki * B
+				var linha := (jj - j0) * lw - i0
+				for ii in range(maxi(i0, ki * B), mini(i1, ki * B + B - 1) + 1):
+					hs[linha + ii] = a[base + ii]
+	return hs
+
+
+## Pedaços cuja malha usa algum ponto do bloco k (vértices do bloco e uma volta para as normais).
+static func pedacos_do_bloco(k: Vector2i, passo := 1) -> Array:
+	var n := PEDACO * Terreno.BLOCO
+	var v0 := k * Terreno.BLOCO - Vector2i.ONE * passo
+	var v1 := k * Terreno.BLOCO + Vector2i.ONE * (Terreno.BLOCO - 1 + passo)
+	var saida: Array = []
+	for j in range(ceili(float(v0.y - n) / n), floori(float(v1.y) / n) + 1):
+		for i in range(ceili(float(v0.x - n) / n), floori(float(v1.x) / n) + 1):
+			saida.append(Vector2i(i, j))
+	return saida
 
 
 ## Água: um polígono por lago e uma faixa por rio, na altura do nível. null se não houver água.
@@ -121,12 +145,14 @@ static func agua(t: Terreno) -> ArrayMesh:
 		elif String(a.get("tipo", "")) == "rio":
 			var L := Terreno._poli(a.get("linha", []))
 			var meia := float(a.get("largura_m", 4.0)) * 0.5 + 0.5  # passa um pouco da margem (some no barranco)
+			var niveis: Array = a.get("niveis", [])
 			var base := V.size()
 			for n in L.size():
 				var d := (L[mini(n + 1, L.size() - 1)] - L[maxi(n - 1, 0)]).normalized()
 				var lado := Vector2(-d.y, d.x) * meia
-				V.append(Vector3(L[n].x + lado.x, y, L[n].y + lado.y))
-				V.append(Vector3(L[n].x - lado.x, y, L[n].y - lado.y))
+				var yn := float(niveis[n]) if niveis.size() == L.size() else y  # rio que desce
+				V.append(Vector3(L[n].x + lado.x, yn, L[n].y + lado.y))
+				V.append(Vector3(L[n].x - lado.x, yn, L[n].y - lado.y))
 			for n in L.size() - 1:
 				var q := base + n * 2
 				I.append_array([q, q + 2, q + 1, q + 1, q + 2, q + 3])

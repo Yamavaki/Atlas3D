@@ -163,4 +163,56 @@ func teste_malha_e_atualizacao_por_pedaco() -> void:
 	r = EdicaoTerreno.mudar_camada(dados, "cm2", {"cor": "#ff0000"})
 	cm.atualizar(h.exec(r.ops, r.nome))
 	verdade(is_instance_valid(longe) and not longe.is_queued_for_deletion(), "mudar cor só troca o material")
+	# pintar só muda a textura da pintura: nenhum pedaço é refeito
+	var pedacos := no.get_children().filter(func(x): return String(x.name).begins_with("TP_"))
+	r = EdicaoTerreno.pintar(dados, "cm2", Vector2(30, 30), 3.0, 1.0)
+	cm.atualizar(h.exec(r.ops, r.nome))
+	verdade(pedacos.all(func(x): return is_instance_valid(x) and not x.is_queued_for_deletion()), "pintar não refaz malha")
+	var masc: MascarasTerreno = cm._terreno_m._mascaras
+	verdade(masc.valor(1, 30, 30) > 0.9, "pintura no pixel do ponto (%.2f)" % masc.valor(1, 30, 30))
+	verdade(masc.valor(1, 100, 100) < 0.01, "longe sem pintura")
+	verdade(cm.material_terreno().get_shader_parameter("mascaras_a") is ImageTexture, "textura no material")
+	# subir no meio de um bloco refaz só o pedaço dele
+	pedacos = no.get_children().filter(func(x): return String(x.name).begins_with("TP_"))
+	r = EdicaoTerreno.pincel(dados, "subir", Vector2(24, 24), 2.0, 1.0)
+	cm.atualizar(h.exec(r.ops, r.nome))
+	igual(pedacos.filter(func(x): return x.is_queued_for_deletion()).size(), 1, "relevo no meio do pedaço refaz só ele")
+	igual(MalhaTerreno.pedacos_do_bloco(Vector2i(3, 0)), [Vector2i(0, -1), Vector2i(1, -1), Vector2i(0, 0), Vector2i(1, 0)], "bloco na borda do pedaço (o vizinho lê a borda)")
+	igual(MalhaTerreno.pedacos_do_bloco(Vector2i(1, 1)), [Vector2i(0, 0)], "bloco no meio")
 	cm.queue_free()
+
+
+func teste_rio_desce_com_o_terreno() -> void:
+	var dados := _receita()
+	var h := Historico.new(dados)
+	# morro em 0..20, vale fundo no meio (x 40), morro de novo em 80: o rio clicado só nas pontas
+	var r := EdicaoTerreno.pincel(dados, "subir", Vector2(5, 20), 12.0, 4.0)
+	h.exec(r.ops, r.nome)
+	r = EdicaoTerreno.pincel(dados, "descer", Vector2(40, 20), 10.0, 3.0)
+	h.exec(r.ops, r.nome)
+	r = EdicaoTerreno.pincel(dados, "subir", Vector2(80, 20), 8.0, 1.0)
+	h.exec(r.ops, r.nome)
+	var antes := Terreno.de(dados)
+	var chao_vale := antes.altura_em(Vector2(40, 20))
+	r = EdicaoTerreno.rio(dados, PackedVector2Array([Vector2(0, 20), Vector2(80, 20)]), 4.0)
+	h.exec(r.ops, r.nome)
+	var t := Terreno.de(dados)
+	var a: Dictionary = t.aguas[0]
+	var niv: Array = a.niveis
+	igual(niv.size(), a.linha.size(), "um nível por ponto da linha")
+	verdade(float(niv[0]) > float(niv[-1]), "desce do morro para o vale")
+	var sobe := false
+	for i in niv.size() - 1:
+		sobe = sobe or float(niv[i + 1]) > float(niv[i]) + 1e-4
+	verdade(not sobe, "nunca sobe")
+	verdade(t.agua_em(Vector2(40, 20)) <= chao_vale - 0.19, "no vale a água fica abaixo do chão de antes (%.2f, chão %.2f)" % [t.agua_em(Vector2(40, 20)), chao_vale])
+	var seca := 0
+	for x in range(0, 81, 2):
+		var p := Vector2(x, 20)
+		if t.altura_em(p) >= t.agua_em(p):
+			seca += 1
+	igual(seca, 0, "leito sempre abaixo da água")
+	verdade(t.agua_em(Vector2(5, 20)) > t.agua_em(Vector2(40, 20)) + 1.0, "no morro a água é mais alta")
+	var m := MalhaTerreno.agua(t)
+	var V: PackedVector3Array = m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	verdade(V[0].y > V[V.size() - 1].y + 0.5 or V[V.size() - 1].y > V[0].y + 0.5, "malha da água em rampa")

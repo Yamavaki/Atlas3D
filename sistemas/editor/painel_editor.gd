@@ -13,6 +13,7 @@ extends CanvasLayer
 @export var ferr_telhado: FerramentaTelhado
 
 const GRADES := [["1 m", 1.0], ["1,5 m", 1.5], ["2 m", 2.0], ["Outra", 0.0]]
+const JEITOS_GRADE := [["No chão", "chao"], ["Segue o mouse", "mouse"], ["Fixa na altura", "fixa"]]
 
 ## Os controles estão sendo preenchidos daqui: os sinais deles não agem.
 var mudando := false
@@ -23,6 +24,8 @@ var pecas: SecaoPecas
 var _botoes_modo := {}
 var _grade: OptionButton
 var _grade_outra: SpinBox
+var _jeito_grade: OptionButton
+var _altura_grade: SpinBox
 var _desfazer: Button
 var _refazer: Button
 var _gravar: Button
@@ -45,6 +48,12 @@ func _ready() -> void:
 	_grade_outra = UI.numero(lg, 0.25, 10.0, 0.05, 1.5, " m")
 	_grade_outra.visible = false
 	_grade_outra.value_changed.connect(func(x): if not mudando: editor.mudar_grade(x))
+	var lgg := UI.linha(v, "")
+	_jeito_grade = UI.escolha(lgg, JEITOS_GRADE, "No chão: a grade é desenhada no terreno, nos pisos, nos degraus e nos telhados. Segue o mouse: plano guia na altura do chão debaixo do mouse. Fixa: plano guia numa altura só do mundo. G mostra ou esconde")
+	_jeito_grade.item_selected.connect(func(i): if not mudando: editor.grade_guia = JEITOS_GRADE[i][1]; atualizar())
+	_altura_grade = UI.numero(lgg, -200.0, 500.0, 0.1, 0.0, " m")
+	_altura_grade.tooltip_text = "Altura do plano guia no mundo (0 = altura zero do mapa)"
+	_altura_grade.value_changed.connect(func(x): if not mudando: editor.grade_altura = x)
 	parede = SecaoParede.new(self)
 	_secao(v, parede)
 	pecas = SecaoPecas.new(self)
@@ -213,6 +222,9 @@ func _atualizar_grade() -> void:
 		_grade.select(achou)
 	_grade_outra.visible = _grade.selected == GRADES.size() - 1
 	_grade_outra.set_value_no_signal(lado)
+	UI.escolher(_jeito_grade, JEITOS_GRADE, editor.grade_guia)
+	_altura_grade.visible = editor.grade_guia == "fixa"
+	_altura_grade.set_value_no_signal(editor.grade_altura)
 
 
 func _linhas_de_ajuda() -> Array:

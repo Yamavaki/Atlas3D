@@ -60,8 +60,13 @@ func _process(d: float) -> void:
 	var gpu: float = _soma.gpu / maxi(1, _soma.n)
 	_soma = {"cpu": 0.0, "gpu": 0.0, "n": 0}
 	_t = 0.0
+	# a meta é do cenário (3D + sombras); a interface (painéis do construtor) é contada à parte
+	var vp := get_viewport().get_viewport_rid()
+	var total := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	var tela := RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_CANVAS, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
 	medidas = {
-		"desenhos": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+		"desenhos": maxi(0, total - tela),
+		"desenhos_tela": tela,
 		"triangulos": Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
 		"vram_mb": Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
 		"quadro_ms": maxf(cpu, gpu),
@@ -70,7 +75,7 @@ func _process(d: float) -> void:
 	}
 	var nivel := construtor.nivel if construtor else "medio"
 	var gpu_txt := "GPU %s" % _ms(gpu) if gpu > 0.0 else "GPU sem medida"
-	_rotulo.text = "FPS %d   quadro %s ms (CPU %s · %s)   desenhos %d   triângulos %d   VRAM %.0f MB\nNível: %s (1 baixo, 2 médio, 3 alto) · feito para %s" % [Engine.get_frames_per_second(), _ms(medidas.quadro_ms), _ms(cpu), gpu_txt, medidas.desenhos, medidas.triangulos, medidas.vram_mb, nivel, Qualidade.de(nivel).aparelho]
+	_rotulo.text = "FPS %d   quadro %s ms (CPU %s · %s)   desenhos %d (+%d da interface)   triângulos %d   VRAM %.0f MB\nNível: %s (1 baixo, 2 médio, 3 alto) · feito para %s" % [Engine.get_frames_per_second(), _ms(medidas.quadro_ms), _ms(cpu), gpu_txt, medidas.desenhos, medidas.desenhos_tela, medidas.triangulos, medidas.vram_mb, nivel, Qualidade.de(nivel).aparelho]
 	_mostrar_meta(nivel)
 
 

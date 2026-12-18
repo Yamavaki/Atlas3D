@@ -228,17 +228,7 @@ func teste_token_sobe_pelo_modo_jogar() -> void:
 	var id := fj.por_token(Vector2i(3, 6))
 	verdade(id != "", "token no salão")
 	perto(float(ed.estado.tokens[id].cota), 0.0, 1e-6, "no térreo")
-	# sem grade no vão da escada do andar de cima
-	var tri := GradeVisivel.triangulos_dos_furos(ed.bloqueios(), 3.0)
-	verdade(tri.size() >= 3 and tri.size() % 3 == 0, "vão da escada vira triângulos sem grade (%d pontas)" % tri.size())
-	verdade(not ed.bloqueios().vazios_em(3.0).is_empty(), "vão do mezanino conhecido")
-	var no_vao := false
-	var cv: Vector2 = Planta.ponto_interno(ed.bloqueios().vazios_em(3.0)[0]) if ed.bloqueios().vazios_em(3.0).size() > 0 else Vector2.ZERO
-	for i in range(0, tri.size(), 3):
-		if Geometry2D.point_is_inside_triangle(cv, tri[i], tri[i + 1], tri[i + 2]):
-			no_vao = true
-	verdade(no_vao, "vão do mezanino também sem grade")
-	igual(GradeVisivel.triangulos_dos_furos(ed.bloqueios(), 0.0).size(), 0, "térreo: grade inteira")
+	verdade(not ed.bloqueios().vazios_em(3.0).is_empty(), "vão do mezanino conhecido (sem piso: a grade no chão não passa ali)")
 	# prévia: cópia transparente do token no fim do caminho, na altura de lá (andar de cima)
 	var prev := Caminho.achar_andares(ed.bloqueios(), ed.grade, Vector2i(3, 6), 0.0, Vector2i(3, 1), 3.0)
 	fj.caminho.assign(prev.casas)

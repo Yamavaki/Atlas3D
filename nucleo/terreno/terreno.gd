@@ -7,7 +7,8 @@ extends RefCounted
 ## Receita:
 ##   "terreno": {lado_m, camadas: [{id, nome, material, cor, cor2, visivel}], blocos: [{id: "bI_J", alturas,
 ##               pintura: {id da camada: máscara}}],
-##               aguas: [{id, tipo: "lago"|"rio", nivel_m, contorno: [[x, z]...] | linha: [[x, z]...], largura_m}],
+##               aguas: [{id, tipo: "lago"|"rio", nivel_m, contorno: [[x, z]...] | linha: [[x, z]...], largura_m,
+##                        niveis: [m por ponto da linha] (rio que desce; sem = nivel_m em tudo)}],
 ##               furos: [{id, contorno, caverna}] (onde o terreno não aparece nem se anda: boca de caverna)}
 ##   Bloco = BLOCO × BLOCO pontos (o ponto (i, j) fica em (i, j) * lado_m e é do bloco (floor(i/B), floor(j/B))).
 ##   alturas: base64 de int16 em cm (BLOCO² valores, linha a linha). Pintura em camadas, como no Photoshop:
@@ -60,7 +61,7 @@ static func de(dados: Dictionary) -> Terreno:
 			continue
 		var kb: Vector2i = k
 		t._ids[kb] = String(b.id)
-		var h := _decodifica_alturas(String(b.get("alturas", "")))
+		var h := _alturas_lidas(String(b.get("alturas", "")))
 		if not h.is_empty():
 			t._alt[kb] = h
 		var masc := {}
@@ -172,6 +173,17 @@ func por_mascara(id_camada: String, i: int, j: int, v: float) -> void:
 	tocados[k] = true
 
 
+## Máscaras do bloco k: {id da camada: PackedByteArray (1 byte por ponto, BLOCO × BLOCO)}; vazio se não pintado.
+## Só leitura (quem monta a textura da pintura usa; para mudar, por_mascara).
+func mascaras_do_bloco(k: Vector2i) -> Dictionary:
+	return _pin.get(k, {})
+
+
+## Alturas do bloco k (m, BLOCO × BLOCO); vazio = plano 0. Só leitura.
+func alturas_do_bloco(k: Vector2i) -> PackedFloat32Array:
+	return _alt.get(k, PackedFloat32Array())
+
+
 ## Camada que aparece por cima no ponto (i, j) (a de cima com máscara >= 0,5; senão o fundo).
 func camada_visivel(i: int, j: int) -> String:
 	for n in range(camadas.size() - 1, 0, -1):
@@ -251,11 +263,30 @@ func agua_em(p: Vector2) -> float:
 			if Geometry2D.is_point_in_polygon(p, _poli(a.get("contorno", []))):
 				return float(a.get("nivel_m", 0.0))
 		elif String(a.get("tipo", "")) == "rio":
-			var L := _poli(a.get("linha", []))
-			for i in L.size() - 1:
-				if Geometry2D.get_closest_point_to_segment(p, L[i], L[i + 1]).distance_to(p) <= float(a.get("largura_m", 3.0)) * 0.5:
-					return float(a.get("nivel_m", 0.0))
+			var r := no_rio(a, p)
+			if r[0] <= float(a.get("largura_m", 3.0)) * 0.5:
+				return r[1]
 	return NAN
+
+
+## Distância de p (mundo) até a linha do rio e o nível da água no ponto mais perto: [d, nivel].
+## Rio com "niveis" desce ao longo da linha (interpolado); sem, nivel_m.
+static func no_rio(a: Dictionary, p: Vector2) -> Array:
+	var L := _poli(a.get("linha", []))
+	var N_: Array = a.get("niveis", [])
+	var fixo := float(a.get("nivel_m", 0.0))
+	var melhor := [INF, fixo]
+	for i in L.size() - 1:
+		var q := Geometry2D.get_closest_point_to_segment(p, L[i], L[i + 1])
+		var d := q.distance_to(p)
+		if d < melhor[0]:
+			var nv := fixo
+			if N_.size() == L.size():
+				var seg := L[i].distance_to(L[i + 1])
+				var u := L[i].distance_to(q) / seg if seg > 1e-6 else 0.0
+				nv = lerpf(float(N_[i]), float(N_[i + 1]), u)
+			melhor = [d, nv]
+	return melhor
 
 
 # ------------------------------------------------------------------ pontos de uma área
@@ -324,6 +355,19 @@ static func _codifica_alturas(h: PackedFloat32Array) -> String:
 	for n in N:
 		b.encode_s16(n * 2, clampi(roundi(h[n] * 100.0), -MAX_CM, MAX_CM))
 	return Marshalls.raw_to_base64(b)
+
+
+## Cópias já decodificadas (texto base64 -> alturas): ler a receita de novo a cada pincelada só decodifica
+## os blocos que mudaram. Devolve uma cópia (quem edita não estraga a guardada).
+static var _lidas := {}
+static func _alturas_lidas(s: String) -> PackedFloat32Array:
+	if s == "":
+		return PackedFloat32Array()
+	if not _lidas.has(s):
+		if _lidas.size() > 20000:
+			_lidas.clear()
+		_lidas[s] = _decodifica_alturas(s)
+	return (_lidas[s] as PackedFloat32Array).duplicate()
 
 
 static func _decodifica_alturas(s: String) -> PackedFloat32Array:

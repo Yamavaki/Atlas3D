@@ -1,14 +1,21 @@
 class_name GradeVisivel
 extends MeshInstance3D
-## Desenha a grade do jogo no chão (um quadrado só, com as linhas feitas no shader: leve em mapa grande).
-## Entrada: o lado da casa e a origem (da receita, pelo editor) e a câmera (a grade a acompanha).
-## Saída: só o desenho. Tecla G mostra ou esconde. No vão da escada (furo no piso do andar) não há grade:
-## dali se vê e se clica a escada embaixo (pedido do Gustavo).
+## Grade do jogo na tela. Três jeitos (EditorCena.grade_guia):
+## - "chao": desenhada no próprio chão (terreno, pisos, degraus, telhados andáveis), seguindo relevo e
+##   andares, sem malha extra (o shader de cada material desenha: grade.gdshaderinc). Vão de escada e
+##   cômodo sem piso ficam sem grade sozinhos (não há chão ali).
+## - "mouse": um plano guia na altura do chão debaixo do mouse (sobe e desce com o relevo e os andares).
+##   Sem terreno no mapa, fora das casas não há chão desenhado: aí vale um plano no piso do andar ativo.
+## - "fixa": um plano guia numa altura fixa do mundo (EditorCena.grade_altura, 0 = nível do mar do mapa).
+## O plano guia é um quadrado só, com as linhas no shader, e some atrás do que estiver na frente dele.
+## Entrada: editor (lado, origem, jeito, altura) e câmera. Saída: só o desenho. Tecla G mostra ou esconde.
 
 @export var editor: EditorCena
 @export var camera: CameraMesa
 @export var cor := Color(1, 1, 1, 0.28)
-@export var altura := 0.015  ## um pouco acima do piso, abaixo de tudo o mais
+@export var altura := 0.015  ## o plano fica um pouco acima da altura pedida
+
+const JEITOS := ["chao", "mouse", "fixa"]
 
 const SHADER := """
 shader_type spatial;
@@ -19,8 +26,6 @@ uniform vec2 origem = vec2(0.0);
 uniform vec4 cor : source_color = vec4(1.0, 1.0, 1.0, 0.3);
 uniform vec2 centro = vec2(0.0);
 uniform float raio = 60.0;
-uniform int n_tri = 0;
-uniform vec2 tri[144];  // furos do piso (vão de escada) em triângulos, no mundo
 uniform sampler2D profundidade : hint_depth_texture, filter_nearest;
 
 varying vec3 mundo;
@@ -29,48 +34,34 @@ void vertex() {
 	mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
+// distância da câmera até o que está desenhado neste pixel
+float distancia_da_cena(vec2 uv, mat4 inv_proj) {
+	float d = texture(profundidade, uv).x;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	vec3 ndc = vec3(uv, d) * 2.0 - 1.0;
+#else
+	vec3 ndc = vec3(uv * 2.0 - 1.0, d);
+#endif
+	vec4 v = inv_proj * vec4(ndc, 1.0);
+	return length(v.xyz / v.w);
+}
+
 void fragment() {
 	vec2 q = (mundo.xz - origem) / lado;
 	vec2 l = abs(fract(q - 0.5) - 0.5) / max(fwidth(q), vec2(1e-5));
 	float linha = 1.0 - clamp(min(l.x, l.y), 0.0, 1.0);
 	float some = 1.0 - smoothstep(raio * 0.55, raio, distance(mundo.xz, centro));
-	vec2 p = mundo.xz;
-	for (int i = 0; i < n_tri; i++) {
-		vec2 a = tri[i * 3];
-		vec2 b = tri[i * 3 + 1];
-		vec2 c = tri[i * 3 + 2];
-		float d1 = (p.x - b.x) * (a.y - b.y) - (a.x - b.x) * (p.y - b.y);
-		float d2 = (p.x - c.x) * (b.y - c.y) - (b.x - c.x) * (p.y - c.y);
-		float d3 = (p.x - a.x) * (c.y - a.y) - (c.x - a.x) * (p.y - a.y);
-		bool neg = d1 < 0.0 || d2 < 0.0 || d3 < 0.0;
-		bool pos = d1 > 0.0 || d2 > 0.0 || d3 > 0.0;
-		if (!(neg && pos)) {
-			some = 0.0;
-		}
-	}
-	// só onde o que se vê está na altura do plano (piso do andar): sem boiar sobre vale nem riscar parede
-	// (o teste de profundidade é este; no terreno quem desenha a grade é o shader do próprio terreno)
-	float d = texture(profundidade, SCREEN_UV).x;
-#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	vec3 ndc = vec3(SCREEN_UV, d) * 2.0 - 1.0;
-#else
-	vec3 ndc = vec3(SCREEN_UV * 2.0 - 1.0, d);
-#endif
-	vec4 w = INV_VIEW_MATRIX * INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
-	float chao_y = w.y / w.w;
-	if (abs(chao_y - mundo.y) > 0.12 || d >= 0.99999 && CURRENT_RENDERER == RENDERER_COMPATIBILITY) {
-		some = 0.0;  // o que se vê ali não é o chão deste plano (vale, parede, céu)
+	// atrás de algo (morro, parede, piso acima do plano): não aparece
+	if (distancia_da_cena(SCREEN_UV, INV_PROJECTION_MATRIX) < length(VERTEX) - 0.05) {
+		some = 0.0;
 	}
 	ALBEDO = cor.rgb;
 	ALPHA = cor.a * linha * some;
 }
 """
 
-const MAX_TRI := 48
-
 var _mat: ShaderMaterial
 var _plano: PlaneMesh
-var _furos_de := NAN  ## altura cujos furos estão no shader
 
 
 func _ready() -> void:
@@ -83,80 +74,78 @@ func _ready() -> void:
 	_mat.render_priority = 1
 	material_override = _mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if editor:
-		editor.mudou.connect(_atualizar_grade)
-		editor.mudou.connect(func(): _furos_de = NAN)
-	_atualizar_grade()
-
-
-func _atualizar_grade() -> void:
-	if editor == null or editor.historico == null:
-		return
-	var g := editor.grade
-	_mat.set_shader_parameter("lado", g.lado_m)
-	_mat.set_shader_parameter("origem", g.origem)
-	_mat.set_shader_parameter("cor", cor)
 
 
 func _process(_d: float) -> void:
-	if camera == null:
+	if camera == null or editor == null or editor.historico == null:
 		return
 	var raio := snappedf(clampf(camera.distancia * 3.0, 30.0, 400.0), 10.0)
+	var alvo := camera.global_position
+	var centro := Vector2(alvo.x, alvo.z)
+	var jeito := editor.grade_guia
+	var g := editor.grade
+	# no chão: os materiais desenham; o plano guia some
+	var no_chao := visible and jeito == "chao"
+	for m in (editor.construtor.materiais_do_chao() if editor.construtor else []):
+		m.set_shader_parameter("grade_ligada", 1.0 if no_chao else 0.0)
+		if no_chao:
+			m.set_shader_parameter("grade_lado", g.lado_m)
+			m.set_shader_parameter("grade_origem", g.origem)
+			m.set_shader_parameter("grade_cor", cor)
+			m.set_shader_parameter("grade_centro", centro)
+			m.set_shader_parameter("grade_raio", raio)
+	var y := editor.grade_altura
+	if jeito == "chao":
+		# sem terreno não há malha de chão fora das casas: o plano fica no piso do andar ativo
+		if editor.construtor and editor.construtor.material_terreno() != null:
+			mesh = null
+			return
+		y = editor.altura_ativa()
+	elif jeito == "mouse":
+		y = altura_sob_mouse(get_viewport().get_mouse_position(), y)
+	mesh = _plano
 	if not is_equal_approx(_plano.size.x, raio * 2.0):
 		_plano.size = Vector2.ONE * raio * 2.0
-	var alvo := camera.global_position
-	var piso := editor.altura_ativa() if editor else 0.0  # a grade fica no piso do andar ativo
-	global_position = Vector3(alvo.x, piso + altura, alvo.z)
-	if editor and editor.historico and not is_equal_approx(piso, _furos_de):
-		_furos_de = piso
-		_mat.set_shader_parameter("tri", [])
-		var t := triangulos_dos_furos(editor.bloqueios(), piso)
-		_mat.set_shader_parameter("n_tri", floori(t.size() / 3.0))
-		if not t.is_empty():
-			_mat.set_shader_parameter("tri", t)
-	_mat.set_shader_parameter("centro", Vector2(alvo.x, alvo.z))
+	global_position = Vector3(alvo.x, y + altura, alvo.z)
+	_mat.set_shader_parameter("lado", g.lado_m)
+	_mat.set_shader_parameter("origem", g.origem)
+	_mat.set_shader_parameter("cor", cor)
+	_mat.set_shader_parameter("centro", centro)
 	_mat.set_shader_parameter("raio", raio)
-	_grade_no_terreno(Vector2(alvo.x, alvo.z), raio)
 
 
-## O terreno desenha a grade nele mesmo (segue o relevo), quando o andar ativo é o térreo (ou sem casa).
-func _grade_no_terreno(centro: Vector2, raio: float) -> void:
-	if editor == null or editor.construtor == null:
-		return
-	var m := editor.construtor.material_terreno()
-	if m == null:
-		return
-	var g := editor.grade
-	var no_chao: bool = editor.andar.size() < 4 or EdicaoAndares.numero(editor.dados, editor.andar)[0] <= 1
-	m.set_shader_parameter("grade_ligada", 1.0 if visible and no_chao and not editor.vendo_telhado else 0.0)
-	m.set_shader_parameter("grade_lado", g.lado_m)
-	m.set_shader_parameter("grade_origem", g.origem)
-	m.set_shader_parameter("grade_cor", cor)
-	m.set_shader_parameter("grade_centro", centro)
-	m.set_shader_parameter("grade_raio", raio)
-
-
-## Os furos do piso do andar na altura "piso" (vãos de escada e cômodos sem piso), em triângulos (3 pontas cada, no mundo),
-## no máximo MAX_TRI.
-static func triangulos_dos_furos(bl: Bloqueios, piso: float) -> PackedVector2Array:
-	var saida := PackedVector2Array()
-	var vistos := {}
-	var lista: Array = bl.vazios_em(piso).duplicate()  # vão de mezanino: sem piso, sem grade
-	for pz in bl.pisos_em(piso):
-		lista.append_array(pz.furos)
-	for F: PackedVector2Array in lista:
-		if F.size() < 3:
+## Altura do primeiro chão (terreno ou piso de andar que aparece) que o raio do mouse acerta; sem nada,
+## "padrao". Com o mouse em cima do painel, fica a última.
+var _ultima := 0.0
+func altura_sob_mouse(tela: Vector2, padrao: float) -> float:
+	if get_viewport().gui_get_hovered_control() != null:
+		return _ultima
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return padrao
+	var o := cam.project_ray_origin(tela)
+	var d := cam.project_ray_normal(tela)
+	var melhor := INF
+	var y := padrao
+	var bl := editor.bloqueios()
+	var t := editor.construtor.terreno() if editor.construtor else null
+	if t and typeof(editor.dados.get("terreno")) == TYPE_DICTIONARY:
+		var hit = t.raio(o, d)
+		if hit != null:
+			melhor = o.distance_to(hit)
+			y = (hit as Vector3).y
+	for cota in bl.niveis():
+		if float(cota) > editor.altura_ativa() + 0.01:
+			continue  # andar de cima cortado: não aparece
+		var p = RaioTela.no_plano(cam, tela, float(cota))
+		if p == null:
 			continue
-		var chave := "%.2f,%.2f,%d" % [F[0].x, F[0].y, F.size()]
-		if vistos.has(chave):
-			continue
-		vistos[chave] = true
-		var idx := Geometry2D.triangulate_polygon(F)
-		for k in idx:
-			if saida.size() >= MAX_TRI * 3:
-				return saida
-			saida.append(F[k])
-	return saida
+		var dist := o.distance_to(p)
+		if dist < melhor and bl.tem_piso(Vector2(p.x, p.z), float(cota)):
+			melhor = dist
+			y = float(cota)
+	_ultima = y
+	return y
 
 
 func _unhandled_key_input(e: InputEvent) -> void:

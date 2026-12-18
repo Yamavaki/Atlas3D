@@ -17,6 +17,7 @@ var _area := Rect2()
 var _pedacos := {}  ## Vector2i -> MeshInstance3D
 var _fundacoes := {}  ## id da construção -> MeshInstance3D
 var _mat_fundacao: StandardMaterial3D
+var _mascaras: MascarasTerreno  ## pintura numa textura (pintar não refaz malha)
 
 
 func _init(raiz: Node3D, mats: Dictionary, passo: int) -> void:
@@ -40,12 +41,15 @@ func montar(dados: Dictionary, casas: AABB) -> void:
 	_no.name = "Terreno"
 	_raiz.add_child(_no)
 	material = _material(terreno)
+	_mascaras = MascarasTerreno.new()
+	_mascaras.montar(terreno, _area, material)
 	for kp in MalhaTerreno.pedacos_da_area(terreno, _area):
 		_montar_pedaco(kp)
 	_montar_agua()
 
 
-## Refaz só o que mudou: os pedaços dos blocos tocados (e vizinhos, que leem a borda), a água, as cores.
+## Refaz só o que mudou: pintura = só a textura dos blocos tocados; relevo = os pedaços que usam pontos do
+## bloco (o dele e, na borda, o vizinho); água; cores.
 ## Depois, as fundações das casas perto do que mudou.
 func atualizar(dados: Dictionary, lote: Dictionary, casas: AABB) -> void:
 	_atualizar_malha(dados, lote, casas)
@@ -58,11 +62,13 @@ func _atualizar_malha(dados: Dictionary, lote: Dictionary, casas: AABB) -> void:
 	if not is_instance_valid(_no) or area != _area:
 		montar(dados, casas)
 		return
+	var velho := terreno
 	terreno = novo
 	var refazer := {}
+	var pintados: Array = []
 	var agua := false
 	var cores := false
-	var todos := false  ## ordem, visibilidade ou camada apagada: as máscaras de cada vértice mudam
+	var todos := false  ## ordem, visibilidade ou camada apagada: o que vai em cada canal da pintura muda
 	for o in lote.get("ops", []):
 		var cam: Array = o.get("alvo", o.get("lista", []))
 		if cam.size() < 2 or String(cam[0]) != "terreno":
@@ -72,9 +78,10 @@ func _atualizar_malha(dados: Dictionary, lote: Dictionary, casas: AABB) -> void:
 				var k: Variant = Terreno.chave_do_id(_id_do_bloco(o, cam))
 				if k == null:
 					continue
-				for dj in range(-1, 2):
-					for di in range(-1, 2):
-						refazer[MalhaTerreno.pedaco_do_bloco(k + Vector2i(di, dj))] = true
+				pintados.append(k)
+				if velho == null or velho.alturas_do_bloco(k) != novo.alturas_do_bloco(k):
+					for kp in MalhaTerreno.pedacos_do_bloco(k, _passo):
+						refazer[kp] = true
 			"aguas":
 				agua = true
 			"camadas":
@@ -88,8 +95,9 @@ func _atualizar_malha(dados: Dictionary, lote: Dictionary, casas: AABB) -> void:
 	if cores:
 		_cores(material, terreno)
 	if todos:
-		for kp in _pedacos.keys():
-			refazer[kp] = true
+		_mascaras.atualizar(terreno, [])
+	elif not pintados.is_empty():
+		_mascaras.atualizar(terreno, pintados)
 	var da_area := MalhaTerreno.pedacos_da_area(terreno, _area)
 	for kp in refazer:
 		if da_area.has(kp):

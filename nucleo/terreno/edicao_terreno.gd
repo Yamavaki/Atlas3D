@@ -5,10 +5,13 @@ extends RefCounted
 ## Cada pincelada só grava os blocos que tocou (Terreno.ops_para), então desfazer é barato.
 
 const PINCEIS := ["subir", "descer", "alisar", "nivelar"]
+const RIO_PASSO := 1.0  ## m entre pontos da linha do rio (o nível da água desce ponto a ponto)
+const RIO_MARGEM_MAX := 12.0  ## m: a margem cresce com a altura do corte (encosta de ~45°) até isto
 
 
 ## Pincel de altura num círculo (centro c, raio r, m). forca: m por pincelada no centro (subir/descer) ou
 ## 0..1 (alisar, nivelar). nivelar leva a altura até "alvo". A borda é suave (smoothstep).
+
 static func pincel(dados: Dictionary, tipo: String, c: Vector2, r: float, forca: float, alvo := 0.0) -> Dictionary:
 	if r <= 0.0 or tipo not in PINCEIS:
 		return _vazio()
@@ -137,31 +140,56 @@ static func rio(dados: Dictionary, linha: PackedVector2Array, largura := 4.0, pr
 		return _vazio()
 	var t := Terreno.de(dados)
 	var meia := largura * 0.5
-	var nivel := INF
-	for p in linha:
-		nivel = minf(nivel, t.altura_em(p))
-	nivel -= 0.2
-	var fundo := nivel - profundidade
-	var faixa := _faixa(linha, meia + 2.0)
+	# a água desce: linha a cada metro, nível = o chão mais baixo até ali (da ponta mais alta para a mais
+	# baixa), nunca sobe; o leito é cavado embaixo dela. Não flutua sobre um vale entre dois cliques.
+	var L := _densa(linha, RIO_PASSO)
+	var hs: Array[float] = []
+	for p in L:
+		hs.append(t.altura_em(p))
+	var ordem := range(L.size())
+	if hs[-1] > hs[0]:
+		ordem.reverse()
+	var niveis: Array = []
+	niveis.resize(L.size())
+	var menor := INF
+	for n in ordem:
+		menor = minf(menor, hs[n])
+		niveis[n] = snappedf(menor - 0.2, 0.01)
+	var agua := {"id": _novo_id(dados, "ag"), "tipo": "rio", "largura_m": largura, "linha": _arr(L), "niveis": niveis}
+	agua["nivel_m"] = niveis.min()
+	# margem: onde o rio corta um morro, a encosta fica com uns 45° (não vira paredão)
+	var faixa := _faixa(L, meia + RIO_MARGEM_MAX)
 	for par in t.pontos_perto(faixa, 0.0):
 		var q: Vector2i = par[0]
 		var p := Vector2(q.x, q.y) * t.lado
-		var d := INF
-		for i in linha.size() - 1:
-			d = minf(d, Geometry2D.get_closest_point_to_segment(p, linha[i], linha[i + 1]).distance_to(p))
+		var r := Terreno.no_rio(agua, p)
+		var d: float = r[0]
+		var nivel: float = r[1]
+		var fundo := nivel - profundidade
+		var chao := t.ponto(q.x, q.y)
+		var margem := clampf(chao - nivel, 2.0, RIO_MARGEM_MAX)
 		var alvo: float
 		if d <= meia:
 			alvo = lerpf(fundo, nivel - 0.3, _suave(d / meia))
-		elif d <= meia + 2.0:
-			alvo = lerpf(nivel - 0.3, t.ponto(q.x, q.y), _suave((d - meia) / 2.0))
+		elif d <= meia + margem:
+			alvo = lerpf(nivel - 0.3, chao, (d - meia) / margem)
 		else:
 			continue
 		if t.ponto(q.x, q.y) > alvo:
 			t.por_ponto(q.x, q.y, alvo)
 	var ops := t.ops_para(dados)
-	var agua := {"id": _novo_id(dados, "ag"), "tipo": "rio", "nivel_m": snappedf(nivel, 0.01), "largura_m": largura, "linha": _arr(linha)}
 	ops.append(Operacoes.cria(["terreno", "aguas"], agua))
 	return {"ops": ops, "nome": "Rio"}
+
+
+## A linha com pontos a cada "passo" m no máximo (mantém os cliques).
+static func _densa(linha: PackedVector2Array, passo: float) -> PackedVector2Array:
+	var S := PackedVector2Array([linha[0]])
+	for i in linha.size() - 1:
+		var n := maxi(1, ceili(linha[i].distance_to(linha[i + 1]) / passo))
+		for k in range(1, n + 1):
+			S.append(linha[i].lerp(linha[i + 1], float(k) / n))
+	return S
 
 
 static func apagar_agua(dados: Dictionary, id: String) -> Dictionary:

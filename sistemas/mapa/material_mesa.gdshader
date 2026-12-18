@@ -24,6 +24,10 @@ varying vec3 pos_tri;
 varying float corte_y;
 varying float escada;
 uniform float brilho_escada = 0.3;  // a escada aparece mesmo no escuro embaixo da laje
+varying float parede;  // índice da parede (UV2.x): > 0 é parede (o topo dela não leva grade)
+varying vec3 mundo;
+#include "res://sistemas/mapa/grade.gdshaderinc"
+const float GRADE_DEITADO = 0.64;  // normal.y mínima de chão que leva grade (até ~50°, como o telhado andável)
 
 void vertex() {
 	peso = abs(normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz));
@@ -31,6 +35,8 @@ void vertex() {
 	pos_tri = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz * escala * vec3(1.0, -1.0, 1.0);
 	corte_y = 1.0e6;
 	escada = UV2.x < -0.5 ? 1.0 : 0.0;
+	parede = UV2.x;
+	mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	int i = int(UV2.x + 0.5);
 	if (com_cortes && i > 0) {
 		corte_y = texelFetch(cortes, ivec2(i % 256, i / 256), 0).r;
@@ -69,6 +75,10 @@ void fragment() {
 				NORMAL_MAP = triplanar(textura_normal, peso, pos_tri).rgb;
 				NORMAL_MAP_DEPTH = forca_normal;
 			}
+		}
+		vec3 n_mundo = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+		if (parede < 0.5 && n_mundo.y > GRADE_DEITADO) {
+			ALBEDO = mix(ALBEDO, grade_cor.rgb * 0.8, 0.8 * grade_linha(mundo.xz));
 		}
 		ROUGHNESS = aspereza;
 		SPECULAR = 0.5;

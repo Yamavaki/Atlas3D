@@ -34,6 +34,10 @@ const MODOS := [
 ## Arquivo da cena editada. Rodando pelo editor do Godot grava em res://; no jogo exportado, em user://.
 @export_file("*.json") var arquivo := "res://mapas/editor_paredes.json"
 
+## Jeito da grade na tela (GradeVisivel): "chao" (desenhada no chão, segue relevo e andares), "mouse"
+## (plano guia na altura do chão sob o mouse) ou "fixa" (plano guia na altura grade_altura do mundo).
+var grade_guia := "chao"
+var grade_altura := 0.0
 var historico: Historico
 ## Caminho do andar em que se desenha. Trocar de andar corta a vista (andares de cima somem).
 var andar: Array = []:

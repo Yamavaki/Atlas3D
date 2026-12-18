@@ -269,6 +269,18 @@ func _tirar_construcao(id: String) -> void:
 
 
 ## Material de quem não tem material definido na receita: cinza neutro.
+## Os materiais de tudo que pode ser chão (terreno, pisos, degraus, telhados): a grade é desenhada neles.
+func materiais_do_chao() -> Array[ShaderMaterial]:
+	var saida: Array[ShaderMaterial] = [_material_padrao()]
+	for m in _mats.values():
+		if m is ShaderMaterial and not saida.has(m):
+			saida.append(m)
+	var mt := material_terreno()
+	if mt:
+		saida.append(mt)
+	return saida
+
+
 func _material_padrao() -> ShaderMaterial:
 	if _mat_padrao == null:
 		_mat_padrao = MaterialMesa.novo(null, Color(0.72, 0.7, 0.66), 2.0, null, 0.95)
