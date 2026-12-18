@@ -1,0 +1,18 @@
+extends SceneTree
+## Mede o A* no relevo do terreno_teste (tempo e casas).
+##   godot --headless --path . -s res://ferramentas/medir_caminho_terreno.gd
+
+
+func _initialize() -> void:
+	var dados: Dictionary = Receita.ler("res://mapas/terreno_teste.json").dados
+	var t0 := Time.get_ticks_msec()
+	var bl := Bloqueios.da_receita(dados)
+	var g := Grade.de_receita(dados)
+	print("bloqueios: %d ms" % (Time.get_ticks_msec() - t0))
+	for par in [[Vector2(30.5, 62.5), Vector2(60.5, 50.5)], [Vector2(10.5, 10.5), Vector2(110.5, 60.5)], [Vector2(30.5, 62.5), Vector2(40.5, 120.5)]]:
+		var a := g.casa_de(par[0])
+		var b := g.casa_de(par[1])
+		t0 = Time.get_ticks_msec()
+		var r := Caminho.achar_andares(bl, g, a, bl.chao_em(g.centro(a)), b, bl.chao_em(g.centro(b)))
+		print("%s -> %s: %d casas, %d ms" % [a, b, r.get("casas", []).size(), Time.get_ticks_msec() - t0])
+	quit()

@@ -768,7 +768,7 @@ func token_no_corte(id: String) -> bool:
 	# num degrau da escada (entre dois andares): aparece para quem olha o andar de baixo da escada (e o
 	# de cima). Em cima do telhado (acima do último andar) ou num andar cortado: escondido.
 	if casa == "":
-		return false
+		return typeof(dados.get("terreno")) == TYPE_DICTIONARY  # no relevo, fora de casa: sempre aparece
 	for c in dados.get("construcoes", []):
 		if String(c.get("id", "")) == casa:
 			var y := float(c.get("pos", [0, 0, 0])[1])

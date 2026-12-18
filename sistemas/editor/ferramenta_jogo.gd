@@ -29,6 +29,7 @@ var _caminho_para := Vector2i(1 << 30, 0)  ## para não refazer o A* a cada movi
 var _cota := NAN  ## andar (m) da casa do mouse: o que se vê, ou a outra ponta da escada debaixo do mouse
 var _cota_para := NAN
 var _escada := ""  ## id da escada debaixo do mouse
+const PASSOS_TERRENO := 3  ## pedaços da linha do caminho entre duas casas no relevo
 const PASSOS_TELHADO := 6  ## pedaços da linha do caminho entre duas casas em cima do telhado
 
 
@@ -115,7 +116,7 @@ func por_token(casa: Vector2i, cota := NAN) -> String:
 	var id := Receita.novo_id(editor.dados, "k")
 	var n: int = editor.dados.get("tokens_iniciais", []).size() + 1
 	var item := {"id": id, "nome": "Token %d" % n, "casa": [casa.x, casa.y], "tamanho": 1}
-	if cota > 0.01:
+	if absf(cota) > 0.01:
 		item["cota_m"] = snappedf(cota, 0.01)
 	if editor.aplicar({"ops": [Operacoes.cria(["tokens_iniciais"], item)], "nome": "Pôr token"}):
 		escolhido = id
@@ -203,6 +204,12 @@ func _ao_mover() -> void:
 			_casa = tl.casa
 			_cota = tl.cota
 			p = null
+		elif not editor.bloqueios().tem_piso(w, _cota):
+			# mapa com relevo, mouse fora do piso do andar que se vê: o alvo é o chão debaixo do mouse
+			var alvo_chao := alvo_terreno(mouse_tela)
+			if not alvo_chao.is_empty():
+				_casa = alvo_chao.casa
+				_cota = alvo_chao.cota
 	if p != null:
 		# raio curto: clicar no meio da casa ao lado da porta tem que andar, não abrir a porta
 		var ab := EdicaoParedes.abertura_perto(_andar(), p, minf(_raio(), editor.grade.lado_m * 0.3))
@@ -279,6 +286,23 @@ func alvo_escada(tela: Vector2) -> Dictionary:
 				alvo = {"id": id, "casa": dg.casa, "cota": float(dg.cota)}
 		return alvo
 	return {}
+
+
+## O terreno debaixo do mouse (mapa com relevo): {casa, cota (altura do chão no meio da casa)}; {} sem
+## terreno, se o raio não bate nele ou se ali não dá para ficar (água funda, debaixo de casa).
+func alvo_terreno(tela: Vector2) -> Dictionary:
+	var cam := get_viewport().get_camera_3d()
+	var bl := editor.bloqueios()
+	if cam == null or bl.terreno == null:
+		return {}
+	var hit = bl.terreno.raio(cam.project_ray_origin(tela), cam.project_ray_normal(tela))
+	if hit == null:
+		return {}
+	var casa := editor.grade.casa_de(Vector2(hit.x, hit.z))
+	var c := editor.grade.centro(casa)
+	if not bl.terreno_andavel(c):
+		return {}
+	return {"casa": casa, "cota": bl.chao_em(c)}
 
 
 ## O telhado debaixo do mouse (só o que aparece, não cortado): {casa, cota (altura do telhado no meio da
@@ -373,6 +397,16 @@ func _refazer_previa() -> void:
 						_linha_y(_local_de_mundo(antes), _local_de_mundo(q), y_antes, yq, CORES.ok)
 						antes = q
 						y_antes = yq
+				elif bl.no_terreno(p0, _cota_i(i - 1)) and bl.no_terreno(p1, _cota_i(i)):
+					# no relevo: a linha acompanha o chão entre os meios das casas (não entra no morro)
+					var antes_t := p0
+					var y_t := _cota_i(i - 1)
+					for k in range(1, PASSOS_TERRENO + 1):
+						var q := p0.lerp(p1, float(k) / PASSOS_TERRENO)
+						var yq := bl.chao_em(q)
+						_linha_y(_local_de_mundo(antes_t), _local_de_mundo(q), y_t, yq, CORES.ok)
+						antes_t = q
+						y_t = yq
 				else:
 					_linha_y(_local_de_mundo(p0), _local_de_mundo(p1), _cota_i(i - 1), _cota_i(i), CORES.ok)
 			_casa_contorno(caminho[-1], int(tk.tamanho), CORES.ok, _cota_i(caminho.size() - 1))
@@ -382,6 +416,10 @@ func _refazer_previa() -> void:
 				medida += " · %s a escada" % ("sobe" if float(cotas[-1]) > float(cotas[0]) + 0.01 else "desce")
 			elif editor.bloqueios().no_telhado(g.centro(caminho[-1]), float(cotas[-1])):
 				medida += " · no telhado"
+			elif editor.bloqueios().no_terreno(g.centro(caminho[-1]), float(cotas[-1])):
+				var sobe := float(cotas[-1]) - float(cotas[0])
+				if absf(sobe) >= 0.5:
+					medida += " · %s %s m" % ["sobe" if sobe > 0.0 else "desce", _num(absf(snappedf(sobe, 0.1)))]
 			elif float(cotas[-1]) != editor.bloqueios().andar_de(float(cotas[-1])):
 				medida += " · para no degrau"
 			var fim := g.centro(caminho[-1], int(tk.tamanho))

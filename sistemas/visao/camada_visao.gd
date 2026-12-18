@@ -26,6 +26,7 @@ var _explorados := {}  ## cota*10 -> explorado de cada andar (Image L8); o do an
 var _andar_nevoa := 0
 var _bl: Bloqueios
 const CAMADAS := 4  ## andar do token + até 3 outros vistos pelos vãos (texturas no shader)
+const ANDAR_TERRENO := -10000.0  ## chave da névoa "explorada" de quem anda no terreno (fora das casas)
 
 
 func _ready() -> void:
@@ -181,13 +182,21 @@ func refazer() -> void:
 		# num degrau da escada: o andar mais perto; em cima do telhado: o andar embaixo, sem parede em volta
 		var andar := bl.andar_do_token(centro, float(tk.cota))
 		var no_telhado := bl.no_telhado(centro, float(tk.cota))
+		# no terreno (fora de casa, mapa com relevo): o olho anda com o chão; tapa o que passa da altura dele
+		# (parede de casa, telhado) e o morro (Visao._morro). A névoa de fora é uma camada só, a do terreno.
+		var no_terreno := bl.no_terreno(centro, float(tk.cota))
 		# em cima do telhado: só o que é mais alto que o olho tapa (prédio vizinho mais alto)
-		poligono_visao = Visao.poligono(bl, centro, _visao_m(quem), Bloqueios.VISAO, andar, float(tk.cota) + 1.6 if no_telhado else NAN)
-		_trocar_andar_nevoa(andar)
+		poligono_visao = Visao.poligono(bl, centro, _visao_m(quem), Bloqueios.VISAO, andar, float(tk.cota) + Visao.OLHO if no_telhado or no_terreno else NAN)
+		_trocar_andar_nevoa(ANDAR_TERRENO if no_terreno else andar)
 		nevoa.ver([poligono_visao])
 		_subir("visivel", nevoa.imagem_visivel())
 		_subir("explorado", nevoa.imagem_explorado())
-		_outros_andares(bl, centro, andar, _visao_m(quem), float(tk.cota) if no_telhado else andar)
+		if no_terreno:
+			nevoa.camadas = []
+			_mat.set_shader_parameter("faixa0", Vector2(-1.0e5, 1.0e5))
+			_mat.set_shader_parameter("camadas", 1)
+		else:
+			_outros_andares(bl, centro, andar, _visao_m(quem), float(tk.cota) if no_telhado else andar)
 	else:
 		poligono_visao = PackedVector2Array()
 		nevoa.camadas = []

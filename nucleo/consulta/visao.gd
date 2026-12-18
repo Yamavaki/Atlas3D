@@ -8,6 +8,9 @@ extends RefCounted
 ## no alcance; cada raio para na primeira parede. É o mesmo cálculo para visão de token e para luz.
 
 const ANEL := 48  ## raios do círculo do alcance (sem parede, o polígono é um círculo de 48 lados)
+const OLHO := 1.6  ## m: altura do olho acima do chão
+const ALVO := 1.0  ## m: do alvo atrás do morro, quanto precisa aparecer (meio corpo) para ser visto
+const PASSO_MORRO := 0.5  ## m entre amostras do relevo ao longo de um raio
 const DESVIO := 0.0005  ## radianos: raio "raspando" cada ponta, para ver atrás do canto
 
 
@@ -22,8 +25,10 @@ static func poligono(bl: Bloqueios, origem: Vector2, alcance: float, mascara := 
 	var pa := PackedVector2Array()
 	var pe := PackedVector2Array()
 	var angulos := PackedFloat32Array()
-	for i in ANEL:
-		angulos.append(TAU * i / ANEL)
+	var anel := ANEL * 2 if bl and bl.terreno else ANEL  # o morro corta cada raio numa distância: mais raios
+	for i in anel:
+		angulos.append(TAU * i / anel)
+	var olho_y := olho if not is_nan(olho) else cota + OLHO
 	var r2 := alcance * alcance
 	for s in segs:
 		var a: Vector2 = s.a - origem
@@ -61,11 +66,28 @@ static func poligono(bl: Bloqueios, origem: Vector2, alcance: float, mascara := 
 			var u := (w.x * d.y - w.y * d.x) / den
 			if u >= 0.0 and u <= 1.0:
 				t_min = t
+		if bl and bl.terreno:
+			t_min = _morro(bl.terreno, origem, d, t_min, olho_y)
 		var p := origem + d * t_min
 		if p.distance_squared_to(ultimo) > 1e-8:
 			saida.append(p)
 			ultimo = p
 	return saida
+
+
+## Até onde o raio (origem + t·d, no plano) vê por cima do relevo: para no primeiro ponto em que um alvo
+## em pé ali (ALVO m) fica escondido atrás de um morro mais perto. O que reaparece depois (outro morro mais
+## alto lá longe) não volta: o polígono é uma estrela a partir do olho.
+static func _morro(t: Terreno, origem: Vector2, d: Vector2, t_max: float, olho_y: float) -> float:
+	var maior := -INF  # maior inclinação (do olho) do chão já visto
+	var s := PASSO_MORRO
+	while s < t_max:
+		var h := t.altura_em(origem + d * s)
+		if (h + ALVO - olho_y) / s < maior - 1e-4:
+			return s
+		maior = maxf(maior, (h - olho_y) / s)
+		s += PASSO_MORRO
+	return t_max
 
 
 ## A linha de a até b está livre para a máscara (visão por padrão)?

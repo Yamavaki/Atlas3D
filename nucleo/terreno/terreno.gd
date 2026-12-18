@@ -209,6 +209,33 @@ func area() -> Rect2:
 	return r.grow(tam) if tem else Rect2()
 
 
+## Onde o raio (origem o, direção d, mundo 3D) bate no terreno: o ponto, ou null se não bate até "maximo" m.
+## Anda em passos de meio lado e acerta por bisseção (serve para o mouse no relevo).
+func raio(o: Vector3, d: Vector3, maximo := 600.0) -> Variant:
+	var passo := lado * 0.5
+	var t0 := 0.0
+	var acima := o.y - altura_em(Vector2(o.x, o.z)) > 0.0
+	if not acima:
+		return null
+	var t := passo
+	while t <= maximo:
+		var p := o + d * t
+		if p.y - altura_em(Vector2(p.x, p.z)) <= 0.0:
+			var a := t0
+			var b := t
+			for k in 12:
+				var m := (a + b) * 0.5
+				var q := o + d * m
+				if q.y - altura_em(Vector2(q.x, q.z)) <= 0.0:
+					b = m
+				else:
+					a = m
+			return o + d * b
+		t0 = t
+		t += passo
+	return null
+
+
 ## O ponto p (mundo) cai num furo do terreno?
 func no_furo(p: Vector2) -> bool:
 	for P in furos:

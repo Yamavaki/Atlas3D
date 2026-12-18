@@ -39,12 +39,29 @@ var _vazios := {}  ## cota -> [poli (mundo)]: cômodos sem piso (vão de mezanin
 ## construção), pegadas: [{poli (mundo), y0, y1 (altura, mundo)}]}]
 ## por telhado. As pegadas servem para a névoa entre andares (o telhado tapa a vista de cima e de baixo).
 var telhados: Array = []
+## Chão contínuo (mapa com relevo, Etapa 7). null = mapa sem terreno: o andar mais baixo de cada casa é chão
+## em todo lugar (como antes). Com terreno, o andar de baixo só tem piso dentro dos cômodos; fora deles
+## pisa-se no terreno (Caminho: nó TERRENO), subindo ou descendo DEGRAU por casa.
+var terreno: Terreno = null
+var area_terreno := Rect2()  ## onde há chão (a área do terreno e as casas com folga, como na tela): fora é a beira do mapa
+const DEGRAU := 0.5  ## m: o maior degrau que se sobe andando (do terreno para um piso e de volta)
+const INCLINACAO_MAX := 45.0  ## graus: encosta mais íngreme que isto não se sobe (entre duas casas do terreno)
+const AGUA_FUNDA := 1.0  ## m: água mais funda que isto não se atravessa andando
+const CABECA := 2.2  ## m: piso de casa até esta altura acima do chão cobre o terreno (não se fica embaixo)
 
 
 ## Monta tudo a partir da receita. portas_abertas: {id_abertura: bool} (estado do jogo); sem ela vale
 ## o estado_inicial de cada porta.
 static func da_receita(dados: Dictionary, portas_abertas := {}) -> Bloqueios:
 	var bl := Bloqueios.new()
+	var chao := Terreno.de(dados)
+	if typeof(dados.get("terreno")) == TYPE_DICTIONARY and not chao.vazio():
+		bl.terreno = chao
+		bl.area_terreno = chao.area()
+		for c in dados.get("construcoes", []):
+			var cx := Construcoes.caixa(c, 16.0)
+			if cx.position.x != INF:
+				bl.area_terreno = cx if bl.area_terreno.size == Vector2.ZERO else bl.area_terreno.merge(cx)
 	for c in dados.get("construcoes", []):
 		var pos: Array = c.get("pos", [0, 0, 0])
 		var xf := Transform2D(-deg_to_rad(float(c.get("giro", 0))), Vector2(float(pos[0]), float(pos[2])))
@@ -55,7 +72,7 @@ static func da_receita(dados: Dictionary, portas_abertas := {}) -> Bloqueios:
 		for a in andares:
 			var cota := float(pos[1]) + float(a.get("cota_m", 0))
 			bl._andar(a, xf, cota, portas_abertas)
-			if float(a.get("cota_m", 0)) <= mais_baixa + 0.01:
+			if float(a.get("cota_m", 0)) <= mais_baixa + 0.01 and bl.terreno == null:
 				bl._chao[_chave_cota(cota)] = true
 			else:
 				bl._pisos_do_andar(c, a, xf, cota)
@@ -135,7 +152,40 @@ func andar_sob(cota: float) -> float:
 
 ## A cota é chão (o andar mais baixo de alguma construção: pisa-se em qualquer lugar)?
 func e_chao(cota: float) -> bool:
-	return _chao.has(_chave_cota(cota)) or (_pisos.is_empty() and absf(cota) < 0.05)
+	return _chao.has(_chave_cota(cota)) or (_pisos.is_empty() and absf(cota) < 0.05 and terreno == null)
+
+
+# ------------------------------------------------------------------ terreno
+## Altura do terreno no ponto p (mundo); NAN sem terreno.
+func chao_em(p: Vector2) -> float:
+	return terreno.altura_em(p) if terreno else NAN
+
+
+## Dá para ficar em pé no terreno em p? Não em furo, não em água funda e não embaixo do piso de uma casa
+## (o piso de um andar até CABECA m acima do chão cobre o terreno: ali se está na casa, não embaixo dela).
+func terreno_andavel(p: Vector2) -> bool:
+	if terreno == null or not area_terreno.has_point(p) or terreno.no_furo(p):
+		return false
+	var h := terreno.altura_em(p)
+	var agua := terreno.agua_em(p)
+	if not is_nan(agua) and agua - h > AGUA_FUNDA:
+		return false
+	for k in _pisos:
+		var y := float(k) / 10.0
+		if y >= h - DEGRAU and y <= h + CABECA and tem_piso(p, y):
+			return false
+	return true
+
+
+## Dá para ir andando no terreno de a (altura ha) até b (hb)? Degrau de até DEGRAU, ou encosta de até
+## INCLINACAO_MAX (o que for maior para a distância).
+static func sobe(a: Vector2, ha: float, b: Vector2, hb: float) -> bool:
+	return absf(hb - ha) <= maxf(DEGRAU, a.distance_to(b) * tan(deg_to_rad(INCLINACAO_MAX))) + 1e-3
+
+
+## Quem está em p na altura cota está em pé no terreno (e não num andar, degrau ou telhado)?
+func no_terreno(p: Vector2, cota: float) -> bool:
+	return terreno != null and absf(terreno.altura_em(p) - cota) < 0.35 and terreno_andavel(p)
 
 
 ## Pisos de um andar de cima: [{caixa, poli, furos}] (mundo). Vazio para chão ou cota sem andar.
@@ -192,7 +242,7 @@ func na_escada(p: Vector2, cota := 0.0, tambem_topo := false) -> bool:
 ## de um cômodo com piso (não no vazio do mezanino nem no buraco da escada).
 func tem_piso(p: Vector2, cota := 0.0) -> bool:
 	var k := _chave_cota(cota)
-	if _chao.has(k) or (_pisos.is_empty() and absf(cota) < 0.05):
+	if _chao.has(k) or (_pisos.is_empty() and absf(cota) < 0.05 and terreno == null):
 		return true
 	for pz in _pisos.get(k, []):
 		if not pz.caixa.has_point(p) or not Geometry2D.is_point_in_polygon(p, pz.poli):
