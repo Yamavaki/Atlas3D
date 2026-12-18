@@ -266,6 +266,8 @@ static func contorno_pilar(pil: Dictionary) -> PackedVector2Array:
 ## Id da construção em cuja planta (algum andar, cômodo com ou sem piso) o ponto p (mundo) está, ou "".
 static func construcao_em(dados: Dictionary, p: Vector2) -> String:
 	for c in dados.get("construcoes", []):
+		if not Construcoes.caixa(c, 0.5).has_point(p):
+			continue  # caixa primeiro: com muitas casas só monta a planta das que estão perto
 		var pos: Array = c.get("pos", [0, 0, 0])
 		var xf := Transform2D(-deg_to_rad(float(c.get("giro", 0))), Vector2(float(pos[0]), float(pos[2])))
 		var local := xf.affine_inverse() * p

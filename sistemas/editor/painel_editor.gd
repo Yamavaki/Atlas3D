@@ -52,7 +52,12 @@ var _ver_tudo: CheckBox
 var _pe: SpinBox
 var _perfil: OptionButton
 var _acabamentos := {}  ## tipo -> CheckBox
-var _casa_rotulo: Label
+var _casas: OptionButton
+var _casa_nome: LineEdit
+var _nova_casa: CheckBox
+var _travar: CheckBox
+var _juntar_casa: OptionButton
+var _chave_casas := "-"
 var _separar: Button
 var _linha_canto: Control  ## aparece com um canto escolhido no Mover
 var _botoes_canto: Array[Control] = []  ## Arredondar, Chanfrar e o tamanho (só com um nó escolhido)
@@ -118,11 +123,36 @@ func _ready() -> void:
 	# andares: trocar (PageUp/PageDown), criar em cima (copia as paredes de fora), apagar, pé-direito
 	# casa ativa (cada casa é uma construção: desenhar solto no chão começa outra; clicar numa casa escolhe)
 	var lcasa := _linha(v, "Casa")
-	_casa_rotulo = Label.new()
-	_casa_rotulo.custom_minimum_size.x = 58
-	_casa_rotulo.tooltip_text = "Casa que está sendo editada. Clique numa casa (fora de Parede e Sala) para trocar"
-	lcasa.add_child(_casa_rotulo)
-	_separar = _botao("Separar casas", lcasa)
+	_casas = OptionButton.new()
+	_casas.focus_mode = Control.FOCUS_NONE
+	_casas.tooltip_text = "Casa que está sendo editada (contorno âmbar no mapa). Clicar numa casa fora de Parede e Sala também troca"
+	_casas.item_selected.connect(func(i): if not _mudando: editor.ir_para_casa(String(_casas.get_item_metadata(i))))
+	lcasa.add_child(_casas)
+	_casa_nome = LineEdit.new()
+	_casa_nome.custom_minimum_size.x = 90
+	_casa_nome.placeholder_text = "nome"
+	_casa_nome.tooltip_text = "Nome da casa (Enter grava)"
+	_casa_nome.text_submitted.connect(func(t): editor.renomear_casa(t); _casa_nome.release_focus())
+	lcasa.add_child(_casa_nome)
+	var lcasas := _linha(v, "")
+	_nova_casa = CheckBox.new()
+	_nova_casa.text = "Nova casa"
+	_nova_casa.focus_mode = Control.FOCUS_NONE
+	_nova_casa.tooltip_text = "O próximo desenho começa uma casa nova, mesmo encostado em outra (casas geminadas)"
+	_nova_casa.toggled.connect(func(x): if not _mudando: editor.nova_casa = x; if x: editor.travar_casa = false; _atualizar())
+	lcasas.add_child(_nova_casa)
+	_travar = CheckBox.new()
+	_travar.text = "Travar"
+	_travar.focus_mode = Control.FOCUS_NONE
+	_travar.tooltip_text = "Tudo que desenhar vai para esta casa, sem adivinhar (muro, anexo, galpão colado)"
+	_travar.toggled.connect(func(x): if not _mudando: editor.travar_casa = x; if x: editor.nova_casa = false; _atualizar())
+	lcasas.add_child(_travar)
+	_juntar_casa = OptionButton.new()
+	_juntar_casa.focus_mode = Control.FOCUS_NONE
+	_juntar_casa.tooltip_text = "Junta outra casa nesta (os andares na mesma altura viram um; Ctrl+Z desfaz)"
+	_juntar_casa.item_selected.connect(func(i): if not _mudando and i > 0: editor.juntar_casa(String(_juntar_casa.get_item_metadata(i))); _atualizar())
+	lcasas.add_child(_juntar_casa)
+	_separar = _botao("Separar", lcasas)
 	_separar.tooltip_text = "Mapa antigo com tudo junto: cada grupo de paredes ligadas vira uma casa própria (Ctrl+Z desfaz)"
 	_separar.pressed.connect(func(): editor.separar_casas())
 	var ln := _linha(v, "Andar")
@@ -614,8 +644,16 @@ func _mudar_hmax(x: float) -> void:
 func _atualizar_andar() -> void:
 	var n := EdicaoAndares.numero(editor.dados, editor.andar) if editor.andar.size() >= 4 else [0, 0]
 	_andar_rotulo.text = "%d de %d" % n if n[1] > 0 else "—"
-	var nome := editor.nome_da_casa()
-	_casa_rotulo.text = nome if nome != "" else "nova (desenhe)"
+	var ativa := String(editor.andar[1]) if editor.andar.size() >= 2 else ""
+	var chave := str([ativa, editor.lista_de_casas()])
+	if chave != _chave_casas:
+		_chave_casas = chave
+		_encher_casas(ativa)
+	if not _casa_nome.has_focus():
+		_casa_nome.text = editor.nome_da_casa()
+	_casa_nome.editable = ativa != ""
+	_nova_casa.set_pressed_no_signal(editor.nova_casa)
+	_travar.set_pressed_no_signal(editor.travar_casa)
 	_separar.disabled = editor.andar.size() < 4
 	if editor.vendo_telhado:
 		_andar_rotulo.text = "Telhado"
@@ -627,6 +665,27 @@ func _atualizar_andar() -> void:
 	_pe.editable = typeof(a) == TYPE_DICTIONARY
 	if typeof(a) == TYPE_DICTIONARY:
 		_pe.set_value_no_signal(float(a.get("pe_direito_m", EdicaoAndares.PE_DIREITO)))
+
+
+## Lista de casas (escolher) e "Juntar com..." (as outras). Só refeita quando a lista ou a ativa mudam.
+func _encher_casas(ativa: String) -> void:
+	_casas.clear()
+	_juntar_casa.clear()
+	_juntar_casa.add_item("Juntar com...")
+	_juntar_casa.set_item_metadata(0, "")
+	if ativa == "":
+		_casas.add_item("nova (desenhe)")
+		_casas.set_item_metadata(0, "")
+	for par in editor.lista_de_casas():
+		_casas.add_item(String(par[1]))
+		_casas.set_item_metadata(_casas.item_count - 1, String(par[0]))
+		if String(par[0]) == ativa:
+			_casas.select(_casas.item_count - 1)
+		elif ativa != "":
+			_juntar_casa.add_item(String(par[1]))
+			_juntar_casa.set_item_metadata(_juntar_casa.item_count - 1, String(par[0]))
+	_juntar_casa.select(0)
+	_juntar_casa.disabled = _juntar_casa.item_count < 2
 
 
 func _mostrar_medidas() -> void:

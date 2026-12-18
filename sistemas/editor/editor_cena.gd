@@ -13,6 +13,7 @@ signal ferramenta_mudou  ## dica ou medida da ferramenta mudaram (o painel se at
 signal cancelar  ## Esc ou clique direito: a ferramenta ativa larga o que estava fazendo
 signal visao_mudou  ## porta, token ou "ver como" mudaram (a névoa se refaz)
 signal andar_mudou  ## o andar ativo (ou a altura dele) mudou: corte, grade e câmera acompanham
+signal casa_do_mouse_mudou  ## a casa debaixo do mouse mudou (o destaque acompanha)
 
 ## [modo, rótulo do botão, tecla]. Cada ferramenta age nos modos que ela lista em modos().
 const MODOS := [
@@ -61,10 +62,18 @@ var ver_tudo := false:
 var _bloqueios: Bloqueios
 var _de_fora := false  ## aplicando algo que veio da rede: não mandar de volta
 var _altura := 0.0  ## altura (m, no mundo) do piso do andar ativo
+## "Nova casa": o próximo desenho (Parede/Sala) começa uma casa nova mesmo encostado em outra (geminadas).
+var nova_casa := false
+## "Travar na casa": todo desenho vai para a casa ativa, sem a regra automática (muro, anexo colado).
+var travar_casa := false
 
 
 func _ready() -> void:
 	abrir.call_deferred()
+	var destaque := DestaqueCasas.new()
+	destaque.name = "DestaqueCasas"
+	destaque.editor = self
+	add_child(destaque)
 	if sala:
 		sala.recebeu.connect(_ao_receber)
 		sala.entrou.connect(_mandar_tudo)
@@ -265,6 +274,34 @@ func separar_casas() -> bool:
 	return aplicar(Construcoes.separar(dados, String(andar[1])))
 
 
+## Casa debaixo do mouse ("" = nenhuma).
+func casa_do_mouse() -> String:
+	return _casa_do_mouse
+
+
+## [[id, nome], ...] de todas as casas, na ordem da receita.
+func lista_de_casas() -> Array:
+	var saida: Array = []
+	for c in dados.get("construcoes", []):
+		saida.append([String(c.get("id", "")), String(c.get("nome", ""))])
+	return saida
+
+
+func renomear_casa(nome: String) -> bool:
+	nome = nome.strip_edges()
+	if historico == null or andar.size() < 2 or nome == "" or nome == nome_da_casa():
+		return false
+	return aplicar({"ops": [Operacoes.muda(dados, andar.slice(0, 2), {"nome": nome})], "nome": "Renomear casa"})
+
+
+## Junta a casa id_outra na casa ativa (um passo do histórico).
+func juntar_casa(id_outra: String) -> bool:
+	if historico == null or andar.size() < 2:
+		return false
+	cancelar.emit()
+	return aplicar(Construcoes.juntar(dados, String(andar[1]), id_outra))
+
+
 ## Nome da casa ativa ("" sem casa).
 func nome_da_casa() -> String:
 	if andar.size() < 2:
@@ -410,6 +447,7 @@ func mouse_no_chao(p: Vector2) -> void:
 	var cid := EdicaoAndares.construcao_em(dados, p)
 	if cid != _casa_do_mouse:
 		_casa_do_mouse = cid
+		casa_do_mouse_mudou.emit()
 		if modo == "jogar":
 			_atualizar_corte()
 

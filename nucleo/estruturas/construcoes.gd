@@ -41,6 +41,8 @@ static func alvo(dados: Dictionary, cam: Array, pts: Array, fechada: bool, y_mun
 	var ativa := String(cam[1]) if cam.size() >= 4 else ""
 	var achado: Array = []
 	for c in dados.get("construcoes", []):
+		if not _perto_da_caixa(c, pts):
+			continue  # longe: nem monta a planta
 		var inv := xf(c).affine_inverse()
 		var loc: Array = pts.map(func(p: Vector2) -> Vector2: return inv * p)
 		for a in c.get("andares", []):
@@ -103,6 +105,122 @@ static func _vazia(c: Dictionary) -> bool:
 		if not a.get("trechos", []).is_empty() or not a.get("pilares", []).is_empty() or not a.get("escadas", []).is_empty():
 			return false
 	return true
+
+
+# ------------------------------------------------------------------ busca rápida (mapas grandes)
+## Caixa da casa no mundo (x, z), pelos nós de todos os andares, com "folga" m em volta. Barata (só nós):
+## quem procura "qual casa está aqui" olha primeiro a caixa e só faz a planta das casas perto.
+static func caixa(c: Dictionary, folga := 1.0) -> Rect2:
+	var t := xf(c)
+	var r := Rect2()
+	var tem := false
+	for a in c.get("andares", []):
+		for nd in a.get("nos", []):
+			var p: Vector2 = t * _v(nd.get("p", [0, 0]))
+			if not tem:
+				r = Rect2(p, Vector2.ZERO)
+				tem = true
+			else:
+				r = r.expand(p)
+	return r.grow(folga) if tem else Rect2(Vector2(INF, INF), Vector2.ZERO)
+
+
+static func _perto_da_caixa(c: Dictionary, pts: Array) -> bool:
+	var r := caixa(c)
+	for p in pts:
+		if r.has_point(p):
+			return true
+	if pts.size() > 1:
+		var b := Rect2(pts[0], Vector2.ZERO)
+		for p in pts:
+			b = b.expand(p)
+		return b.intersects(r, true)
+	return false
+
+
+# ------------------------------------------------------------------ juntar
+## Junta a casa id_b na casa id_a (andares na mesma altura viram um só; os outros entram como andares
+## novos; o telhado vem junto). Paredes no mesmo lugar ficam duplicadas (casas geminadas). Um passo.
+static func juntar(dados: Dictionary, id_a: String, id_b: String) -> Dictionary:
+	var vazio := {"ops": [], "nome": "", "andar": []}
+	if id_a == id_b:
+		return vazio
+	var ca = Receita.resolver(dados, ["construcoes", id_a])
+	var cb = Receita.resolver(dados, ["construcoes", id_b])
+	if typeof(ca) != TYPE_DICTIONARY or typeof(cb) != TYPE_DICTIONARY:
+		return vazio
+	# do espaço de b para o de a
+	var m := xf(ca).affine_inverse() * xf(cb)
+	var dy := float(cb.get("pos", [0, 0, 0])[1]) - float(ca.get("pos", [0, 0, 0])[1])
+	var ids := EdicaoAndares._Ids.new(dados)
+	var ops: Array = []
+	var andares_a: Array = ca.get("andares", [])
+	for b in cb.get("andares", []):
+		var nb: Dictionary = _leva(b, m)
+		var cota := float(b.get("cota_m", 0.0)) + dy
+		var igual_a := {}
+		for a in andares_a:
+			if absf(float(a.get("cota_m", 0.0)) - cota) < 0.05:
+				igual_a = a
+		if igual_a.is_empty():
+			nb["id"] = ids.novo("a")
+			nb["cota_m"] = snappedf(cota, 0.001)
+			ops.append(Operacoes.cria(["construcoes", id_a, "andares"], nb))
+		else:
+			var campos := {}
+			for k in ["nos", "trechos", "aberturas", "comodos", "escadas", "pilares"]:
+				if nb.has(k) and not nb[k].is_empty():
+					campos[k] = igual_a.get(k, []) + nb[k]
+			if not campos.is_empty():
+				ops.append(Operacoes.muda(dados, ["construcoes", id_a, "andares", String(igual_a.id)], campos))
+	var tels: Array = []
+	# ids do telhado são por casa: os que vêm de b ganham ids novos para não repetir os de a
+	var ids_a := _Ids2.new(ca.get("telhados", []))
+	for t in cb.get("telhados", []):
+		var nt: Dictionary = t.duplicate(true)
+		nt["id"] = ids_a.novo("tl")
+		for lista in [["alas", "al"], ["chamines", "ch"], ["furos", "fu"]]:
+			for x in nt.get(lista[0], []):
+				x["id"] = ids_a.novo(lista[1])
+		for al in nt.get("alas", []):
+			al["contorno"] = al.get("contorno", []).map(func(p): return _arr(m * _v(p)))
+			if al.has("base_m"):
+				al["base_m"] = snappedf(float(al.base_m) + dy, 0.001)
+		for ch in nt.get("chamines", []):
+			ch["p"] = _arr(m * _v(ch.get("p", [0, 0])))
+		for f in nt.get("furos", []):
+			f["contorno"] = f.get("contorno", []).map(func(p): return _arr(m * _v(p)))
+		tels.append(nt)
+	if not tels.is_empty():
+		ops.append(Operacoes.muda(dados, ["construcoes", id_a], {"telhados": ca.get("telhados", []) + tels}))
+	ops.append(Operacoes.apaga(dados, ["construcoes"], id_b))
+	ops = ops.filter(func(o): return not o.is_empty())
+	var primeiro: Array = andares_a
+	var cam: Array = ["construcoes", id_a, "andares", String(primeiro[0].id)] if not primeiro.is_empty() else []
+	return {"ops": ops, "nome": "Juntar casas", "andar": cam}
+
+
+## Cópia do andar com os pontos levados por m (do espaço de uma casa para o de outra).
+static func _leva(a: Dictionary, m: Transform2D) -> Dictionary:
+	var n: Dictionary = a.duplicate(true)
+	for nd in n.get("nos", []):
+		nd["p"] = _arr(m * _v(nd.get("p", [0, 0])))
+	for q in n.get("comodos", []):
+		if q.has("ponto"):
+			q["ponto"] = _arr(m * _v(q.ponto))
+	for e in n.get("escadas", []):
+		if e.has("centro"):
+			e["centro"] = _arr(m * _v(e.centro))
+		if e.has("pontos"):
+			e["pontos"] = e.pontos.map(func(p): return _arr(m * _v(p)))
+	for pl in n.get("pilares", []):
+		if pl.has("p"):
+			pl["p"] = _arr(m * _v(pl.p))
+	return n
+
+
+static func _arr(p: Vector2) -> Array:
+	return [snappedf(p.x, 0.001), snappedf(p.y, 0.001)]
 
 
 # ------------------------------------------------------------------ separar mapa antigo
@@ -295,3 +413,23 @@ static func _meio(contorno: Array) -> Vector2:
 	for p in contorno:
 		s += _v(p)
 	return s / contorno.size()
+
+
+## Ids livres dentro dos telhados de uma casa (e de tudo que já foi dado).
+class _Ids2:
+	var usados := {}
+
+	func _init(telhados: Array) -> void:
+		for t in telhados:
+			usados[String(t.get("id", ""))] = true
+			for lista in ["alas", "chamines", "furos"]:
+				for x in t.get(lista, []):
+					usados[String(x.get("id", ""))] = true
+
+	func novo(prefixo: String) -> String:
+		var n := 1
+		while usados.has("%s%d" % [prefixo, n]):
+			n += 1
+		var id := "%s%d" % [prefixo, n]
+		usados[id] = true
+		return id

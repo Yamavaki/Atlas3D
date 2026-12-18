@@ -452,7 +452,7 @@ func teste_editor_casas_separadas() -> void:
 	igual(ed.dados.construcoes.size(), 2, "duas salas soltas = duas casas")
 	var casa2 := String(ed.andar[1])
 	painel._atualizar()
-	igual(painel._casa_rotulo.text, "Casa 2", "painel mostra a casa ativa")
+	igual(painel._casas.get_item_text(painel._casas.selected), "Casa 2", "painel mostra a casa ativa")
 	# no modo Porta, clicar dentro da casa 1 passa a editar ela
 	m.tecla(KEY_O)
 	m.clicar(Vector3(6, 0, 4))
@@ -464,4 +464,44 @@ func teste_editor_casas_separadas() -> void:
 	igual(ed.dados.construcoes[1].get("telhados", []).size(), 0, "a casa 2 ficou sem telhado")
 	verdade(ed.telhado_em_todas(), "Todas")
 	verdade(not ed.dados.construcoes[1].get("telhados", []).is_empty(), "agora a casa 2 também")
+	# destaque: a casa ativa tem contorno
+	var dq: DestaqueCasas = ed.get_node("DestaqueCasas")
+	dq.refazer()
+	verdade(dq.linhas >= 4, "contorno da casa ativa desenhado (%d linhas)" % dq.linhas)
+	# Nova casa: sala colada na casa 2 vira casa 3 (geminada)
+	m.tecla(KEY_PAGEDOWN)
+	m.tecla(KEY_R)
+	ed.nova_casa = true
+	m.arrastar(Vector3(17, 0, 2), Vector3(20, 0, 6))
+	igual(ed.dados.construcoes.size(), 3, "Nova casa: geminada é outra casa")
+	verdade(not ed.nova_casa, "Nova casa vale para um desenho")
+	# Travar: sala solta longe vai para a casa ativa
+	ed.travar_casa = true
+	m.arrastar(Vector3(4, 0, 9), Vector3(7, 0, 11))
+	igual(ed.dados.construcoes.size(), 3, "Travar: nada de casa nova")
+	ed.travar_casa = false
+	# renomear e juntar (casa 3 entra na ativa)
+	verdade(ed.renomear_casa("Taverna"), "renomeou")
+	igual(ed.nome_da_casa(), "Taverna", "nome novo")
+	var outra := String(ed.dados.construcoes[0].id) if String(ed.dados.construcoes[0].id) != String(ed.andar[1]) else String(ed.dados.construcoes[1].id)
+	verdade(ed.juntar_casa(outra), "juntou")
+	igual(ed.dados.construcoes.size(), 2, "duas casas depois de juntar")
+	igual(Receita.validar(ed.dados).erros, [], "receita válida depois de juntar")
 	cena.queue_free()
+
+
+func teste_muitas_casas_busca_rapida() -> void:
+	var dados := Receita.nova("Cidade", 1.0)
+	var h := Historico.new(dados)
+	for i in 10:
+		for j in 10:
+			var r := EdicaoParedes.sala(dados, [], Vector2(i * 10, j * 10), Vector2(i * 10 + 6, j * 10 + 6), {})
+			h.exec(r.ops, r.nome)
+	igual(dados.construcoes.size(), 100, "100 casas soltas")
+	var t0 := Time.get_ticks_usec()
+	var achou := EdicaoAndares.construcao_em(dados, Vector2(93, 93))
+	var cam := Construcoes.alvo(dados, [], [Vector2(96, 92), Vector2(99, 92)], false, 0.0)
+	var ms := (Time.get_ticks_usec() - t0) / 1000.0
+	igual(achou, String(dados.construcoes[99].id), "acha a casa do canto")
+	igual(cam.slice(0, 2), ["construcoes", String(dados.construcoes[99].id)], "parede encostada vai para a casa certa")
+	verdade(ms < 50.0, "busca com 100 casas em %.1f ms" % ms)

@@ -412,7 +412,12 @@ func _destino(pts: Array, fechada: bool, n := -1) -> Dictionary:
 	var mundo: Array = pts.map(func(p: Vector2) -> Vector2:
 		var w := x3 * Vector3(p.x, 0, p.y)
 		return Vector2(w.x, w.z))
-	var cam: Array = Construcoes.alvo(editor.dados, editor.andar, mundo.slice(0, n) if n >= 0 else mundo, fechada, x3.origin.y)
+	var cam: Array = editor.andar
+	if editor.nova_casa:
+		cam = []
+		editor.nova_casa = false  # vale para um desenho: o resto da linha já encosta nele
+	elif not editor.travar_casa or editor.andar.size() < 4:
+		cam = Construcoes.alvo(editor.dados, editor.andar, mundo.slice(0, n) if n >= 0 else mundo, fechada, x3.origin.y)
 	if cam == editor.andar:
 		return {"cam": cam, "pts": pts}
 	var c = Receita.resolver(editor.dados, cam.slice(0, 2)) if cam.size() >= 2 else {}
