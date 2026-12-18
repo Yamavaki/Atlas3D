@@ -59,6 +59,10 @@ var _travar: CheckBox
 var _juntar_casa: OptionButton
 var _chave_casas := "-"
 var _separar: Button
+var _base: SpinBox
+var _giro: SpinBox
+var _assentar: Button
+var _aplanar: Button
 var _linha_canto: Control  ## aparece com um canto escolhido no Mover
 var _botoes_canto: Array[Control] = []  ## Arredondar, Chanfrar e o tamanho (só com um nó escolhido)
 var _tirar_canto: Button  ## só com uma parede de canto escolhida
@@ -155,6 +159,21 @@ func _ready() -> void:
 	_separar = _botao("Separar", lcasas)
 	_separar.tooltip_text = "Mapa antigo com tudo junto: cada grupo de paredes ligadas vira uma casa própria (Ctrl+Z desfaz)"
 	_separar.pressed.connect(func(): editor.separar_casas())
+	# casa no terreno: altura da base, giro livre, assentar no chão, aplanar o chão embaixo
+	var llugar := _linha(v, "Base")
+	_base = _numero(llugar, -200.0, 500.0, 0.01, 0.0, " m")
+	_base.tooltip_text = "Altura do chão da casa no mundo (onde o terreno desce, a fundação aparece sozinha)"
+	_base.value_changed.connect(func(x): if not _mudando: editor.mudar_lugar_casa({"base_m": x}))
+	_giro = _numero(llugar, -360.0, 360.0, 1.0, 0.0, "°")
+	_giro.tooltip_text = "Giro da casa em volta do meio dela (casa torta fora da grade)"
+	_giro.value_changed.connect(func(x): if not _mudando: editor.mudar_lugar_casa({"giro": x}))
+	var lchao := _linha(v, "")
+	_assentar = _botao("Assentar", lchao)
+	_assentar.tooltip_text = "Põe o chão da casa no ponto mais alto do terreno embaixo dela"
+	_assentar.pressed.connect(func(): editor.assentar_casa())
+	_aplanar = _botao("Aplanar embaixo", lchao)
+	_aplanar.tooltip_text = "Deixa o terreno plano embaixo da casa, com rampa em volta (Ctrl+Z desfaz)"
+	_aplanar.pressed.connect(func(): editor.aplanar_embaixo_da_casa())
 	var ln := _linha(v, "Andar")
 	_andar_rotulo = Label.new()
 	_andar_rotulo.custom_minimum_size.x = 58
@@ -655,6 +674,17 @@ func _atualizar_andar() -> void:
 	_nova_casa.set_pressed_no_signal(editor.nova_casa)
 	_travar.set_pressed_no_signal(editor.travar_casa)
 	_separar.disabled = editor.andar.size() < 4
+	var casa = Receita.resolver(editor.dados, editor.andar.slice(0, 2)) if editor.andar.size() >= 2 else null
+	var tem_casa := typeof(casa) == TYPE_DICTIONARY
+	_base.editable = tem_casa
+	_giro.editable = tem_casa
+	_assentar.disabled = not tem_casa or typeof(editor.dados.get("terreno")) != TYPE_DICTIONARY
+	_aplanar.disabled = _assentar.disabled
+	if tem_casa:
+		if not _base.get_line_edit().has_focus():
+			_base.set_value_no_signal(float(casa.get("pos", [0, 0, 0])[1]))
+		if not _giro.get_line_edit().has_focus():
+			_giro.set_value_no_signal(float(casa.get("giro", 0.0)))
 	if editor.vendo_telhado:
 		_andar_rotulo.text = "Telhado"
 	_descer.disabled = n[0] <= 1 and not editor.vendo_telhado

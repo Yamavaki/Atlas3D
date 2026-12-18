@@ -1,7 +1,7 @@
 extends SceneTree
 ## Grava o mapa de teste da Etapa 7 em res://mapas/terreno_teste.json: 128 × 128 m de relevo acidentado,
 ## um lago, um rio, pintura em camadas (terra no caminho, pedra nas encostas, areia na beira d'água) e uma
-## casa num platô aplanado. Montado com as mesmas funções do editor.
+## casa num platô aplanado e outra torta (17°) na encosta, com fundação. Montado com as mesmas funções do editor.
 ##   godot --headless --path . -s res://ferramentas/gerar_terreno.gd
 
 
@@ -25,6 +25,12 @@ func _initialize() -> void:
 	var r := EdicaoParedes.sala(dados, [], Vector2(36, 40), Vector2(48, 50), {})
 	h.exec(r.ops, r.nome)
 	h.exec([Operacoes.muda(dados, r.andar.slice(0, 2), {"pos": [0, snappedf(alt, 0.01), 0]})], "base")
+	# casa torta (17°) na encosta, só assentada: a fundação aparece sozinha onde o chão desce
+	var r2 := EdicaoParedes.sala(dados, [], Vector2(62, 54), Vector2(70, 60), {})
+	h.exec(r2.ops, r2.nome)
+	var id2 := String(r2.andar[1])
+	_faz(h, Construcoes.mudar_lugar(dados, id2, {"giro": 17.0}))
+	_faz(h, Construcoes.assentar(dados, id2))
 	# pintura: pedra nas encostas, areia na beira d'água, terra num caminho até a casa
 	t = Terreno.de(dados)
 	var areia := String(t.camadas[3].id)

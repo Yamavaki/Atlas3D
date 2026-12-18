@@ -64,6 +64,67 @@
 			],
 			"giro": 0,
 			"modo": "completa"
+		},
+		{
+			"id": "c2",
+			"nome": "Casa 2",
+			"pos": [-13.781, 1.26, 21.787],
+			"andares": [
+				{
+					"id": "a2",
+					"aberturas": [],
+					"comodos": [],
+					"cota_m": 0,
+					"escadas": [],
+					"nos": [
+						{ "id": "n5", "p": [62, 54] },
+						{ "id": "n6", "p": [70, 54] },
+						{ "id": "n7", "p": [70, 60] },
+						{ "id": "n8", "p": [62, 60] }
+					],
+					"pe_direito_m": 3,
+					"trechos": [
+						{
+							"id": "t5",
+							"de": "n5",
+							"para": "n6",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t6",
+							"de": "n6",
+							"para": "n7",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t7",
+							"de": "n7",
+							"para": "n8",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t8",
+							"de": "n8",
+							"para": "n5",
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						}
+					]
+				}
+			],
+			"giro": 17,
+			"modo": "completa"
 		}
 	],
 	"grade": { "tipo": "quadrada", "lado_m": 1, "origem": [0, 0] },

@@ -302,6 +302,27 @@ func juntar_casa(id_outra: String) -> bool:
 	return aplicar(Construcoes.juntar(dados, String(andar[1]), id_outra))
 
 
+## Casa ativa no terreno: base (m), giro (graus), posição (x, z). Um passo do histórico.
+func mudar_lugar_casa(campos: Dictionary) -> bool:
+	if historico == null or andar.size() < 2:
+		return false
+	return aplicar(Construcoes.mudar_lugar(dados, String(andar[1]), campos))
+
+
+## Põe a casa ativa em cima do terreno (piso no ponto mais alto do chão embaixo dela).
+func assentar_casa() -> bool:
+	if historico == null or andar.size() < 2:
+		return false
+	return aplicar(Construcoes.assentar(dados, String(andar[1])))
+
+
+## Aplana o terreno embaixo da casa ativa (um pouco abaixo do piso, com rampa em volta).
+func aplanar_embaixo_da_casa() -> bool:
+	if historico == null or andar.size() < 2:
+		return false
+	return aplicar(Construcoes.aplanar_embaixo(dados, String(andar[1])))
+
+
 ## Nome da casa ativa ("" sem casa).
 func nome_da_casa() -> String:
 	if andar.size() < 2:

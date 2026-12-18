@@ -110,6 +110,7 @@ func montar(receita_v2: Dictionary) -> void:
 	for c in dados.get("construcoes", []):
 		n_pecas += _montar_construcao(c)
 	_montar_terreno()
+	_montar_fundacoes()
 	var n_obj := 0
 	for o in dados.get("objetos", []):
 		if _criar_objeto(o):
@@ -136,6 +137,7 @@ func atualizar(lote: Dictionary, _sentido := 1) -> void:
 		return
 	if "terreno" in al.secoes:
 		_atualizar_terreno(lote)
+		_fundacoes_perto(lote)
 	if "tokens_iniciais" in al.secoes:
 		_criar_tokens()
 	if not "construcoes" in al.secoes:
@@ -150,6 +152,7 @@ func atualizar(lote: Dictionary, _sentido := 1) -> void:
 		if ids.has(id) or not _construcoes.has(id):
 			_tirar_construcao(id)
 			_montar_construcao(c)
+			_montar_fundacao(c)
 	for id in _construcoes.keys():
 		if not existentes.has(id):
 			_tirar_construcao(id)
@@ -310,6 +313,80 @@ func _atualizar_terreno(lote: Dictionary) -> void:
 		_montar_agua()
 
 
+# ------------------------------------------------------------------ fundações (casa acima do chão)
+var _fundacoes := {}  ## id da construção -> MeshInstance3D
+var _mat_fundacao: StandardMaterial3D
+
+
+func _montar_fundacoes() -> void:
+	for id in _fundacoes.keys():
+		_tirar_fundacao(id)
+	for c in dados.get("construcoes", []):
+		_montar_fundacao(c)
+
+
+## Saia de pedra embaixo da casa, onde o chão desce (só com terreno na receita).
+func _montar_fundacao(c: Dictionary) -> void:
+	var id := String(c.get("id", ""))
+	_tirar_fundacao(id)
+	if typeof(dados.get("terreno")) != TYPE_DICTIONARY:
+		return
+	var malha := Fundacao.malha(c, terreno())
+	if malha == null:
+		return
+	if _mat_fundacao == null:
+		_mat_fundacao = Fundacao.material()
+	var mi := MeshInstance3D.new()
+	mi.name = "Fundacao_" + id
+	mi.mesh = malha
+	mi.material_override = _mats.get("fundacao", _mat_fundacao)
+	_raiz.add_child(mi)
+	_fundacoes[id] = mi
+
+
+func _tirar_fundacao(id: String) -> void:
+	if _fundacoes.has(id):
+		var no: Node = _fundacoes[id]
+		if is_instance_valid(no):
+			no.get_parent().remove_child(no)
+			no.queue_free()
+		_fundacoes.erase(id)
+
+
+## Depois de mexer no chão: refaz a fundação das casas perto dos blocos tocados.
+func _fundacoes_perto(lote: Dictionary) -> void:
+	var t := terreno()
+	var lado_bloco := t.lado * Terreno.BLOCO
+	var areas: Array = []
+	var tudo := false
+	for o in lote.get("ops", []):
+		var cam: Array = o.get("alvo", o.get("lista", []))
+		if cam.is_empty():
+			if String(o.get("op", "")) == "muda" and o.get("para", {}).has("terreno"):
+				tudo = true
+			continue
+		if String(cam[0]) != "terreno":
+			continue
+		if cam.size() < 2:
+			tudo = true
+			continue
+		if String(cam[1]) != "blocos":
+			continue
+		var bid := String(cam[2]) if cam.size() > 2 else String(o.get("item", {}).get("id", ""))
+		var k: Variant = Terreno.chave_do_id(bid)
+		if k == null:
+			tudo = true
+			continue
+		var kk: Vector2i = k
+		areas.append(Rect2(Vector2(kk) * lado_bloco, Vector2(lado_bloco, lado_bloco)).grow(t.lado))
+	if areas.is_empty() and not tudo:
+		return
+	for c in dados.get("construcoes", []):
+		var cx := Construcoes.caixa(c, 0.5)
+		if tudo or areas.any(func(r): return r.intersects(cx)):
+			_montar_fundacao(c)
+
+
 ## Material do terreno (a grade do editor desenha nele), ou null sem terreno.
 func material_terreno() -> ShaderMaterial:
 	return _mat_terreno if is_instance_valid(_terreno_no) else null
@@ -407,6 +484,7 @@ func andares_visiveis() -> Array:
 
 func _tirar_construcao(id: String) -> void:
 	recorte.tirar(id)
+	_tirar_fundacao(id)
 	if _construcoes.has(id):
 		var no: Node = _construcoes[id]
 		if is_instance_valid(no):

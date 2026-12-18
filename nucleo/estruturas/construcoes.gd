@@ -433,3 +433,174 @@ class _Ids2:
 		var id := "%s%d" % [prefixo, n]
 		usados[id] = true
 		return id
+
+
+# ------------------------------------------------------------------ casa no terreno (Etapa 7.3)
+const FOLGA_PISO := 0.03  ## m: o terreno aplanado fica isto abaixo do piso (senão os dois brigam na tela)
+const BORDA_APLANAR := 2.0  ## m: rampa em volta da casa ao aplanar
+
+
+## Andar mais baixo da casa que tem paredes (o "térreo" da planta); {} se não houver.
+static func andar_de_baixo(c: Dictionary) -> Dictionary:
+	var melhor := {}
+	for a in c.get("andares", []):
+		if a.get("trechos", []).is_empty():
+			continue
+		if melhor.is_empty() or float(a.get("cota_m", 0.0)) < float(melhor.get("cota_m", 0.0)):
+			melhor = a
+	return melhor
+
+
+## Pegada da casa no mundo (x, z): os cômodos do andar de baixo unidos. Sem cômodo fechado, o contorno
+## convexo das paredes com 0,3 m de folga. Lista de polígonos (casas com pátio dão o de fora só).
+static func pegada(c: Dictionary) -> Array:
+	var A := andar_de_baixo(c)
+	if A.is_empty():
+		return []
+	var t := xf(c)
+	var partes: Array = []
+	for f in Planta.faces_do_andar(A):
+		partes.append(t * PackedVector2Array(f.pontos))
+	if partes.is_empty():
+		var P := PackedVector2Array()
+		for p in Planta.pontos(Planta.expandir(A)).values():
+			P.append(t * Vector2(p))
+		if P.size() < 3:
+			return []
+		var cresc := Geometry2D.offset_polygon(Geometry2D.convex_hull(P), 0.3)
+		return [cresc[0]] if not cresc.is_empty() else []
+	# une de um em um (cômodos vizinhos dividem a parede: a união fecha a junta)
+	var uniao: Array = [partes[0]]
+	for i in range(1, partes.size()):
+		var novo: PackedVector2Array = partes[i]
+		var resto: Array = []
+		for u in uniao:
+			var m := Geometry2D.merge_polygons(u, novo)
+			var fora := m.filter(func(q): return _de_fora(q, m))
+			if fora.size() == 1:
+				novo = fora[0]
+			else:
+				resto.append(u)
+		resto.append(novo)
+		uniao = resto
+	return uniao
+
+
+## Na lista que merge_polygons devolve, o polígono de fora é o que tem a maior área (os outros são furos
+## dentro dele ou peças separadas com o mesmo sentido do maior).
+static func _de_fora(q: PackedVector2Array, lista: Array) -> bool:
+	var maior: PackedVector2Array = lista[0]
+	for x in lista:
+		if absf(Vetor2D.area(x)) > absf(Vetor2D.area(maior)):
+			maior = x
+	return Geometry2D.is_polygon_clockwise(q) == Geometry2D.is_polygon_clockwise(maior)
+
+
+## Menor e maior altura do terreno debaixo da pegada (cantos e um ponto por lado_m dentro).
+## Vector2(min, max); Vector2(0, 0) sem pegada.
+static func terreno_sob(t: Terreno, polis: Array) -> Vector2:
+	var lo := INF
+	var hi := -INF
+	for P in polis:
+		var caixa_p := Rect2((P as PackedVector2Array)[0], Vector2.ZERO)
+		for p in P:
+			caixa_p = caixa_p.expand(p)
+			var h := t.altura_em(p)
+			lo = minf(lo, h)
+			hi = maxf(hi, h)
+		var passo := maxf(t.lado, 0.25)
+		var y := caixa_p.position.y
+		while y <= caixa_p.end.y:
+			var x := caixa_p.position.x
+			while x <= caixa_p.end.x:
+				var p := Vector2(x, y)
+				if Geometry2D.is_point_in_polygon(p, P):
+					var h := t.altura_em(p)
+					lo = minf(lo, h)
+					hi = maxf(hi, h)
+				x += passo
+			y += passo
+	return Vector2.ZERO if lo == INF else Vector2(lo, hi)
+
+
+## Põe a casa em cima do terreno: o piso do andar de baixo fica no ponto mais alto do chão debaixo dela
+## (onde o chão desce, a fundação aparece sozinha). Um passo do histórico.
+static func assentar(dados: Dictionary, id: String) -> Dictionary:
+	var c = Receita.resolver(dados, ["construcoes", id])
+	if typeof(c) != TYPE_DICTIONARY:
+		return {"ops": [], "nome": ""}
+	var polis := pegada(c)
+	if polis.is_empty():
+		return {"ops": [], "nome": ""}
+	var faixa := terreno_sob(Terreno.de(dados), polis)
+	var A := andar_de_baixo(c)
+	var y := snappedf(faixa.y - float(A.get("cota_m", 0.0)), 0.01)
+	return mudar_lugar(dados, id, {"base_m": y}, "Assentar casa")
+
+
+## Muda a base (altura, m), o giro (graus) e/ou a posição (x, z) da casa. O giro roda em volta do meio da
+## casa (ela não "anda" ao girar). campos: {base_m, giro, x, z}. Um passo do histórico.
+static func mudar_lugar(dados: Dictionary, id: String, campos: Dictionary, nome := "Mover casa") -> Dictionary:
+	var vazio := {"ops": [], "nome": ""}
+	var c = Receita.resolver(dados, ["construcoes", id])
+	if typeof(c) != TYPE_DICTIONARY:
+		return vazio
+	var pos: Array = c.get("pos", [0, 0, 0]).duplicate()
+	while pos.size() < 3:
+		pos.append(0)
+	var giro := float(c.get("giro", 0.0))
+	if campos.has("base_m"):
+		pos[1] = snappedf(float(campos.base_m), 0.001)
+	if campos.has("x"):
+		pos[0] = snappedf(float(campos.x), 0.001)
+	if campos.has("z"):
+		pos[2] = snappedf(float(campos.z), 0.001)
+	var novos := {}
+	if campos.has("giro"):
+		var g := fposmod(float(campos.giro), 360.0)
+		if absf(g - giro) > 1e-4:
+			# o meio da casa (no espaço dela) fica no mesmo ponto do mundo
+			var r := caixa(c, 0.0)
+			var meio_local := Vector2.ZERO
+			if r.position.x != INF:
+				meio_local = xf(c).affine_inverse() * r.get_center()
+			var meio_mundo := xf(c) * meio_local
+			var novo_xf := Transform2D(-deg_to_rad(g), Vector2.ZERO)
+			var o := meio_mundo - novo_xf * meio_local
+			pos[0] = snappedf(o.x, 0.001)
+			pos[2] = snappedf(o.y, 0.001)
+			novos["giro"] = snappedf(g, 0.01)
+	var antes: Array = c.get("pos", [0, 0, 0])
+	for i in 3:
+		if i >= antes.size() or absf(float(pos[i]) - float(antes[i])) > 1e-4:
+			novos["pos"] = pos
+			break
+	if novos.is_empty():
+		return vazio
+	return {"ops": [Operacoes.muda(dados, ["construcoes", id], novos)], "nome": nome}
+
+
+## Aplana o terreno debaixo da casa, FOLGA_PISO abaixo do piso do andar de baixo, com rampa em volta.
+static func aplanar_embaixo(dados: Dictionary, id: String) -> Dictionary:
+	var vazio := {"ops": [], "nome": ""}
+	var c = Receita.resolver(dados, ["construcoes", id])
+	if typeof(c) != TYPE_DICTIONARY:
+		return vazio
+	var A := andar_de_baixo(c)
+	var h := cota_mundo(c, A) - FOLGA_PISO
+	var ops: Array = []
+	var d := dados
+	# um pouco além das paredes (a saia da fundação fica do lado de fora delas)
+	var alem := maxf(0.5, Terreno.de(dados).lado)
+	for P0 in pegada(c):
+		var cresc := Geometry2D.offset_polygon(P0, alem, Geometry2D.JOIN_MITER)
+		var P: PackedVector2Array = cresc[0] if not cresc.is_empty() else P0
+		var r := EdicaoTerreno.aplanar(d, P, h, BORDA_APLANAR)
+		if r.ops.is_empty():
+			continue
+		ops.append_array(r.ops)
+		if pegada(c).size() > 1:
+			d = dados.duplicate(true)  # a segunda peça precisa ver a primeira já aplanada
+			for o in ops:
+				Operacoes.aplicar(d, o, 1)
+	return {"ops": ops, "nome": "Aplanar embaixo da casa"} if not ops.is_empty() else vazio
