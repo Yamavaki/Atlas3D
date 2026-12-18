@@ -31,6 +31,8 @@ const MAX_CM := 32000  ## ±320 m
 var lado := 1.0
 var camadas: Array = CAMADAS_PADRAO.duplicate(true)
 var aguas: Array = []
+var _aguas_lidas: Array = []  ## cache do agua_em (_aguas)
+const BALDE_RIO := 8.0  ## m: lado da casa do índice dos trechos do rio (agua_em)
 var area_m: Array = []  ## [x0, z0, x1, z1] da receita (vazio = pelos blocos)
 var furos: Array = []  ## [PackedVector2Array]: o terreno some ali (entrada de caverna, etapa própria)
 var _alt := {}  ## Vector2i (bloco) -> PackedFloat32Array (m)
@@ -258,25 +260,67 @@ func no_furo(p: Vector2) -> bool:
 
 ## Altura da água no ponto p (mundo), ou NAN se não há água ali.
 func agua_em(p: Vector2) -> float:
-	for a in aguas:
-		if String(a.get("tipo", "")) == "lago":
-			if Geometry2D.is_point_in_polygon(p, _poli(a.get("contorno", []))):
-				return float(a.get("nivel_m", 0.0))
-		elif String(a.get("tipo", "")) == "rio":
-			var r := no_rio(a, p)
-			if r[0] <= float(a.get("largura_m", 3.0)) * 0.5:
+	for a in _aguas():
+		if not (a.caixa as Rect2).has_point(p):
+			continue
+		if a.tipo == "lago":
+			if Geometry2D.is_point_in_polygon(p, a.poli):
+				return float(a.nivel)
+		elif a.tipo == "rio":
+			var perto: Array = a.baldes.get(Vector2i(floori(p.x / BALDE_RIO), floori(p.y / BALDE_RIO)), [])
+			if perto.is_empty():
+				continue
+			var r := _no_rio_linha(a.poli, a.niveis, float(a.nivel), p, perto)
+			if r[0] <= float(a.meia):
 				return r[1]
 	return NAN
+
+
+## As águas já lidas (polígono, caixa), para o agua_em não converter a linha a cada pergunta. Refaz quando
+## a lista muda (outro tamanho ou outra água no lugar); quem muda uma água por dentro chama esquecer_aguas().
+func _aguas() -> Array:
+	var ok := _aguas_lidas.size() == aguas.size()
+	for i in aguas.size():
+		ok = ok and is_same(_aguas_lidas[i].fonte, aguas[i])
+	if ok:
+		return _aguas_lidas
+	_aguas_lidas = []
+	for a in aguas:
+		var tipo := String(a.get("tipo", ""))
+		var P := _poli(a.get("contorno" if tipo == "lago" else "linha", []))
+		var meia := float(a.get("largura_m", 3.0)) * 0.5
+		var caixa := Rect2(P[0], Vector2.ZERO) if P.size() > 0 else Rect2()
+		for q in P:
+			caixa = caixa.expand(q)
+		var baldes := {}  # rio: casa de BALDE_RIO m -> trechos da linha que passam a menos de meia largura dela
+		if tipo == "rio":
+			for i in P.size() - 1:
+				var cx := Rect2(P[i], Vector2.ZERO).expand(P[i + 1]).grow(meia)
+				for x in range(floori(cx.position.x / BALDE_RIO), floori(cx.end.x / BALDE_RIO) + 1):
+					for z in range(floori(cx.position.y / BALDE_RIO), floori(cx.end.y / BALDE_RIO) + 1):
+						var k := Vector2i(x, z)
+						if not baldes.has(k):
+							baldes[k] = []
+						baldes[k].append(i)
+		_aguas_lidas.append({"fonte": a, "tipo": tipo, "poli": P, "caixa": caixa.grow(meia if tipo == "rio" else 0.0),
+			"meia": meia, "nivel": float(a.get("nivel_m", 0.0)), "niveis": a.get("niveis", []), "baldes": baldes})
+	return _aguas_lidas
+
+
+func esquecer_aguas() -> void:
+	_aguas_lidas = []
 
 
 ## Distância de p (mundo) até a linha do rio e o nível da água no ponto mais perto: [d, nivel].
 ## Rio com "niveis" desce ao longo da linha (interpolado); sem, nivel_m.
 static func no_rio(a: Dictionary, p: Vector2) -> Array:
-	var L := _poli(a.get("linha", []))
-	var N_: Array = a.get("niveis", [])
-	var fixo := float(a.get("nivel_m", 0.0))
+	return _no_rio_linha(_poli(a.get("linha", [])), a.get("niveis", []), float(a.get("nivel_m", 0.0)), p)
+
+
+## trechos: índices dos trechos da linha a olhar (vazio = todos).
+static func _no_rio_linha(L: PackedVector2Array, N_: Array, fixo: float, p: Vector2, trechos: Array = []) -> Array:
 	var melhor := [INF, fixo]
-	for i in L.size() - 1:
+	for i in (trechos if not trechos.is_empty() else range(L.size() - 1)):
 		var q := Geometry2D.get_closest_point_to_segment(p, L[i], L[i + 1])
 		var d := q.distance_to(p)
 		if d < melhor[0]:

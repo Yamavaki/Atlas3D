@@ -1,0 +1,275 @@
+class_name Superficies
+extends RefCounted
+## Grade de superfícies (como a do Baldur's Gate 3): em cada casa da grade, a lista dos chãos onde se fica
+## em pé, de baixo para cima (terreno, piso de andar, degrau de escada, telhado), as ligações de cada chão
+## com os chãos das 8 casas vizinhas e a região (o pedaço do mapa ligado a ele andando).
+## Entrada: Bloqueios (paredes, pisos, escadas, telhados e terreno) e a Grade. Saída: chaos(casa),
+## no_em(casa, y), ligacoes(no), regiao(no), ligados(a, b).
+## Não vai na receita: refaz-se quando os Bloqueios mudam (ou invalidar(caixa) num pedaço). Calcula sob
+## demanda, em pedaços de PEDACO x PEDACO casas. Um "nó" é Vector3i(casa.x, casa.y, índice do chão na casa).
+## Não sabe de regra de sistema nem de tamanho de token (token grande confere as casas que ocupa).
+
+const PEDACO := 16
+const MESMO := 0.05  ## m: chãos mais perto que isto na mesma casa são um só
+const FOLGA_AREA := 16.0  ## m: sem terreno, a área andável é a das construções com esta folga
+const VIZINHAS := Caminho.VIZINHAS
+const SEM := Vector3i(0, 0, -1)  ## nó nenhum
+
+var bl: Bloqueios
+var grade: Grade
+## Casas onde há chão (fora: beira do mapa). Com terreno, a área dele; sem, a das construções com folga.
+var area := Rect2i()
+var _niveis: Array = []  ## Bloqueios.niveis() (guardado: pergunta-se em toda casa)
+var _pedacos := {}  ## Vector2i (pedaço) -> {Vector2i (casa): [chão]}
+var _ligacoes := {}  ## nó -> [nó]
+var _regioes := {}  ## nó -> int
+var _n_regioes := 0
+var _degraus := {}  ## casa -> [{y, escada, construcao}] (montado uma vez)
+var _cadeias: Array = []  ## por escada: [[casa, y, tolerância], ...] do pé ao topo
+var _pulos := {}  ## nó -> [nó]: ligações pela escada (resolvidas na primeira pergunta)
+var _pulos_prontos := false
+
+
+static func de(bloqueios: Bloqueios, g: Grade) -> Superficies:
+	var s := Superficies.new()
+	s.bl = bloqueios
+	s.grade = g
+	s.area = s._area()
+	s._niveis = bloqueios.niveis()
+	s._montar_escadas()
+	return s
+
+
+# ------------------------------------------------------------------ chãos
+## Os chãos da casa, de baixo para cima: [{y (m, mundo), tipo ("terreno", "piso", "degrau", "telhado"),
+## andar (cota do andar; no telhado o andar de baixo dele; no terreno NAN), construcao (id ou ""),
+## escada (id, só no degrau), livre (m até o chão de cima; INF no último)}].
+func chaos(casa: Vector2i) -> Array:
+	var k := pedaco_de(casa)
+	if not _pedacos.has(k):
+		_pedacos[k] = {}
+	var pd: Dictionary = _pedacos[k]
+	if not pd.has(casa):
+		pd[casa] = _calcular(casa)
+	return pd[casa]
+
+
+func pedaco_de(casa: Vector2i) -> Vector2i:
+	return Vector2i(floori(float(casa.x) / PEDACO), floori(float(casa.y) / PEDACO))
+
+
+## O chão da casa mais perto da altura y (até "tolerancia" m): o nó, ou SEM.
+func no_em(casa: Vector2i, y: float, tolerancia := 0.3) -> Vector3i:
+	var lista := chaos(casa)
+	var melhor := -1
+	var dist := tolerancia
+	for i in lista.size():
+		var d := absf(float(lista[i].y) - y)
+		if d <= dist:
+			dist = d
+			melhor = i
+	return SEM if melhor < 0 else Vector3i(casa.x, casa.y, melhor)
+
+
+## O chão de um nó ({} para SEM ou nó que não existe).
+func chao(no: Vector3i) -> Dictionary:
+	if no.z < 0:
+		return {}
+	var lista := chaos(Vector2i(no.x, no.y))
+	return lista[no.z] if no.z < lista.size() else {}
+
+
+## Esquece o que foi calculado nos pedaços que tocam a caixa (mundo) e nos vizinhos deles (as ligações
+## olham uma casa para o lado). As regiões são refeitas inteiras na próxima pergunta.
+func invalidar(caixa: Rect2) -> void:
+	var a := pedaco_de(grade.casa_de(caixa.position)) - Vector2i.ONE
+	var b := pedaco_de(grade.casa_de(caixa.end)) + Vector2i.ONE
+	for j in range(a.y, b.y + 1):
+		for i in range(a.x, b.x + 1):
+			_pedacos.erase(Vector2i(i, j))
+	var x0 := a.x * PEDACO
+	var x1 := (b.x + 1) * PEDACO
+	var y0 := a.y * PEDACO
+	var y1 := (b.y + 1) * PEDACO
+	for no: Vector3i in _ligacoes.keys():
+		if no.x >= x0 - 1 and no.x <= x1 and no.y >= y0 - 1 and no.y <= y1:
+			_ligacoes.erase(no)
+	_regioes.clear()
+	_n_regioes = 0
+	_pulos.clear()
+	_pulos_prontos = false
+
+
+func _calcular(casa: Vector2i) -> Array:
+	if not area.has_point(casa):
+		return []
+	var p := grade.centro(casa)
+	var lista: Array = []
+	if bl.terreno and bl.terreno_andavel(p):
+		_por(lista, {"y": bl.chao_em(p), "tipo": "terreno", "andar": NAN, "construcao": ""})
+	# com terreno só há piso dentro das casas (caixa dos pisos); sem, o andar mais baixo é chão em todo lugar
+	if bl.terreno == null or bl.piso_perto(p, 0.01):
+		for n in _niveis:
+			var cota := float(n)
+			if not bl.tem_piso(p, cota) or bl.na_escada(p, cota):
+				continue
+			_por(lista, {"y": cota, "tipo": "piso", "andar": cota, "construcao": String(bl.piso_em(p, cota).get("construcao", ""))})
+	for d in _degraus.get(casa, []):
+		_por(lista, {"y": float(d.y), "tipo": "degrau", "andar": bl.andar_de(float(d.y)), "construcao": d.construcao, "escada": d.escada})
+	var tl := bl.telhado_pano(p)
+	if not tl.is_empty():
+		_por(lista, {"y": float(tl.y), "tipo": "telhado", "andar": bl.andar_sob(float(tl.y)), "construcao": tl.construcao})
+	if lista.size() > 1:
+		lista.sort_custom(func(a, b): return float(a.y) < float(b.y))
+	for i in lista.size():
+		lista[i].livre = float(lista[i + 1].y) - float(lista[i].y) if i + 1 < lista.size() else INF
+	return lista
+
+
+## Põe o chão na lista, a não ser que já haja um na mesma altura (o piso vence o telhado rente: terraço).
+func _por(lista: Array, c: Dictionary) -> void:
+	for o in lista:
+		if absf(float(o.y) - float(c.y)) < MESMO:
+			return
+	lista.append(c)
+
+
+func _area() -> Rect2i:
+	var r := Rect2()
+	if bl.terreno:
+		r = bl.area_terreno
+	else:
+		var tem := false
+		for s in bl.segmentos:
+			var cx := Rect2(s.a, Vector2.ZERO).expand(s.b)
+			r = cx if not tem else r.merge(cx)
+			tem = true
+		for tl in bl.telhados:
+			r = tl.caixa if not tem else r.merge(tl.caixa)
+			tem = true
+		r = r.grow(FOLGA_AREA) if tem else Rect2(-Vector2.ONE * FOLGA_AREA, Vector2.ONE * FOLGA_AREA * 2.0)
+	var a := grade.casa_de(r.position)
+	var b := grade.casa_de(r.end)
+	return Rect2i(a, b - a + Vector2i.ONE)
+
+
+# ------------------------------------------------------------------ escadas
+## Degraus por casa e a cadeia de cada escada (pé, degraus, topo), como o Caminho anda nela.
+func _montar_escadas() -> void:
+	for lg in bl.ligacoes:
+		var cp := Caminho.saida_da_escada(bl, grade, lg, false)
+		var ct := Caminho.saida_da_escada(bl, grade, lg, true)
+		# o pé pode estar no terreno (escada de fora) e o topo no telhado (escada de mão): tolerância maior
+		var cadeia: Array = [[cp, float(lg.cota_pe), Bloqueios.DEGRAU + 0.1]]
+		for d in Caminho.casas_da_escada(grade, lg):
+			if d.casa == cp or d.casa == ct:
+				continue
+			if not _degraus.has(d.casa):
+				_degraus[d.casa] = []
+			_degraus[d.casa].append({"y": float(d.cota), "escada": String(lg.id), "construcao": String(lg.get("construcao", ""))})
+			cadeia.append([d.casa, float(d.cota), MESMO])
+		cadeia.append([ct, float(lg.cota_topo), Caminho.PULO])
+		_cadeias.append(cadeia)
+
+
+func _resolver_pulos() -> void:
+	_pulos_prontos = true
+	for cadeia in _cadeias:
+		var nos: Array = []
+		for c in cadeia:
+			var no := no_em(c[0], c[1], c[2])
+			if no != SEM:
+				nos.append(no)
+			elif nos.size() > 0 and c == cadeia[-1]:
+				nos = []  # o topo não tem onde chegar: a escada não liga nada (como no Caminho)
+		for k in range(1, nos.size()):
+			_pular(nos[k - 1], nos[k])
+			_pular(nos[k], nos[k - 1])
+
+
+func _pular(a: Vector3i, b: Vector3i) -> void:
+	if not _pulos.has(a):
+		_pulos[a] = []
+	if not _pulos[a].has(b):
+		_pulos[a].append(b)
+
+
+# ------------------------------------------------------------------ ligações
+## Os chãos vizinhos para onde se vai num passo a partir do nó (8 casas em volta e a escada).
+func ligacoes(no: Vector3i) -> Array:
+	if _ligacoes.has(no):
+		return _ligacoes[no]
+	if not _pulos_prontos:
+		_resolver_pulos()
+	var saida: Array = []
+	var A := chao(no)
+	if not A.is_empty() and A.tipo != "degrau":
+		var casa := Vector2i(no.x, no.y)
+		for dv: Vector2i in VIZINHAS:
+			var b := casa + dv
+			var lista := chaos(b)
+			for j in lista.size():
+				if lista[j].tipo != "degrau" and passa(casa, A, b, lista[j]):
+					saida.append(Vector3i(b.x, b.y, j))
+	for o in _pulos.get(no, []):
+		saida.append(o)
+	_ligacoes[no] = saida
+	return saida
+
+
+## Dá para dar um passo do chão A (na casa a) para o chão B (na casa vizinha b)? Regras por par de tipos:
+## no mesmo andar, sem parede no meio (nem espremido na diagonal); no terreno, degrau ou encosta; entre
+## terreno, piso e telhado, a diferença de um degrau (ou do pulo, para o telhado) sem parede na altura do corpo.
+func passa(a: Vector2i, A: Dictionary, b: Vector2i, B: Dictionary) -> bool:
+	var ya: float = A.y
+	var yb: float = B.y
+	if A.tipo == "piso" and B.tipo == "piso":
+		return absf(ya - yb) < MESMO and Caminho.pode_passo(bl, grade, a, b, 1, ya)
+	if A.tipo == "terreno" and B.tipo == "terreno":
+		var pa := grade.centro(a)
+		var pb := grade.centro(b)
+		return Bloqueios.sobe(pa, ya, pb, yb) and (bl.sem_pecas(pa, pb) or Caminho._passa(bl, grade, a, ya, b, yb))
+	if A.tipo == "telhado" and B.tipo == "telhado":
+		return Caminho._passo_telhado(bl, grade, a, ya, b, yb)
+	var limite := Caminho.PULO if A.tipo == "telhado" or B.tipo == "telhado" else Bloqueios.DEGRAU
+	return absf(ya - yb) <= limite and Caminho._passa(bl, grade, a, ya, b, yb)
+
+
+# ------------------------------------------------------------------ regiões
+## A região do nó: chãos com o mesmo número estão ligados andando (escadas contam). -1 para SEM.
+## A primeira pergunta numa região percorre ela inteira (depois é de graça).
+func regiao(no: Vector3i) -> int:
+	if chao(no).is_empty():
+		return -1
+	if not _regioes.has(no):
+		_encher(no, _n_regioes)
+		_n_regioes += 1
+	return int(_regioes[no])
+
+
+## Dá para ir de um nó ao outro andando? (sem A*: as regiões respondem na hora "não há caminho")
+func ligados(a: Vector3i, b: Vector3i) -> bool:
+	var ra := regiao(a)
+	return ra >= 0 and ra == regiao(b)
+
+
+func _encher(ini: Vector3i, n: int) -> void:
+	_regioes[ini] = n
+	var fila: Array[Vector3i] = [ini]
+	var i := 0
+	while i < fila.size():
+		var atual: Vector3i = fila[i]
+		i += 1
+		for o: Vector3i in ligacoes(atual):
+			if not _regioes.has(o):
+				_regioes[o] = n
+				fila.append(o)
+
+
+## Quantos nós (chãos) há nos pedaços já calculados (medida).
+func calculados() -> int:
+	var n := 0
+	for k in _pedacos:
+		for casa in _pedacos[k]:
+			n += (_pedacos[k][casa] as Array).size()
+	return n

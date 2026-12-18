@@ -23,13 +23,13 @@ const CELULA := 4.0  ## tamanho do balde do índice espacial (m)
 ## y0 e y1: de que altura a que altura (m, mundo) a peça vai. so_3d = pedaço que só a visão 3D usa
 ## (parede em cima da porta, embaixo da janela): as perguntas 2D por andar não olham para ele.
 var segmentos: Array = []
-## Escadas: [{id, pe: Vector2, cota_pe, topo: Vector2, cota_topo, comp (m), pes: [Vector2], topos: [Vector2],
+## Escadas: [{id, construcao, pe: Vector2, cota_pe, topo: Vector2, cota_topo, comp (m), pes: [Vector2], topos: [Vector2],
 ## dentro_pe, dentro_topo, contornos, linha (linha do meio), pisadas: [{poli, y}] (um por degrau)}] (mundo).
 ## O caminho anda degrau por degrau pela linha (Caminho.casas_da_escada). "pes" e "topos" são as saídas possíveis
 ## em ordem de preferência (reto, depois pelos lados): a escada que termina numa parede sai de lado.
 var ligacoes: Array = []
 var _baldes := {}
-## Pisos dos andares de cima: cota -> [{caixa: Rect2, poli, furos: Array}] (mundo). Andar mais baixo de
+## Pisos dos andares de cima: cota -> [{caixa: Rect2, poli, furos: Array, construcao (id)}] (mundo). Andar mais baixo de
 ## cada construção é chão: anda-se em qualquer lugar (dentro e fora da casa).
 var _pisos := {}
 var _chao := {}  ## cotas que são chão
@@ -108,7 +108,13 @@ static func _chave_cota(cota: float) -> int:
 ## Altura (mundo) do telhado no ponto p (mundo): o pano mais alto de todos os telhados ali; NAN se não há
 ## telhado. O telhado é um andar a mais: o token pode ficar em cima dele (Caminho.achar_andares).
 func telhado_em(p: Vector2) -> float:
+	return float(telhado_pano(p).get("y", NAN))
+
+
+## O pano de telhado mais alto no ponto p (mundo): {y (mundo), construcao}; {} sem telhado (ou na chaminé).
+func telhado_pano(p: Vector2) -> Dictionary:
 	var h := NAN
+	var dono := ""
 	for tl in telhados:
 		if not (tl.caixa as Rect2).has_point(p):
 			continue
@@ -116,11 +122,12 @@ func telhado_em(p: Vector2) -> float:
 		for P: PackedVector2Array in tl.get("chamines", []):
 			na_chamine = na_chamine or Geometry2D.is_point_in_polygon(p, P)
 		if na_chamine:
-			return NAN  # em cima da chaminé não se fica (ela barra quem anda no telhado)
+			return {}  # em cima da chaminé não se fica (ela barra quem anda no telhado)
 		var y := Telhado.altura_em(tl.pecas, (tl.inv as Transform2D) * p)
 		if not is_nan(y) and (is_nan(h) or float(tl.y) + y > h):
 			h = float(tl.y) + y
-	return h
+			dono = String(tl.construcao)
+	return {} if is_nan(h) else {"y": h, "construcao": dono}
 
 
 ## Quem está na altura "cota" no ponto p está em cima de um telhado (e não num andar nem num degrau)?
@@ -256,7 +263,13 @@ func tem_piso(p: Vector2, cota := 0.0) -> bool:
 	var k := _chave_cota(cota)
 	if _chao.has(k) or (_pisos.is_empty() and absf(cota) < 0.05 and terreno == null):
 		return true
-	for pz in _pisos.get(k, []):
+	return not piso_em(p, cota).is_empty()
+
+
+## O piso de um andar de cima debaixo de p (fora dos furos): {caixa, poli, furos, construcao}; {} se não há.
+## O chão "em todo lugar" (andar mais baixo sem terreno) não é piso daqui: veja tem_piso.
+func piso_em(p: Vector2, cota := 0.0) -> Dictionary:
+	for pz in _pisos.get(_chave_cota(cota), []):
 		if not pz.caixa.has_point(p) or not Geometry2D.is_point_in_polygon(p, pz.poli):
 			continue
 		var no_furo := false
@@ -265,8 +278,8 @@ func tem_piso(p: Vector2, cota := 0.0) -> bool:
 				no_furo = true
 				break
 		if not no_furo:
-			return true
-	return false
+			return pz
+	return {}
 
 
 func _pisos_do_andar(c: Dictionary, a: Dictionary, xf: Transform2D, cota: float) -> void:
@@ -287,7 +300,7 @@ func _pisos_do_andar(c: Dictionary, a: Dictionary, xf: Transform2D, cota: float)
 		var furos: Array = buracos.duplicate()
 		for f in q.furos:
 			furos.append(xf * PackedVector2Array(f))
-		lista.append({"caixa": Vetor2D.caixa(P), "poli": P, "furos": furos})
+		lista.append({"caixa": Vetor2D.caixa(P), "poli": P, "furos": furos, "construcao": String(c.get("id", ""))})
 	_pisos[_chave_cota(cota)] = lista
 
 
@@ -314,7 +327,7 @@ func _escadas(c: Dictionary, a: Dictionary, xf: Transform2D, base_y: float) -> v
 					continue  # o pé fica aberto
 				_poe(xf * p, xf * q, "escada", id, cota)
 		var pt := EdicaoEscadas.pontas(esc)
-		var lg := {"id": id, "pe": xf * Vector2(pt.pe), "cota_pe": cota, "topo": xf * Vector2(pt.topo), "cota_topo": cota + alt, "comp": float(pt.comp)}
+		var lg := {"id": id, "construcao": String(c.get("id", "")), "pe": xf * Vector2(pt.pe), "cota_pe": cota, "topo": xf * Vector2(pt.topo), "cota_topo": cota + alt, "comp": float(pt.comp)}
 		lg.pes = [lg.pe]
 		lg.topos = [lg.topo]
 		lg.dentro_pe = lg.pe
@@ -415,6 +428,16 @@ func _poe(a: Vector2, b: Vector2, tipo: String, id: String, cota: float, so_3d :
 		if not _baldes.has(k):
 			_baldes[k] = []
 		_baldes[k].append(i)
+
+
+## Não há peça nenhuma (parede, porta, escada... de qualquer andar) perto do trecho de a até b? Atalho para
+## quem anda longe das casas (terreno aberto): nada para conferir.
+func sem_pecas(a: Vector2, b: Vector2) -> bool:
+	for x in range(floori(minf(a.x, b.x) / CELULA), floori(maxf(a.x, b.x) / CELULA) + 1):
+		for z in range(floori(minf(a.y, b.y) / CELULA), floori(maxf(a.y, b.y) / CELULA) + 1):
+			if _baldes.has(Vector2i(x, z)):
+				return false
+	return true
 
 
 func _baldes_de(a: Vector2, b: Vector2) -> Array:
