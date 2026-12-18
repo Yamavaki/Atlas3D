@@ -195,3 +195,17 @@ func _esperar(cond: Callable) -> void:
 			return
 		await arvore.process_frame
 		OS.delay_msec(10)
+
+
+func teste_explorado_3d_marca_cubinhos() -> void:
+	var e := Explorado3D.cobrindo(AABB(Vector3(-10, -2, -10), Vector3(20, 10, 20)))
+	igual(Vector3i(e.nx, e.ny, e.nz), Vector3i(20, 20, 20), "1 m de lado, 0,5 m de altura")
+	verdade(not e.visto(Vector3(1.2, 4.1, 3.3)), "nada visto no começo")
+	igual(e.marcar(PackedVector3Array([Vector3(1.2, 4.1, 3.3), Vector3(1.4, 4.2, 3.1), Vector3(50, 0, 0)])), 1, "dois pontos no mesmo cubinho, um fora")
+	verdade(e.visto(Vector3(1.9, 4.4, 3.9)), "o cubinho inteiro fica visto")
+	verdade(not e.visto(Vector3(1.2, 3.4, 3.3)), "o de baixo não")
+	var imgs := e.imagens()
+	igual(imgs.size(), 20, "uma imagem por camada de altura")
+	igual(imgs[12].get_pixel(11, 13).r > 0.9, true, "a imagem guarda o cubinho (x, z) na camada da altura")
+	var grande := Explorado3D.cobrindo(AABB(Vector3.ZERO, Vector3(2000, 60, 2000)))
+	verdade(grande.nx * grande.ny * grande.nz <= Explorado3D.MAX_CUBOS, "mapa enorme: cubinhos maiores, cabe no limite")

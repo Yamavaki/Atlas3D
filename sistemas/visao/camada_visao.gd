@@ -24,6 +24,13 @@ var _sujo := true
 var _luz_suja := true
 var _luz_andar := NAN  ## andar (cota) da luz pintada que está na textura
 var _altura_vista := NAN
+## O que já foi visto em 3D (parede de fora, telhado): marcado com os pontos que o olho enxergou.
+var explorado3d: Explorado3D
+const AMOSTRAS_OLHO := 64  ## direções por lado do cubo (64 × 64 × 6) lidas do olho para o explorado 3D
+var ms_explorar := 0.0  ## quanto custou ler o olho e marcar (medida)
+var _tex3d: ImageTexture3D
+var _versao3d := -1
+var _ler_olho_apos := -1  ## quadro depois do qual o desenho do olho está pronto para ler (-1: nada)
 var _explorados := {}  ## cota*10 -> explorado de cada andar (Image L8); o do andar do token fica na Nevoa
 var _andar_nevoa := 0
 var _bl: Bloqueios
@@ -67,6 +74,8 @@ func _process(_d: float) -> void:
 	if editor and not is_equal_approx(editor.altura_ativa(), _altura_vista):
 		_altura_vista = editor.altura_ativa()
 		_sujo = true
+	if _ler_olho_apos >= 0 and Engine.get_frames_drawn() > _ler_olho_apos:
+		_explorar_3d()
 	if _sujo:
 		refazer()
 	_acertar_foco()
@@ -193,6 +202,7 @@ func refazer() -> void:
 		olho.resolucao = int(construtor.ajustes().get("resolucao_olho", 256))
 		olho.olhar(Vector3(centro.x, float(tk.cota) + Visao.OLHO, centro.y), _visao_m(quem))
 		olho.ligar_no(_mat)
+		_ler_olho_apos = Engine.get_frames_drawn()
 		nevoa.ver([poligono_visao])
 		_subir("visivel", nevoa.imagem_visivel())
 		_subir("explorado", nevoa.imagem_explorado())
@@ -210,6 +220,7 @@ func refazer() -> void:
 	_esconder_tokens(quem)
 	_mat.set_shader_parameter("com_nevoa", com_nevoa)
 	_mat.set_shader_parameter("visao3d", com_nevoa)
+	_mat.set_shader_parameter("com_exp3d", com_nevoa and _tex3d != null)
 	_mat.set_shader_parameter("com_luz", com_luz)
 	_mat.set_shader_parameter("com_coberto", com_coberto)
 	_mat.set_shader_parameter("origem", nevoa.origem)
@@ -261,12 +272,56 @@ func _acertar_grade(dados: Dictionary) -> void:
 		caixa = caixa.expand(Vector2(float(p[0]), float(p[2])))
 	var folga := maxf(VISAO_PADRAO_M * 0.5, 8.0)
 	var nova := caixa.grow(folga)
-	if nevoa and Rect2(nevoa.origem, Vector2(nevoa.largura, nevoa.altura) * nevoa.passo).encloses(nova.grow(-folga * 0.5)):
-		return  # ainda cabe: mantém o explorado
-	nevoa = Nevoa.cobrindo(caixa, 0.25, folga)
-	_explorados.clear()
-	_tex.clear()
-	_luz_suja = true
+	if not (nevoa and Rect2(nevoa.origem, Vector2(nevoa.largura, nevoa.altura) * nevoa.passo).encloses(nova.grow(-folga * 0.5))):
+		nevoa = Nevoa.cobrindo(caixa, 0.25, folga)
+		_explorados.clear()
+		_tex.clear()
+		_luz_suja = true
+		explorado3d = null
+	_acertar_explorado3d(dados, cx)
+
+
+## O explorado 3D cobre a área da névoa e, na altura, dos andares (com folga para telhado e torre) e dos
+## tokens. Se não couber mais, é refeito (e esquece o que tinha).
+func _acertar_explorado3d(dados: Dictionary, cx: AABB) -> void:
+	var y0 := cx.position.y
+	var y1 := cx.end.y
+	if editor and editor.estado:
+		for id in editor.estado.tokens:
+			var c := float(editor.estado.tokens[id].get("cota", 0.0))
+			y0 = minf(y0, c)
+			y1 = maxf(y1, c)
+	if dados.get("terreno") is Dictionary:
+		y0 = minf(y0, -2.0)
+	var caixa := AABB(Vector3(nevoa.origem.x, y0 - 8.0, nevoa.origem.y), Vector3(nevoa.largura * nevoa.passo, y1 - y0 + 30.0, nevoa.altura * nevoa.passo))
+	var precisa := AABB(Vector3(nevoa.origem.x, y0 - 2.0, nevoa.origem.y), Vector3(nevoa.largura * nevoa.passo, y1 - y0 + 12.0, nevoa.altura * nevoa.passo))
+	if explorado3d == null or not explorado3d.cobre(precisa):
+		explorado3d = Explorado3D.cobrindo(caixa)
+		_tex3d = null
+		_versao3d = -1
+
+
+## Um quadro depois do olhar: lê o que o olho enxergou e marca no explorado 3D (a textura só sobe se mudou).
+func _explorar_3d() -> void:
+	_ler_olho_apos = -1
+	if explorado3d == null:
+		return
+	var t0 := Time.get_ticks_usec()
+	explorado3d.marcar(olho.pontos_vistos(AMOSTRAS_OLHO))
+	ms_explorar = (Time.get_ticks_usec() - t0) / 1000.0
+	if explorado3d.versao == _versao3d:
+		return
+	_versao3d = explorado3d.versao
+	var imgs := explorado3d.imagens()
+	if _tex3d and _tex3d.get_width() == explorado3d.nx and _tex3d.get_height() == explorado3d.nz and _tex3d.get_depth() == explorado3d.ny:
+		_tex3d.update(imgs)
+	else:
+		_tex3d = ImageTexture3D.new()
+		_tex3d.create(Image.FORMAT_L8, explorado3d.nx, explorado3d.nz, explorado3d.ny, false, imgs)
+		_mat.set_shader_parameter("tex_explorado3d", _tex3d)
+		_mat.set_shader_parameter("org3", explorado3d.origem)
+		_mat.set_shader_parameter("tam3", explorado3d.tamanho())
+	_mat.set_shader_parameter("com_exp3d", com_nevoa)
 
 
 ## Cada andar guarda o seu explorado: subir a escada mostra o andar de cima ainda escondido,

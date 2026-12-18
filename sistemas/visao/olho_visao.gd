@@ -144,6 +144,37 @@ static func lado_de(d: Vector3) -> int:
 	return 4 if d.z > 0.0 else 5
 
 
+## Pontos (mundo) que o olho enxergou no último desenho: lê os 6 lados da placa (chamar um quadro depois do
+## olhar) e, a cada "passo" pixels, põe o ponto a que a distância guardada chega naquela direção. Só a
+## primeira coisa vista em cada direção entra (o que está atrás não). O céu (nada até o alcance) fica de fora.
+func pontos_vistos(amostras := 64) -> PackedVector3Array:
+	var saida := PackedVector3Array()
+	for i in 6:
+		var img := _vps[i].get_texture().get_image()
+		if img == null or img.is_empty():
+			continue
+		img.convert(Image.FORMAT_RF)
+		var w := img.get_width()
+		var h := img.get_height()
+		var dados := img.get_data().to_float32_array()
+		var n := mini(amostras, w)
+		var base: Basis = Basis.looking_at(LADOS[i][0], LADOS[i][1])
+		for a in n:
+			var v := (a + 0.5) / n
+			var py := mini(int(v * h), h - 1)
+			for b in n:
+				var u := (b + 0.5) / n
+				var g := dados[py * w + mini(int(u * w), w - 1)]
+				if g >= 0.999 or g < BASE - 0.01:
+					continue  # céu (nada até o alcance) ou imagem vazia (sem placa de vídeo)
+				var dist := (g - BASE) / (1.0 - BASE) * alcance
+				var d := (base * Vector3(u * 2.0 - 1.0, 1.0 - v * 2.0, -1.0)).normalized()
+				saida.append(olho + d * dist)
+				if dist > 1.0:
+					saida.append(olho + d * (dist - 0.4))  # um pouco antes: superfície vista de raspão não fica com furos
+	return saida
+
+
 ## Distância (m) guardada no lado i na direção d (lê a imagem da placa: só para testes e medidas).
 func distancia_na_direcao(d: Vector3) -> float:
 	var i := lado_de(d)

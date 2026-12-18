@@ -49,6 +49,11 @@ uniform mat4 vp2;
 uniform mat4 vp3;
 uniform mat4 vp4;
 uniform mat4 vp5;
+// explorado 3D (Explorado3D): cubinhos já vistos; a textura vai em (x, z, camada de altura)
+uniform bool com_exp3d = false;
+uniform sampler3D tex_explorado3d : filter_linear, repeat_disable;
+uniform vec3 org3 = vec3(0.0);
+uniform vec3 tam3 = vec3(1.0);
 const float FOLGA3D = 0.3;  // m: a própria superfície vista não se tapa (erro da profundidade)
 
 // 1 se o olho enxerga o ponto p (nada na frente até ele e dentro do alcance), 0 se não.
@@ -138,6 +143,13 @@ void fragment() {
 			// o que o olho enxerga de verdade (parede de fora, telhado, outro andar); o explorado segue por andar
 			v = fundo ? 0.0 : visto3d(mundo);
 			e = max(e, v);
+			if (com_exp3d && !fundo) {
+				vec3 q = (mundo - org3) / tam3;
+				if (all(greaterThanEqual(q, vec3(0.0))) && all(lessThanEqual(q, vec3(1.0)))) {
+					// filtro linear: o cubinho vizinho de um visto já conta um pouco (sem furos na borda)
+					e = max(e, smoothstep(0.03, 0.2, texture(tex_explorado3d, vec3(q.x, q.z, q.y)).r));
+				}
+			}
 		}
 		v *= dentro;
 		e *= dentro;
