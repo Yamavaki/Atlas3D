@@ -15,6 +15,10 @@ const CAMADA_PROF := 1 << 12
 ## Objetos (barril, mesa) e chamas: a câmera do jogo desenha, as do olho não (não tapam a visão do token;
 ## só parede, porta, telhado e terreno tapam)
 const CAMADA_OBJETOS := 1 << 13
+## Sol e tochas: só a câmera do jogo vê (as do olho medem distância, não precisam de luz). Sem isto cada
+## lado do olho desenhava as sombras do sol de novo (6 passadas a mais) e o mapa de sombra feito do olho
+## vazava para a tela: partes do chão e das casas ficavam escuras e cinza na vista do mestre.
+const CAMADA_LUZES := 1 << 14
 const VISTO_PELO_OLHO := 1 | CAMADA_PROF  ## o que as câmeras do olho desenham
 const PERTO := 0.1
 static var SEM_PLACA := DisplayServer.get_name() == "headless"

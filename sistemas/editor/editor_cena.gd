@@ -146,6 +146,7 @@ func _comecar(d: Dictionary) -> void:
 	estado = EstadoMesa.da_receita(d)
 	estado.mudou.connect(_ao_mudar_estado)
 	_bloqueios = null
+	_raio_casas = null
 	ver_como = ""
 	if construtor:
 		construtor.estado = estado
@@ -508,12 +509,24 @@ func mouse_no_chao(p: Vector2) -> void:
 		return  # mesma casa da grade: nada muda (construcao_em percorre as plantas)
 	_casa_mouse_antes = casa
 	sujo_mouse = false
-	var cid := EdicaoAndares.construcao_em(dados, p)
+	mouse_na_casa(EdicaoAndares.construcao_em(dados, p))
+
+
+## A casa debaixo do mouse ("" = nenhuma), achada por quem olha o raio do mouse (CamadaVisao.foco).
+func mouse_na_casa(cid: String) -> void:
 	if cid != _casa_do_mouse:
 		_casa_do_mouse = cid
 		casa_do_mouse_mudou.emit()
 		if modo == "jogar":
 			_atualizar_corte()
+
+
+var _raio_casas: RaioCasas
+## Que casa o raio do mouse acerta (refeito quando a receita muda).
+func raio_casas() -> RaioCasas:
+	if _raio_casas == null:
+		_raio_casas = RaioCasas.de(dados, bloqueios() if historico else null)
+	return _raio_casas
 
 
 func _atualizar_andar() -> void:
@@ -568,6 +581,7 @@ func _trocar_porta(id: String) -> void:
 	var novo := _bloqueios.com_porta(id, estado.porta_aberta(id))
 	if novo == null:
 		_bloqueios = null
+		_raio_casas = null
 		return
 	Caminho.trocar_bloqueios(_bloqueios, novo, novo.get_meta("caixa_mudou"))
 	_bloqueios = novo
@@ -638,6 +652,7 @@ func _ao_mudar(lote: Dictionary, sentido: int) -> void:
 	if ver_como != "" and not estado.tokens.has(ver_como):
 		ver_como = ""
 	_bloqueios = null
+	_raio_casas = null
 	sujo_mouse = true
 	if construtor:
 		construtor.atualizar(lote, sentido)

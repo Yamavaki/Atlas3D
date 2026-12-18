@@ -181,7 +181,9 @@ func foco(cam: Camera3D) -> Vector3:
 	var p = RaioTela.no_plano(cam, tela, y)
 	if p == null:
 		return _foco
-	editor.mouse_no_chao(Vector2(p.x, p.z))
+	# a casa é a que o raio do mouse acerta primeiro (parede de cima, telhado), não a do plano do chão: com o
+	# mouse no andar de cima de um sobrado o plano cai atrás dele (rua ou outra casa)
+	editor.mouse_na_casa(_casa_no_raio(cam, tela))
 	# a casa debaixo do mouse pode ter outra base (ou outro andar à vista): o mouse de novo, no piso dela
 	var y2 := construtor.andar_de_cima_visivel(editor.casa_do_mouse()) if editor.casa_do_mouse() != "" else NAN
 	if not is_nan(y2) and absf(y2 - y) > 0.05:
@@ -189,6 +191,19 @@ func foco(cam: Camera3D) -> Vector3:
 		if p2 != null:
 			return Vector3(p2.x, y2, p2.z)
 	return Vector3(p.x, y, p.z)
+
+
+var _raio_de := []  ## [tela, câmera, RaioCasas, casa]: mouse e câmera parados não refazem a conta
+
+
+## A casa que o raio do mouse acerta ("" = nenhuma); só conta de novo se o mouse, a câmera ou a receita mudaram.
+func _casa_no_raio(cam: Camera3D, tela: Vector2) -> String:
+	var rc := editor.raio_casas()
+	if _raio_de.size() == 4 and _raio_de[0] == tela and _raio_de[1] == cam.global_transform and _raio_de[2] == rc:
+		return _raio_de[3]
+	var acerto := rc.casa(cam.project_ray_origin(tela), cam.project_ray_normal(tela))
+	_raio_de = [tela, cam.global_transform, rc, String(acerto.get("id", ""))]
+	return _raio_de[3]
 
 
 ## Refaz névoa e luz agora (os testes chamam direto).
@@ -634,7 +649,7 @@ func _esconder_tokens(quem: String) -> void:
 	var meu := NAN  # o andar de quem vê (uma vez só)
 	if com_nevoa and editor.estado.tokens.has(quem):
 		var tq: Dictionary = editor.estado.tokens[quem]
-		meu = _bl.andar_do_token(g.centro(tq.casa, int(tq.tamanho)), float(tq.cota)) if _bl else float(tq.cota)
+		meu = _andar_da_nevoa(g.centro(tq.casa, int(tq.tamanho)), float(tq.cota))
 	for id in construtor.ids_tokens():
 		var no: Node3D = construtor.token_no(id)
 		if no == null:
@@ -645,9 +660,17 @@ func _esconder_tokens(quem: String) -> void:
 		else:
 			var tk: Dictionary = editor.estado.tokens[id]
 			var p := g.centro(tk.casa, int(tk.tamanho))
-			var dele := _bl.andar_do_token(p, float(tk.cota)) if _bl else float(tk.cota)
+			var dele := _andar_da_nevoa(p, float(tk.cota))
 			var visto := nevoa.visivel_em(p) if absf(dele - meu) < 0.05 else nevoa.visivel_na_camada(dele, p)
 			no.visible = no_corte and visto
+
+
+## A camada da névoa de quem está em p (cota): no terreno é uma só (ANDAR_TERRENO), por mais que o chão
+## suba e desça; dentro de casa, o andar. Sem isto um token a 0,3 m não via outro a 0,5 m no mesmo campo.
+func _andar_da_nevoa(p: Vector2, cota: float) -> float:
+	if _bl == null:
+		return cota
+	return ANDAR_TERRENO if _bl.no_terreno(p, cota) else _bl.andar_do_token(p, cota)
 
 
 func _subir(nome: String, img: Image) -> void:

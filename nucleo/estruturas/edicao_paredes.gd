@@ -481,6 +481,57 @@ static func abertura_perto(andar_d: Dictionary, p: Vector2, raio: float) -> Dict
 	return melhor
 
 
+## Abertura de ids (ex.: as portas da partida) que o raio o + d·t atravessa, no espaço do andar (y = 0 no piso):
+## {id, trecho, d, t, largura} da mais perto, ou {}. O vão conta da folga ao lado e do peitoril até o alto.
+## Raio quase paralelo à parede (porta vista de lado): vale o ponto do piso a até raio_chao da porta.
+static func abertura_no_raio(andar_d: Dictionary, o: Vector3, d: Vector3, ids: Dictionary, raio_chao := 0.0) -> Dictionary:
+	var nos := Planta.pontos(andar_d)
+	var chao := Vector2(INF, INF)
+	var t_chao := INF
+	if d.y < -1e-6 and o.y > 0.0:
+		t_chao = -o.y / d.y
+		chao = Vector2(o.x + d.x * t_chao, o.z + d.z * t_chao)
+	var melhor := {}
+	var t_min := INF
+	for ab in andar_d.get("aberturas", []):
+		var id := String(ab.get("id", ""))
+		if not ids.has(id):
+			continue
+		var trc := _trecho(andar_d, String(ab.get("trecho", "")))
+		if trc.is_empty() or not nos.has(String(trc.de)) or not nos.has(String(trc.para)):
+			continue
+		var a: Vector2 = nos[String(trc.de)]
+		var b: Vector2 = nos[String(trc.para)]
+		var f := float(trc.get("curva_m", 0.0))
+		var larg := float(ab.get("largura_m", 1.0))
+		var d0 := float(ab.get("d", 0))
+		var p0 := Arco.ponto_na_distancia(a, b, f, d0 - larg * 0.5)
+		var p1 := Arco.ponto_na_distancia(a, b, f, d0 + larg * 0.5)
+		var u := p1 - p0
+		var comp := u.length()
+		if comp < 1e-4:
+			continue
+		u /= comp
+		var n := Vector2(-u.y, u.x)
+		var den := n.x * d.x + n.y * d.z
+		var t := INF
+		if absf(den) > 1e-6:
+			t = n.dot(p0 - Vector2(o.x, o.z)) / den
+			var q := o + d * t
+			var s := u.dot(Vector2(q.x, q.z) - p0)
+			var baixo := float(ab.get("peitoril_m", 0.0))
+			if t <= 0.0 or s < -0.1 or s > comp + 0.1 or q.y < baixo - 0.1 or q.y > baixo + float(ab.get("altura_m", 2.1)) + 0.1:
+				t = INF
+		if t == INF and raio_chao > 0.0 and t_chao < INF:
+			if Geometry2D.get_closest_point_to_segment(chao, p0, p1).distance_to(chao) <= raio_chao:
+				t = t_chao
+		if t >= t_min:
+			continue
+		t_min = t
+		melhor = {"id": id, "trecho": String(trc.id), "d": d0, "t": t, "largura": larg}
+	return melhor
+
+
 # ------------------------------------------------------------------ consultas para a ferramenta
 ## Nó mais perto de p dentro do raio: {id, p} ou {}.
 static func no_perto(andar_d: Dictionary, p: Vector2, raio: float) -> Dictionary:

@@ -16,6 +16,7 @@ func _ready() -> void:
 	_ruido.seed = randi()
 	_ruido.frequency = 1.0
 	omni_attenuation = 1.2
+	layers = OlhoVisao.CAMADA_LUZES  # só a câmera do jogo acende (as do olho só medem distância)
 	light_energy = energia_base
 	# chama visível (barata, sem textura)
 	var chama := MeshInstance3D.new()

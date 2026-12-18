@@ -374,6 +374,7 @@ func _aplicar_qualidade() -> void:
 	if get_parent():
 		for luz in get_parent().find_children("*", "DirectionalLight3D", true, false):
 			var d := luz as DirectionalLight3D
+			d.layers = OlhoVisao.CAMADA_LUZES  # as câmeras do olho não acendem o sol nem fazem a sombra dele
 			d.shadow_enabled = q.sombra_sol
 			d.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if q.divisoes_sol == 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	var mundo := get_world_3d()

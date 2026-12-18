@@ -24,7 +24,7 @@ var cotas: Array[float] = []  ## andar (m) de cada casa do caminho (muda nas esc
 
 var _casa := Vector2i.ZERO  ## casa do mouse (grade do mundo)
 var _tem_casa := false
-var _porta := {}  ## porta debaixo do mouse: {id, trecho, d}
+var _porta := {}  ## porta debaixo do mouse (de qualquer casa): {id, trecho, d, t, largura, casa, cota}
 var _caminho_para := Vector2i(1 << 30, 0)  ## para não refazer o A* a cada movimento dentro da mesma casa
 var _cota := NAN  ## andar (m) da casa do mouse: o que se vê, ou a outra ponta da escada debaixo do mouse
 var _cota_para := NAN
@@ -265,7 +265,7 @@ func _ao_mover() -> void:
 	_tem_casa = true
 	_cota = editor.altura_ativa()
 	_escada = ""
-	var p = _ponto_local(mouse_tela)
+	var olhar_porta := true  # no degrau ou no telhado o clique é para andar
 	_porta = {}
 	var esc := alvo_escada(mouse_tela)
 	if not esc.is_empty():
@@ -273,24 +273,21 @@ func _ao_mover() -> void:
 		_casa = esc.casa
 		_cota = esc.cota
 		_escada = esc.id
-		p = null
+		olhar_porta = false
 	else:
 		var tl := alvo_telhado(mouse_tela)
 		if not tl.is_empty():  # mouse em cima do telhado (que aparece): anda em cima dele
 			_casa = tl.casa
 			_cota = tl.cota
-			p = null
+			olhar_porta = false
 		elif not editor.bloqueios().tem_piso(w, _cota):
 			# mapa com relevo, mouse fora do piso do andar que se vê: o alvo é o chão debaixo do mouse
 			var alvo_chao := alvo_terreno(mouse_tela)
 			if not alvo_chao.is_empty():
 				_casa = alvo_chao.casa
 				_cota = alvo_chao.cota
-	if p != null:
-		# raio curto: clicar no meio da casa ao lado da porta tem que andar, não abrir a porta
-		var ab := EdicaoParedes.abertura_perto(_andar(), p, minf(_raio(), editor.grade.lado_m * 0.3))
-		if not ab.is_empty() and editor.estado.portas.has(String(ab.id)):
-			_porta = ab
+	if olhar_porta:
+		_porta = porta_no_raio(mouse_tela)
 	if escolhido != "" and not editor.estado.tokens.has(escolhido):
 		escolhido = ""
 	if em_outro_nucleo:
@@ -315,6 +312,67 @@ func _ao_mover() -> void:
 		else:
 			_previa_pendente = true
 	_refazer_previa()
+
+
+## Porta (de qualquer casa, num andar que aparece) que o raio do mouse atravessa; a mais perto da câmera.
+func porta_no_raio(tela: Vector2) -> Dictionary:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or editor.estado == null or editor.estado.portas.is_empty():
+		return {}
+	var o := cam.project_ray_origin(tela)
+	var dir := cam.project_ray_normal(tela)
+	var melhor := {}
+	var t_min := INF
+	var raio_chao := minf(_raio(), editor.grade.lado_m * 0.3)
+	for c: Dictionary in editor.raio_casas().cruzadas(o, dir):
+		var cid := String(c.get("id", ""))
+		var topo := editor.construtor.andar_de_cima_visivel(cid) if editor.construtor else NAN
+		var inv := Construcoes.xf3d(c).affine_inverse()
+		var lo := inv * o
+		var ld := inv.basis * dir
+		for A in c.get("andares", []):
+			var cota := float(A.get("cota_m", 0.0))
+			if not is_nan(topo) and Construcoes.base(c) + cota > topo + 0.01:
+				continue  # andar cortado (não aparece)
+			var ab := EdicaoParedes.abertura_no_raio(A, lo - Vector3(0, cota, 0), ld, editor.estado.portas, raio_chao)
+			if not ab.is_empty() and float(ab.t) < t_min:
+				t_min = float(ab.t)
+				ab["casa"] = cid
+				ab["andar"] = String(A.get("id", ""))
+				melhor = ab
+	return melhor
+
+
+## Contorno da porta p (de qualquer casa) na prévia, que fica no espaço da casa ativa.
+func _marcar_porta(p: Dictionary) -> void:
+	var c = Receita.resolver(editor.dados, ["construcoes", String(p.casa)])
+	if typeof(c) != TYPE_DICTIONARY:
+		return
+	var A = Receita.resolver(editor.dados, ["construcoes", String(p.casa), "andares", String(p.andar)])
+	if typeof(A) != TYPE_DICTIONARY:
+		return
+	var nos := Planta.pontos(A)
+	var trc := EdicaoParedes._trecho(A, String(p.trecho))
+	if trc.is_empty() or not nos.has(String(trc.de)) or not nos.has(String(trc.para)):
+		return
+	var a: Vector2 = nos[String(trc.de)]
+	var b: Vector2 = nos[String(trc.para)]
+	var f := float(trc.get("curva_m", 0.0))
+	var dd := float(p.d)
+	var L := Arco.comprimento(a, b, f)
+	var u := Arco.tangente(a, b, f, 0.0 if L < 1e-6 else dd / L)
+	var n := Vector2(-u.y, u.x) * (float(trc.get("espessura_m", 0.2)) * 0.5 + 0.06)
+	var m := u * float(p.largura) * 0.5
+	var meio := Arco.ponto_na_distancia(a, b, f, dd)
+	var y := Construcoes.cota_mundo(c, A) + 0.03
+	var de_casa := Construcoes.xf3d(c)
+	var para_ativa := _previa.global_transform.affine_inverse()
+	var P: Array = []
+	for q in [meio - m + n, meio + m + n, meio + m - n, meio - m - n]:
+		var w := para_ativa * (de_casa * Vector3(q.x, 0, q.y))
+		P.append(Vector2(w.x, w.z))
+	for i in 4:
+		_linha_y(P[i], P[(i + 1) % 4], y, y, CORES.trecho)
 
 
 ## O caminho da prévia, se ela foi para esta casa e altura e começa onde o token está; {} se não.
@@ -553,7 +611,7 @@ func _refazer_previa() -> void:
 			medida = "Sem caminho até aqui"
 	_mostrar_fantasma(com_fantasma)
 	if not _porta.is_empty():
-		_marcar_abertura(_andar(), String(_porta.trecho), float(_porta.d), _largura_da(_andar(), String(_porta.id)), CORES.trecho)
+		_marcar_porta(_porta)
 	_fechar_previa()
 
 

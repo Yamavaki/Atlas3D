@@ -313,3 +313,25 @@ func teste_previa_do_caminho_em_outro_nucleo() -> void:
 	verdade(fj.andar_ate(Vector2i(5, 3), 0.0), "anda com uma conta rodando")
 	igual(fj._tarefa, -1, "a conta terminou antes do clique usar o caminho")
 	_fechar(cena)
+
+
+## Porta achada pelo raio do mouse (de qualquer casa): pelo meio da folha, de lado pelo piso, e não fora dela.
+func teste_porta_pelo_raio() -> void:
+	var A := {
+		"nos": [{"id": "n1", "p": [0, 0]}, {"id": "n2", "p": [4, 0]}],
+		"trechos": [{"id": "t1", "de": "n1", "para": "n2", "espessura_m": 0.2}],
+		"aberturas": [{"id": "p1", "tipo": "porta", "trecho": "t1", "d": 2.0, "largura_m": 1.0, "altura_m": 2.1, "peitoril_m": 0.0}],
+	}
+	var portas := {"p1": false}
+	var o := Vector3(2.2, 3.0, 6.0)
+	var r := EdicaoParedes.abertura_no_raio(A, o, (Vector3(2.2, 1.0, 0.0) - o).normalized(), portas)
+	igual(String(r.get("id", "")), "p1", "raio pelo meio da folha acha a porta")
+	r = EdicaoParedes.abertura_no_raio(A, o, (Vector3(3.6, 1.0, 0.0) - o).normalized(), portas)
+	verdade(r.is_empty(), "raio na parede ao lado não acha")
+	r = EdicaoParedes.abertura_no_raio(A, o, (Vector3(2.2, 2.6, 0.0) - o).normalized(), portas)
+	verdade(r.is_empty(), "raio acima da porta não acha")
+	verdade(EdicaoParedes.abertura_no_raio(A, o, (Vector3(2.2, 1.0, 0.0) - o).normalized(), {}).is_empty(), "só as ids pedidas")
+	# câmera bem em cima da parede (raio no plano dela): vale o ponto do piso perto da porta
+	var cima := Vector3(2.1, 10.0, 0.0)
+	r = EdicaoParedes.abertura_no_raio(A, cima, Vector3.DOWN, portas, 0.3)
+	igual(String(r.get("id", "")), "p1", "de cima, pelo piso")
