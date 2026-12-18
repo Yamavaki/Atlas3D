@@ -294,7 +294,8 @@ func _atualizar_corte() -> void:
 		elif modo == "jogar":
 			# mestre no Jogar (ou PageUp/PageDown com token): só a casa debaixo do mouse é cortada, no andar
 			# que se vê; com o mouse fora, todas aparecem inteiras (com telhado)
-			if _casa_do_mouse != "" and not ver_tudo:
+			# no "andar" do telhado nada corta: o telhado e quem está nele aparecem
+			if _casa_do_mouse != "" and not ver_tudo and not vendo_telhado:
 				novos[_casa_do_mouse] = _altura
 		elif andar.size() >= 4 and not ver_tudo:  # no "andar" do telhado o corte fica no topo: ele aparece
 			novos[String(andar[1])] = _altura

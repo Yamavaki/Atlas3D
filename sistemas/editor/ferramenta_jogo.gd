@@ -364,6 +364,14 @@ func _refazer_previa() -> void:
 	_fechar_previa()
 
 
+## No "andar" do telhado o plano do mouse é o topo das paredes (onde fica a grade), não o piso do último andar.
+func _xf() -> Transform3D:
+	var xf := super._xf()
+	if editor and editor.vendo_telhado:
+		xf.origin.y += float(_andar().get("pe_direito_m", 3.0))
+	return xf
+
+
 func _cota_i(i: int) -> float:
 	return float(cotas[i]) if i < cotas.size() else editor.altura_ativa()
 
