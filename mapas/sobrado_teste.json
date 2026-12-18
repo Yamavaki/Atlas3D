@@ -388,6 +388,16 @@
 		}
 	],
 	"grade": { "tipo": "quadrada", "lado_m": 1, "origem": [0, 0] },
+	"grupos": [
+		{
+			"id": "g1",
+			"nome": "Construção",
+			"membros": [
+				"c1"
+			],
+			"pai": ""
+		}
+	],
 	"luzes": [
 		{ "id": "l1", "tipo": "tocha", "pos": [8, 1.8, 2], "alcance_m": 7, "cor": "#ffad5c", "energia": 2.2 },
 		{

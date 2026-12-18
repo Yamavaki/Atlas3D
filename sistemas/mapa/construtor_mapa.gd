@@ -133,7 +133,7 @@ func montar(receita_v2: Dictionary) -> void:
 ## Refaz só o que um lote do Histórico mexeu. Construções: só as tocadas; o resto: tudo.
 func atualizar(lote: Dictionary, _sentido := 1) -> void:
 	var al := Historico.alcance(lote)
-	if al.tudo or al.secoes.any(func(x): return x != "construcoes" and x != "tokens_iniciais" and x != "terreno"):
+	if al.tudo or al.secoes.any(func(x): return not x in ["construcoes", "tokens_iniciais", "terreno", "grupos"]):
 		montar(dados)
 		return
 	if "terreno" in al.secoes:

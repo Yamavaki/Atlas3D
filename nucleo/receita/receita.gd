@@ -11,7 +11,7 @@ const FORMATO := "mesa3d-cena"
 const VERSAO := 2
 
 ## Seções que são listas de itens com "id".
-const LISTAS_RAIZ := ["construcoes", "objetos", "luzes", "regioes", "tokens_iniciais", "geracoes"]
+const LISTAS_RAIZ := ["construcoes", "objetos", "luzes", "regioes", "tokens_iniciais", "geracoes", "grupos"]
 ## Chaves que vêm primeiro ao gravar, nesta ordem; as outras vêm depois, em ordem alfabética.
 const ORDEM_CHAVES := ["formato", "versao", "id", "tipo", "nome", "de", "para", "p", "pos", "casa"]
 
@@ -29,6 +29,7 @@ static func nova(nome := "Cena nova", lado_m := 1.5) -> Dictionary:
 		"objetos": [],
 		"luzes": [],
 		"tokens_iniciais": [],
+		"grupos": [],
 	}
 
 

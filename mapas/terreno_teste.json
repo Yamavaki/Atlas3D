@@ -128,6 +128,24 @@
 		}
 	],
 	"grade": { "tipo": "quadrada", "lado_m": 1, "origem": [0, 0] },
+	"grupos": [
+		{
+			"id": "g1",
+			"nome": "Casa 1",
+			"membros": [
+				"c1"
+			],
+			"pai": ""
+		},
+		{
+			"id": "g2",
+			"nome": "Casa 2",
+			"membros": [
+				"c2"
+			],
+			"pai": ""
+		}
+	],
 	"luzes": [],
 	"materiais": {
 		"parede": {

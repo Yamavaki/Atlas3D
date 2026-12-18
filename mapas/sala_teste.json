@@ -69,6 +69,16 @@
 		}
 	],
 	"grade": { "tipo": "quadrada", "lado_m": 1.5, "origem": [0, 0] },
+	"grupos": [
+		{
+			"id": "g1",
+			"nome": "Sala",
+			"membros": [
+				"c1"
+			],
+			"pai": ""
+		}
+	],
 	"luzes": [
 		{
 			"id": "l1",

@@ -1063,6 +1063,72 @@
 		}
 	],
 	"grade": { "tipo": "quadrada", "lado_m": 1, "origem": [0, 0] },
+	"grupos": [
+		{
+			"id": "g1",
+			"nome": "Construção",
+			"membros": [
+				"c1"
+			],
+			"pai": ""
+		},
+		{
+			"id": "g2",
+			"nome": "Construção",
+			"membros": [
+				"c2"
+			],
+			"pai": ""
+		},
+		{
+			"id": "g3",
+			"nome": "Construção",
+			"membros": [
+				"c3"
+			],
+			"pai": ""
+		},
+		{
+			"id": "g4",
+			"nome": "Construção",
+			"membros": [
+				"c4"
+			],
+			"pai": ""
+		},
+		{
+			"id": "g5",
+			"nome": "Construção",
+			"membros": [
+				"c5"
+			],
+			"pai": ""
+		},
+		{
+			"id": "g6",
+			"nome": "Construção",
+			"membros": [
+				"c6"
+			],
+			"pai": ""
+		},
+		{
+			"id": "g7",
+			"nome": "Construção",
+			"membros": [
+				"c7"
+			],
+			"pai": ""
+		},
+		{
+			"id": "g8",
+			"nome": "Construção",
+			"membros": [
+				"c8"
+			],
+			"pai": ""
+		}
+	],
 	"luzes": [],
 	"materiais": {
 		"parede": {
