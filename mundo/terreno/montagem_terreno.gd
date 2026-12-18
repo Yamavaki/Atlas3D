@@ -15,7 +15,10 @@ var _passo := 1
 var _no: Node3D  ## "Terreno": pedaços TP_x_y e "Agua"
 var _area := Rect2()
 var _pedacos := {}  ## Vector2i -> MeshInstance3D
-var _fundacoes := {}  ## id da construção -> MeshInstance3D
+var _fundacoes := {}  ## id da construção -> true (a malha mora nos lotes de desenho, por região)
+## Lotes de desenho do ConstrutorMapa: as fundações vão para eles (uma cidade de 140 casas tinha um desenho
+## por fundação). Sem lotes (null), cada fundação é um nó.
+var lotes: LotesDesenho
 var _mat_fundacao: ShaderMaterial
 var _mascaras: MascarasTerreno  ## pintura numa textura (pintar não refaz malha)
 
@@ -215,14 +218,26 @@ func montar_fundacao(dados: Dictionary, c: Dictionary) -> void:
 	mi.name = "Fundacao_" + id
 	mi.mesh = malha
 	mi.material_override = _mats.get("fundacao", _mat_fundacao)
+	if lotes:
+		lotes.registrar_solta("fundacao:" + id, mi)
+		mi.free()
+		_fundacoes[id] = true
+		return
 	_raiz.add_child(mi)
 	_fundacoes[id] = mi
 
 
+## A casa tem fundação montada (para os testes).
+func tem_fundacao(id: String) -> bool:
+	return _fundacoes.has(id)
+
+
 func tirar_fundacao(id: String) -> void:
+	if lotes:
+		lotes.tirar("fundacao:" + id)
 	if _fundacoes.has(id):
-		var no: Node = _fundacoes[id]
-		if is_instance_valid(no):
+		var no: Variant = _fundacoes[id]
+		if no is Node and is_instance_valid(no):
 			no.get_parent().remove_child(no)
 			no.queue_free()
 		_fundacoes.erase(id)

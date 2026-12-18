@@ -19,16 +19,8 @@ func _ready() -> void:
 	light_energy = energia_base
 	# chama visível (barata, sem textura)
 	var chama := MeshInstance3D.new()
-	var esf := SphereMesh.new()
-	esf.radius = 0.07
-	esf.height = 0.16
-	esf.radial_segments = 8
-	esf.rings = 4
-	chama.mesh = esf
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = light_color.lightened(0.3)
-	chama.material_override = m
+	chama.mesh = _malha_chama()
+	chama.material_override = _material_chama(light_color.lightened(0.3))
 	chama.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(chama)
 
@@ -39,3 +31,30 @@ func _process(delta: float) -> void:
 		light_energy = 0.0
 		return
 	light_energy = energia_base * (1.0 + _ruido.get_noise_1d(_t) * variacao)
+
+
+# ------------------------------------------------------------------ chama (malha e material divididos)
+# Todas as tochas usam a mesma esfera e um material por cor: assim as chamas viram um desenho só por região
+# (LotesInstancias), em vez de um por tocha.
+static var _esfera: SphereMesh
+static var _mats_chama := {}
+
+
+static func _malha_chama() -> SphereMesh:
+	if _esfera == null:
+		_esfera = SphereMesh.new()
+		_esfera.radius = 0.07
+		_esfera.height = 0.16
+		_esfera.radial_segments = 8
+		_esfera.rings = 4
+	return _esfera
+
+
+static func _material_chama(cor: Color) -> StandardMaterial3D:
+	var k := cor.to_html()
+	if not _mats_chama.has(k):
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = cor
+		_mats_chama[k] = m
+	return _mats_chama[k]

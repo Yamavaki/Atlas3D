@@ -93,13 +93,13 @@ func teste_construtor_faz_e_refaz_fundacao() -> void:
 	cm.receita = ""  # quem monta é o teste
 	arvore.root.add_child(cm)
 	cm.montar(k.dados)
-	verdade(cm.find_children("Fundacao_" + k.id, "", true, false).size() == 1, "fundação montada")
+	verdade(cm._terreno_m.tem_fundacao(k.id), "fundação montada")
 	r = Construcoes.aplanar_embaixo(k.dados, k.id)
 	var lote: Dictionary = k.h.exec(r.ops, r.nome)
 	cm.atualizar(lote)
 	await arvore.process_frame
-	verdade(cm.find_children("Fundacao_" + k.id, "", true, false).is_empty(), "aplanado: fundação some")
+	verdade(not cm._terreno_m.tem_fundacao(k.id), "aplanado: fundação some")
 	lote = k.h.desfazer()
 	cm.atualizar(lote, -1)
-	verdade(cm.find_children("Fundacao_" + k.id, "", true, false).size() == 1, "desfazer: volta")
+	verdade(cm._terreno_m.tem_fundacao(k.id), "desfazer: volta")
 	cm.queue_free()

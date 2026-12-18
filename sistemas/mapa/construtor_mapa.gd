@@ -101,6 +101,9 @@ func montar(receita_v2: Dictionary) -> void:
 	lotes.regiao = float(ajustes().get("regiao_lotes", LotesDesenho.REGIAO))
 	lotes.texturas_trocadas.connect(func(_t): _camadas_sujas = true)
 	_raiz.add_child(lotes)
+	folhas_lote = LotesInstancias.new()
+	folhas_lote.regiao = lotes.regiao
+	_raiz.add_child(folhas_lote)
 	_camadas_sujas = true
 	_construcoes.clear()
 	_folhas.clear()
@@ -118,8 +121,10 @@ func montar(receita_v2: Dictionary) -> void:
 	var n_pecas := _refazer_lotes()
 	var caixa := caixa_construcoes()
 	_terreno_m = MontagemTerreno.new(_raiz, _mats, int(ajustes().get("passo_terreno", 1)))
+	_terreno_m.lotes = lotes
 	_terreno_m.montar(dados, caixa)
 	_terreno_m.montar_fundacoes(dados, _escondidas)
+	lotes.refazer()  # as fundações entram nos lotes
 	var n_obj := 0
 	for o in dados.get("objetos", []):
 		if not _escondidas.has(String(o.get("id", ""))) and _criar_objeto(o):
@@ -149,6 +154,7 @@ func atualizar(lote: Dictionary, _sentido := 1) -> void:
 		return
 	if "terreno" in al.secoes:
 		_terreno_m.atualizar(dados, lote, caixa_construcoes())
+		lotes.refazer()  # fundações refeitas perto dos blocos tocados
 	if "tokens_iniciais" in al.secoes:
 		_criar_tokens()
 	var ids := {}
@@ -222,11 +228,12 @@ func _montar_construcao(c: Dictionary) -> int:
 	lotes.registrar(String(c.get("id", "")), r.no)
 	_raiz.add_child(r.no)
 	_construcoes[String(c.get("id", ""))] = r.no
-	_aplicar_corte(r.no)
-	_cortes_sujos = true
 	for id in r.folhas:
 		_folhas[id] = r.folhas[id]
 		_por_folha(id, false)
+	folhas_lote.registrar(String(c.get("id", "")), r.folhas)
+	_aplicar_corte(r.no)
+	_cortes_sujos = true
 	return r.pecas
 
 
@@ -243,6 +250,7 @@ func _refazer_lotes() -> int:
 
 
 var lotes: LotesDesenho  ## desenho juntado por região e material (as malhas paradas das construções)
+var folhas_lote: LotesInstancias  ## folhas, vidros, objetos e chamas: uma MultiMesh por região, malha e material
 var _camadas_sujas := true
 
 
@@ -275,6 +283,7 @@ func _aplicar_corte(no: Node3D) -> void:
 			# o telhado some quando o corte fica abaixo do beiral dele (olhando o último andar ou de dentro)
 			_cortar_parte(andar, no.position.y + float(andar.get_meta("cota", 0.0)) > corte)
 	lotes.subir()  # só a textura das camadas: as regiões não mudam com o corte
+	folhas_lote.sujar_construcao(String(no.name))
 
 
 ## Andar ou telhado cortado: a camada dele nos lotes some (fica só a sombra), e o que ficou no nó (folhas,
@@ -316,6 +325,7 @@ func andares_visiveis() -> Array:
 func _tirar_construcao(id: String) -> void:
 	recorte.tirar(id)
 	lotes.tirar(id)
+	folhas_lote.tirar(id)
 	if _terreno_m:
 		_terreno_m.tirar_fundacao(id)
 	if _construcoes.has(id):
@@ -454,6 +464,7 @@ func _subir_cortes() -> void:
 	todos.append(_material_padrao())
 	for m in todos:
 		MaterialMesa.cortes(m, recorte.textura)
+	folhas_lote.sujar_tudo()
 	for id in _folhas:
 		var v: Variant = _folhas[id]
 		if not is_instance_valid(v):
@@ -495,6 +506,7 @@ func _criar_objeto(o: Dictionary) -> bool:
 	inst.rotation_degrees.y = float(o.get("giro", 0.0))
 	inst.scale = Vector3.ONE * float(o.get("escala", 1.0))
 	_raiz.add_child(inst)
+	folhas_lote.registrar_no(inst.name, inst)
 	return true
 
 
@@ -509,9 +521,16 @@ func _criar_luz(l: Dictionary) -> void:
 	t.omni_range = float(l.get("alcance_m", 8.0))
 	t.energia_base = float(l.get("energia", 2.0))
 	t.shadow_enabled = ajustes().sombra_tochas
+	var longe := float(ajustes().get("luz_longe_m", 0.0))
+	if longe > 0.0:  # de perto igual; de longe a tocha some aos poucos (cidade inteira na tela)
+		t.distance_fade_enabled = true
+		t.distance_fade_begin = longe
+		t.distance_fade_length = longe * 0.25
+		t.distance_fade_shadow = float(ajustes().get("sombra_luz_longe_m", longe))
 	t.pintada = _luz_pintada
 	_raiz.add_child(t)
 	_tochas.append(t)
+	folhas_lote.registrar_no(t.name, t)
 
 
 ## No nível baixo a CamadaVisao pinta a luz das tochas (sem vazar parede); a luz real fica apagada.
@@ -551,8 +570,11 @@ func _por_folha(id: String, animar: bool) -> void:
 		var alvo: float = float(piv.get_meta("giro_fechada")) + (ABRE_PORTA * float(piv.get_meta("sentido")) if aberta else 0.0)
 		if animar and is_inside_tree():
 			_trocar_tween(piv).tween_property(piv, "rotation:y", alvo, TEMPO_PORTA).set_trans(Tween.TRANS_SINE)
+			folhas_lote.sujar(id, int(TEMPO_PORTA * 1000.0) + 100)
 		else:
 			piv.rotation.y = alvo
+			if folhas_lote:
+				folhas_lote.sujar(id)
 
 
 ## Leva o token à casa do estado, passando pelas casas do caminho.

@@ -74,6 +74,36 @@ func registrar(cid: String, raiz: Node3D) -> void:
 		_sujas[p.reg] = true
 
 
+## Passa uma malha solta (fora de construção; fundação) para os lotes, com o material dela por cima, que
+## pode ser outro que o da mesa (não tem corte de andar). dono: chave para tirar depois. A malha não precisa
+## estar na árvore e não é mexida.
+func registrar_solta(dono: String, mi: MeshInstance3D) -> void:
+	tirar(dono)
+	if mi.mesh == null or mi.material_override == null:
+		return
+	var lista: Array = []
+	for s in mi.mesh.get_surface_count():
+		var arr: Array = mi.mesh.surface_get_arrays(s)
+		var V: PackedVector3Array = mi.transform * (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+		if V.is_empty():
+			continue
+		var U2 := PackedVector2Array()
+		U2.resize(V.size())
+		var c := V[0]
+		lista.append({
+			"reg": Vector2i(floori(c.x / regiao), floori(c.z / regiao)),
+			"chave": "%d|%d" % [mi.material_override.get_instance_id(), mi.cast_shadow], "mat": mi.material_override,
+			"sombra": mi.cast_shadow, "v": V,
+			"n": arr[Mesh.ARRAY_NORMAL] if arr[Mesh.ARRAY_NORMAL] != null else PackedVector3Array(),
+			"t": arr[Mesh.ARRAY_TANGENT] if arr[Mesh.ARRAY_TANGENT] != null else PackedFloat32Array(),
+			"u": arr[Mesh.ARRAY_TEX_UV] if arr[Mesh.ARRAY_TEX_UV] != null else PackedVector2Array(),
+			"u2": U2, "i": arr[Mesh.ARRAY_INDEX],
+		})
+	_pecas[dono] = lista
+	for p in lista:
+		_sujas[p.reg] = true
+
+
 ## Tira a construção dos lotes (as regiões dela são refeitas no próximo refazer).
 func tirar(cid: String) -> void:
 	for p in _pecas.get(cid, []):

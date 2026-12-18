@@ -27,7 +27,7 @@ const NIVEIS := {
 		"faixas_telhado": 6,  # faixas de um telhado curvo (cúpula, abóbada, sino)
 		"passos_curva": 6,  # pedacinhos por quarto de círculo de uma parede curva (só a malha)
 		"passo_terreno": 2,  # pontos do terreno por vértice da malha (2 = um a cada 2 m)
-		"regiao_lotes": 32.0,  # m: região dos lotes de desenho (tochas de verdade: menor, para caber no limite de luzes por malha)
+		"regiao_lotes": 64.0,  # m: região dos lotes de desenho (luz pintada: sem limite de luzes por malha; com tochas de verdade é menor)
 		"resolucao_olho": 128,  # pixels de cada lado do cubo da visão 3D do token (OlhoVisao)
 		"estimar_fraca": true,  # a meta de tempo confere a estimativa no i3-7020U (MaquinaFraca), não este PC
 		"estimar_gpu": true,  # e a placa estimada na Intel HD 620
@@ -47,7 +47,9 @@ const NIVEIS := {
 		"faixas_telhado": 8,
 		"passos_curva": 12,
 		"passo_terreno": 1,
-		"regiao_lotes": 16.0,
+		"regiao_lotes": 32.0,  # cidade: poucas tochas por região de 32 m (o limite é 16 luzes por malha)
+		"luz_longe_m": 45.0,  # tocha mais longe da câmera que isto se apaga devagar (não ilumina nem faz sombra)
+		"sombra_luz_longe_m": 25.0,  # sombra de tocha só até aqui (cada sombra de tocha = 6 passadas)
 		"resolucao_olho": 256,
 		"estimar_fraca": true,
 		"meta": {"desenhos": 800, "triangulos": 500000, "vram_mb": 1024, "quadro_ms": 33.3},
@@ -67,6 +69,8 @@ const NIVEIS := {
 		"passos_curva": 24,
 		"passo_terreno": 1,
 		"regiao_lotes": 16.0,
+		"luz_longe_m": 90.0,
+		"sombra_luz_longe_m": 45.0,
 		"resolucao_olho": 384,
 		"estimar_fraca": false,
 		"meta": {"desenhos": 2000, "triangulos": 2000000, "vram_mb": 2048, "quadro_ms": 16.7},
