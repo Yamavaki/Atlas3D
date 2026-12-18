@@ -202,10 +202,10 @@ var _raio_de := []  ## [tela, câmera, RaioCasas, casa]: mouse e câmera parados
 
 ## A casa que o raio do mouse acerta ("" = nenhuma); só conta de novo se o mouse, a câmera ou a receita mudaram.
 func _casa_no_raio(cam: Camera3D, tela: Vector2) -> String:
-	var rc := editor.raio_casas()
+	var rc: RaioCasas = editor.raio_casas()
 	if _raio_de.size() == 4 and _raio_de[0] == tela and _raio_de[1] == cam.global_transform and _raio_de[2] == rc:
 		return _raio_de[3]
-	var acerto := rc.casa(cam.project_ray_origin(tela), cam.project_ray_normal(tela))
+	var acerto: Dictionary = rc.casa(cam.project_ray_origin(tela), cam.project_ray_normal(tela))
 	_raio_de = [tela, cam.global_transform, rc, String(acerto.get("id", ""))]
 	return _raio_de[3]
 

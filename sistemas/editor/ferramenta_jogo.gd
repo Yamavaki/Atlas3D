@@ -331,7 +331,7 @@ func porta_no_raio(tela: Vector2) -> Dictionary:
 	var raio_chao := minf(_raio(), editor.grade.lado_m * 0.3)
 	for c: Dictionary in editor.raio_casas().cruzadas(o, dir):
 		var cid := String(c.get("id", ""))
-		var topo := editor.construtor.andar_de_cima_visivel(cid) if editor.construtor else NAN
+		var topo: float = editor.construtor.andar_de_cima_visivel(cid) if editor.construtor else NAN
 		var inv := Construcoes.xf3d(c).affine_inverse()
 		var lo := inv * o
 		var ld := inv.basis * dir
@@ -500,7 +500,7 @@ func alvo_piso(tela: Vector2) -> Dictionary:
 		if hit != null:
 			t_min = (hit as Vector3).distance_to(o)
 	for c: Dictionary in editor.raio_casas().cruzadas(o, d):
-		var topo := editor.construtor.andar_de_cima_visivel(String(c.get("id", "")))
+		var topo: float = editor.construtor.andar_de_cima_visivel(String(c.get("id", "")))
 		if is_nan(topo):
 			continue  # casa inteira: os pisos ficam escondidos atrás das paredes e do telhado
 		for A in c.get("andares", []):
