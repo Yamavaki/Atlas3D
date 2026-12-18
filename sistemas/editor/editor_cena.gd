@@ -403,7 +403,8 @@ func ir_para_casa(id_c: String) -> bool:
 ## Clique (fora do painel) nos modos de construção, menos Parede e Sala (essas acham a casa pelo desenho):
 ## a casa debaixo do mouse vira a ativa antes da ferramenta agir.
 func _trocar_casa_pelo_clique(tela: Vector2) -> void:
-	if modo in ["jogar", "parede", "sala", "terreno"] or historico == null:
+	# pintar material não troca a casa editada: o corte dela esconderia o telhado que se quer pintar
+	if modo in ["jogar", "parede", "sala", "terreno", "materiais"] or historico == null:
 		return
 	if get_viewport().gui_get_hovered_control() != null:
 		return
