@@ -30,6 +30,7 @@ varying float escada;
 uniform float brilho_escada = 0.3;  // a escada aparece mesmo no escuro embaixo da laje
 varying float parede;  // índice da parede (UV2.x): > 0 é parede (o topo dela não leva grade)
 varying vec3 mundo;
+varying vec3 normal_mundo;  // normal da malha no mundo, sem a virada do Godot (ver "frente" no fragment)
 #include "res://sistemas/mapa/grade.gdshaderinc"
 const float GRADE_DEITADO = 0.64;  // normal.y mínima de chão que leva grade (até ~50°, como o telhado andável)
 
@@ -41,6 +42,7 @@ void vertex() {
 	escada = UV2.x < -0.5 ? 1.0 : 0.0;
 	parede = UV2.x;
 	mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	normal_mundo = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	escondido = 0.0;
 	int k = int(UV2.y + 0.5);
 	if (com_camadas && k > 0) {
@@ -57,6 +59,11 @@ vec4 triplanar(sampler2D s, vec3 w, vec3 p) {
 }
 
 void fragment() {
+	// frente ou avesso pela própria geometria (normal x olho), não por FRONT_FACING: no Compatibility o
+	// estado de giro das faces pode ficar trocado em alguns desenhos e a casa saía preta/cinza
+	vec3 olho_mundo = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+	vec3 n_geo = normalize(normal_mundo);
+	bool frente = dot(n_geo, olho_mundo - mundo) >= 0.0;
 	bool aresta = false;  // beirada do corte: uma linha escura marca o topo do toco
 	// as câmeras do olho do token (OlhoVisao, camada 13) veem a parede inteira: o recorte é só da tela
 	bool olho_token = (CAMERA_VISIBLE_LAYERS & 4096u) != 0u;
@@ -70,7 +77,7 @@ void fragment() {
 		}
 		aresta = y > corte_y - 0.02;
 	}
-	if (!FRONT_FACING && parede > 0.5) {
+	if (!frente && parede > 0.5) {
 		// parede cortada vista por cima: o avesso faz de "tampa" do toco, deitada e um pouco mais
 		// escura que a parede (como no The Sims), em vez de um buraco preto
 		// o avesso fica dentro da sombra da própria parede (no passe de sombra nada é cortado):
@@ -81,12 +88,13 @@ void fragment() {
 		NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 		ROUGHNESS = 1.0;
 		SPECULAR = 0.0;
-	} else if (!FRONT_FACING || aresta) {
+	} else if (!frente || aresta) {
 		// avesso de outras peças, ou a beirada fina do corte: escuro e fosco
 		ALBEDO = tinta.rgb * (aresta ? 0.3 : 0.06);
 		ROUGHNESS = 1.0;
 		SPECULAR = 0.0;
 	} else {
+		NORMAL = normalize((VIEW_MATRIX * vec4(n_geo, 0.0)).xyz);  // a normal da frente, venha a face como vier
 		if (por_uv) {
 			vec2 uv = UV * escala.xy;
 			ALBEDO = tinta.rgb * texture(textura_cor, uv).rgb;
