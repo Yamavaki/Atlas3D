@@ -184,6 +184,10 @@ func foco(cam: Camera3D) -> Vector3:
 	# a casa é a que o raio do mouse acerta primeiro (parede de cima, telhado), não a do plano do chão: com o
 	# mouse no andar de cima de um sobrado o plano cai atrás dele (rua ou outra casa)
 	editor.mouse_na_casa(_casa_no_raio(cam, tela))
+	if editor.casa_do_mouse() == "":
+		# o mouse não toca casa nenhuma (rua, terreno): nada corta. Sem isto o plano do chão caía dentro de
+		# uma casa com fundação alta e cortava as paredes de baixo com o resto da casa inteira por cima
+		return SEM_FOCO_LONGE
 	# a casa debaixo do mouse pode ter outra base (ou outro andar à vista): o mouse de novo, no piso dela
 	var y2 := construtor.andar_de_cima_visivel(editor.casa_do_mouse()) if editor.casa_do_mouse() != "" else NAN
 	if not is_nan(y2) and absf(y2 - y) > 0.05:

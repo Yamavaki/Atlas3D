@@ -276,10 +276,15 @@ func _ao_mover() -> void:
 		olhar_porta = false
 	else:
 		var tl := alvo_telhado(mouse_tela)
+		var pz := {} if not tl.is_empty() else alvo_piso(mouse_tela)
 		if not tl.is_empty():  # mouse em cima do telhado (que aparece): anda em cima dele
 			_casa = tl.casa
 			_cota = tl.cota
 			olhar_porta = false
+		elif not pz.is_empty():
+			# piso de um andar que aparece (o de cima de um sobrado cortado, outra casa com outra base)
+			_casa = pz.casa
+			_cota = pz.cota
 		elif not editor.bloqueios().tem_piso(w, _cota):
 			# mapa com relevo, mouse fora do piso do andar que se vê: o alvo é o chão debaixo do mouse
 			var alvo_chao := alvo_terreno(mouse_tela)
@@ -474,6 +479,43 @@ func alvo_terreno(tela: Vector2) -> Dictionary:
 	if not bl.terreno_andavel(c):
 		return {}
 	return {"casa": casa, "cota": bl.chao_em(c)}
+
+
+## O piso que o raio do mouse acerta primeiro, entre os andares que aparecem das casas que ele cruza (casa
+## inteira, com telhado, não conta: o raio passaria pela parede): {casa, cota}; {} se nenhum, ou se o
+## terreno vem antes. Sem isto o clique usava o plano do andar ativo e caía no térreo.
+func alvo_piso(tela: Vector2) -> Dictionary:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or editor.construtor == null:
+		return {}
+	var o := cam.project_ray_origin(tela)
+	var d := cam.project_ray_normal(tela)
+	if d.y > -1e-4:
+		return {}
+	var bl := editor.bloqueios()
+	var melhor := {}
+	var t_min := INF
+	if bl.terreno != null:
+		var hit = bl.terreno.raio(o, d)
+		if hit != null:
+			t_min = (hit as Vector3).distance_to(o)
+	for c: Dictionary in editor.raio_casas().cruzadas(o, d):
+		var topo := editor.construtor.andar_de_cima_visivel(String(c.get("id", "")))
+		if is_nan(topo):
+			continue  # casa inteira: os pisos ficam escondidos atrás das paredes e do telhado
+		for A in c.get("andares", []):
+			var y := Construcoes.cota_mundo(c, A)
+			if y > topo + 0.01:
+				continue  # andar cortado
+			var t := (y - o.y) / d.y
+			if t <= 0.0 or t >= t_min:
+				continue
+			var q := o + d * t
+			var w := Vector2(q.x, q.z)
+			if bl.tem_piso(w, y):
+				t_min = t
+				melhor = {"casa": editor.grade.casa_de(w), "cota": y}
+	return melhor
 
 
 ## O telhado debaixo do mouse (só o que aparece, não cortado): {casa, cota (altura do telhado no meio da
