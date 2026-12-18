@@ -1,5 +1,5 @@
 extends SceneTree
-## Print dos detalhes do telhado: água-furtada, lanternim (saia de vidro), chaminé e estufa de vidro.
+## Print dos detalhes do telhado: água-furtada com janela, lanternim (saia de vidro), chaminé, furo e estufa de vidro.
 ## Uso: xvfb-run godot --path . -s res://ferramentas/foto_detalhes_telhado.gd -- nivel prefixo
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -24,6 +24,8 @@ func _initialize() -> void:
 	h.exec(rl.ops, rl.nome)
 	var rc := EdicaoTelhado.chamine(dados, cam_a, tid, Vector2(2.2, 2.0))
 	h.exec(rc.ops, rc.nome)
+	var rfu := EdicaoTelhado.furo(dados, cam_a, tid, Vector2(9.5, 5.2), 1.2)
+	h.exec(rfu.ops, rfu.nome)
 	# estufa de vidro ao lado
 	var r2 := EdicaoParedes.sala(dados, [], Vector2(14, 1), Vector2(19, 5))
 	h.exec(r2.ops, r2.nome)
@@ -50,7 +52,7 @@ func _initialize() -> void:
 		cam.centralizar(Vector3(9, 2, 4))
 		cam.giro = giro
 		cam.inclinacao = 38.0
-		cam.distancia = 26.0
+		cam.distancia = 20.0
 		cam._atualizar(1.0)
 		for k in 12:
 			await process_frame

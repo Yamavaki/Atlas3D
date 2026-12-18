@@ -517,6 +517,11 @@ func teste_agua_furtada_lanternim_e_chamine() -> void:
 	perto(Telhado.altura_em(vis, Vector2(1, 0.3)), antes, 0.01, "fora dela o telhado continua igual")
 	verdade(Telhado.oitoes(Telhado.alas_de(c.telhados[0])).size() >= 1, "frente em oitão")
 	igual(Telhado.saias(c.telhados[0]).size(), 4, "bochechas (saia) da água-furtada")
+	var jan := Telhado.janelas(c.telhados[0])
+	igual(jan.size(), 1, "água-furtada com janela na frente")
+	if jan.size() == 1:
+		perto((jan[0].centro as Vector2).y, 0.0, 0.25, "janela no lado da parede (z = 0)")
+		verdade(float(jan[0].y1) > float(jan[0].y0) + 0.5, "janela com altura")
 	# lanternim na ala principal
 	var topo_antes := Telhado.altura_em(vis, Vector2(5, 3))
 	var rl := EdicaoTelhado.lanternim(k.dados, k.cam, tid, aid)
@@ -538,10 +543,20 @@ func teste_agua_furtada_lanternim_e_chamine() -> void:
 	verdade(is_nan(bl.telhado_em(Vector2(2.5, 2.0))), "em cima da chaminé não se anda")
 	verdade(not is_nan(bl.telhado_em(Vector2(4.5, 2.0))), "ao lado dela sim")
 	igual(EdicaoTelhado.chamine_em(c, Vector2(2.6, 2.1)).get("chamine", ""), String(rc.chamine), "acha a chaminé pelo ponto")
-	# a malha monta com saia, vidro e chaminé
+	# furo no telhado: some o pano ali, dá para ver através e não se anda nele; Delete pelo ponto
+	var rf := EdicaoTelhado.furo(k.dados, k.cam, tid, Vector2(7.0, 2.0), 1.0)
+	k.h.exec(rf.ops, rf.nome)
+	c = Receita.resolver(k.dados, k.cam.slice(0, 2))
+	verdade(is_nan(Telhado.altura_em(Telhado.pecas(c.telhados[0], 4), Vector2(7.0, 2.0))), "no furo não há telhado")
+	verdade(not is_nan(Telhado.altura_em(Telhado.pecas(c.telhados[0], 4), Vector2(8.0, 2.0))), "em volta continua")
+	var bl2 := Bloqueios.da_receita(k.dados)
+	verdade(is_nan(bl2.telhado_em(Vector2(7.0, 2.0))), "não se pisa no furo")
+	igual(EdicaoTelhado.furo_em(c, Vector2(7.1, 2.1)).get("furo", ""), String(rf.furo), "acha o furo pelo ponto")
+	# a malha monta com saia, vidro, chaminé, furo e janela
 	var m := MalhaEstrutura.construir(c, {}, 8.0, StandardMaterial3D.new())
 	var no: Node3D = m.get("no")
 	verdade(no != null and not no.find_children("Telhado_*", "Node3D", true, false).is_empty(), "malha do telhado montada")
+	verdade(no != null and not no.find_children("JanelaTelhado", "Node3D", true, false).is_empty(), "janela da água-furtada na malha")
 	if no:
 		no.free()
 
@@ -582,3 +597,17 @@ func teste_subir_para_o_telhado() -> void:
 	perto(ed.altura_ativa(), 0.0, 1e-3, "altura do térreo")
 	verdade(bool((tel.call() as Node3D).get_meta("cortado", false)), "o telhado some de novo")
 	cena.queue_free()
+
+
+## Em cima do telhado, a visão passa por cima das paredes baixas, mas um prédio mais alto tapa.
+func teste_visao_no_telhado_tapada_por_predio_alto() -> void:
+	var k := _auto([[0, 0, 8, 6]])
+	var bl := Bloqueios.da_receita(k.dados)
+	var o := Vector2(4, 3)
+	var h := bl.telhado_em(o)
+	bl._altura = Vector2(0, 20)
+	bl._poe(Vector2(12, -4), Vector2(12, 10), "parede", "torre", 0.0)
+	var P := Visao.poligono(bl, o, 25.0, Bloqueios.VISAO, 0.0, h + 1.6)
+	verdade(Geometry2D.is_point_in_polygon(Vector2(-6, 3), P), "vê por cima das paredes da própria casa")
+	verdade(Geometry2D.is_point_in_polygon(Vector2(10, 3), P), "vê até a torre")
+	verdade(not Geometry2D.is_point_in_polygon(Vector2(16, 3), P), "atrás da torre não vê")

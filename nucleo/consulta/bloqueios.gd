@@ -32,6 +32,7 @@ var _baldes := {}
 ## cada construção é chão: anda-se em qualquer lugar (dentro e fora da casa).
 var _pisos := {}
 var _chao := {}  ## cotas que são chão
+var _vazios := {}  ## cota -> [poli (mundo)]: cômodos sem piso (vão de mezanino, pé-direito duplo)
 ## Panos de telhado para a linha de visão 3D: [{inv: Transform2D (mundo -> construção), y: altura da
 ## construção, caixa: Rect2 (mundo), pecas: Telhado.pecas, construcao (id), base (beiral mais baixo, na
 ## construção), pegadas: [{poli (mundo), y0, y1 (altura, mundo)}]}]
@@ -141,6 +142,11 @@ func pisos_em(cota: float) -> Array:
 	return _pisos.get(_chave_cota(cota), [])
 
 
+## Cômodos sem piso de um andar (vão de mezanino, pé-direito duplo): [poli] (mundo).
+func vazios_em(cota: float) -> Array:
+	return _vazios.get(_chave_cota(cota), [])
+
+
 ## As cotas (m) em que há andar, da mais baixa à mais alta.
 func niveis() -> Array:
 	var vistos := {}
@@ -210,6 +216,9 @@ func _pisos_do_andar(c: Dictionary, a: Dictionary, xf: Transform2D, cota: float)
 	var lista: Array = _pisos.get(_chave_cota(cota), [])
 	for q in Planta.do_andar(a).comodos:
 		if q.vazio:
+			var vs: Array = _vazios.get(_chave_cota(cota), [])
+			vs.append(xf * PackedVector2Array(q.contorno))
+			_vazios[_chave_cota(cota)] = vs
 			continue
 		var P: PackedVector2Array = xf * PackedVector2Array(q.contorno)
 		var furos: Array = buracos.duplicate()
@@ -441,6 +450,32 @@ func cruza_sem(a: Vector2, b: Vector2, ignora: String, mascara := MOV, cota := 0
 
 
 ## Segmentos que barram "mascara" no andar "cota" e tocam o retângulo (sem repetir).
+## Para quem está em cima de um telhado (olho na altura "olho", mundo): o que é mais alto que o olho e tapa a
+## vista, de qualquer andar: paredes cujo topo passa do olho e a borda de telhados mais altos (menos o
+## telhado debaixo de "origem").
+func perto_acima(caixa: Rect2, olho: float, origem: Vector2, mascara := VISAO) -> Array:
+	var saida: Array = []
+	var vistos := {}
+	for k in _baldes_de(caixa.position, caixa.end):
+		for i in _baldes.get(k, []):
+			if vistos.has(i):
+				continue
+			vistos[i] = true
+			var s: Dictionary = segmentos[i]
+			if (s.bloqueia & mascara) != 0 and float(s.get("y1", s.cota + 3.0)) > olho:
+				saida.append(s)
+	for tl in telhados:
+		if not (tl.caixa as Rect2).intersects(caixa):
+			continue
+		for pg in tl.pegadas:
+			var P: PackedVector2Array = pg.poli
+			if float(pg.y1) <= olho or Geometry2D.is_point_in_polygon(origem, P):
+				continue
+			for j in P.size():
+				saida.append({"a": P[j], "b": P[(j + 1) % P.size()], "tipo": "telhado", "bloqueia": TUDO, "cota": float(pg.y0)})
+	return saida
+
+
 func perto(caixa: Rect2, mascara := VISAO, cota := 0.0) -> Array:
 	var saida: Array = []
 	var vistos := {}

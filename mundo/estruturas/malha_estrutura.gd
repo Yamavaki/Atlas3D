@@ -567,7 +567,8 @@ static func _telhado(raiz: Node3D, c: Dictionary, t: Dictionary, mats: Dictionar
 	var alas := Telhado.alas_de(t, faixas)
 	if alas.is_empty():
 		return 0
-	var vis := Telhado.visiveis(alas)
+	var inteiro := Telhado.visiveis(alas)
+	var vis := Telhado.sem_furos(inteiro, t)
 	var no := Node3D.new()
 	no.name = "Telhado_%s" % t.get("id", "?")
 	no.set_meta("cota", Telhado.base_min(t))
@@ -625,6 +626,27 @@ static func _telhado(raiz: Node3D, c: Dictionary, t: Dictionary, mats: Dictionar
 		var B1 := Vector3(b2.x, float(sa.y1), b2.y)
 		_tri(st_s, A0, B0, B1, nf, Vector2(0, h), Vector2(L, h), Vector2(L, 0))
 		_tri(st_s, A0, B1, A1, nf, Vector2(0, h), Vector2(L, 0), Vector2(0, 0))
+	# furos: a borda do pano em volta (testeira), na altura do telhado inteiro
+	for F: PackedVector2Array in Telhado.furos_de(t):
+		var st_f := pac.st(pac.chave(Vetor2D.caixa(F).get_center()), String(t.get("material", "telhado")) + "@uv")
+		for i in F.size():
+			var p := F[i]
+			var q := F[(i + 1) % F.size()]
+			var hp := Telhado.altura_em(inteiro, p)
+			var hq := Telhado.altura_em(inteiro, q)
+			if is_nan(hp) or is_nan(hq):
+				continue
+			var d := (q - p).normalized()
+			var nf := Vector3(-d.y, 0, d.x)  # furo anti-horário: a borda olha para dentro do furo
+			var L := p.distance_to(q)
+			var Pa := Vector3(p.x, hp, p.y)
+			var Qa := Vector3(q.x, hq, q.y)
+			var bx := Vector3(0, -esp, 0)
+			_tri(st_f, Pa, Qa + bx, Qa, nf, Vector2(0, 0), Vector2(L, esp), Vector2(L, 0))
+			_tri(st_f, Pa, Pa + bx, Qa + bx, nf, Vector2(0, 0), Vector2(0, esp), Vector2(L, esp))
+	# janelas das águas-furtadas: vidro e moldura na frente da saia
+	for j: Dictionary in Telhado.janelas(t):
+		no.add_child(_janela_telhado(j, mats))
 	# chaminés: caixa do material das paredes de cima
 	for ch: Dictionary in Telhado.chamines(t, vis):
 		var P: PackedVector2Array = ch.poli
@@ -641,6 +663,41 @@ static func _telhado(raiz: Node3D, c: Dictionary, t: Dictionary, mats: Dictionar
 		var dentro := ni * float(o.espessura)
 		_oitao(st, a + dentro, b + dentro, float(o.base), o.dentro, Vector3(ni.x, 0, ni.y))
 	return pac.montar(no, "Malha", mats, mat_padrao)
+
+
+## Janela da água-furtada: vidro um pouco para fora da saia, com moldura de madeira (4 réguas).
+static func _janela_telhado(j: Dictionary, mats: Dictionary) -> Node3D:
+	var no := Node3D.new()
+	no.name = "JanelaTelhado"
+	var n: Vector2 = j.n
+	var c: Vector2 = j.centro + n * 0.03
+	var larg := float(j.largura)
+	var alt := float(j.y1) - float(j.y0)
+	no.position = Vector3(c.x, float(j.y0), c.y)
+	var d: Vector2 = (j.b - j.a).normalized()
+	no.rotation.y = atan2(-d.y, d.x)
+	var vidro := BoxMesh.new()
+	vidro.size = Vector3(larg, alt, 0.02)
+	var mv := MeshInstance3D.new()
+	mv.name = "Vidro"
+	mv.mesh = vidro
+	mv.material_override = mats.get("vidro", _material_vidro())
+	mv.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mv.position = Vector3(0, alt * 0.5, 0)
+	no.add_child(mv)
+	var m := 0.07
+	for r in [[Vector3(larg + m * 2.0, m, 0.06), Vector3(0, 0, 0)], [Vector3(larg + m * 2.0, m, 0.06), Vector3(0, alt, 0)],
+			[Vector3(m, alt, 0.06), Vector3(-larg * 0.5 - m * 0.5, alt * 0.5, 0)], [Vector3(m, alt, 0.06), Vector3(larg * 0.5 + m * 0.5, alt * 0.5, 0)],
+			[Vector3(m * 0.6, alt, 0.05), Vector3(0, alt * 0.5, 0)]]:
+		var bm := BoxMesh.new()
+		bm.size = r[0]
+		var mi := MeshInstance3D.new()
+		mi.name = "Moldura"
+		mi.mesh = bm
+		mi.material_override = mats.get("porta", _material_porta())
+		mi.position = r[1]
+		no.add_child(mi)
+	return no
 
 
 ## Prisma em pé (laterais e tampa de cima) de um polígono anti-horário, de y0 a y1.

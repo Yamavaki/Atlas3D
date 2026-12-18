@@ -190,6 +190,16 @@ static func agua_furtada(dados: Dictionary, cam: Array, id_telhado: String, id_a
 		"contorno": Array(P).map(func(q: Vector2) -> Array: return [snappedf(q.x, 0.001), snappedf(q.y, 0.001)]),
 		"oitoes": oi, "inclinacao_graus": 40.0, "beiral_m": 0.15, "saia_m": subida + 0.3,
 		"material": String(a.get("material", "telhado"))}
+	# janela na frente (o oitão do lado da parede, o mais perto de "meio")
+	var frente := -1
+	var perto := INF
+	for i: int in oi:
+		var dm := ((P[i] + P[(i + 1) % 4]) * 0.5).distance_to(meio)
+		if dm < perto:
+			perto = dm
+			frente = i
+	if frente >= 0:
+		nova["janela"] = {"lado": frente, "largura_m": snappedf(minf(0.9, w * 2.0 - 0.4), 0.01), "altura_m": 1.0}
 	return _nova_na_lista(dados, cc, id_telhado, nova, "Água-furtada")
 
 
@@ -271,6 +281,45 @@ static func chamine(dados: Dictionary, cam: Array, id_telhado: String, p: Vector
 static func apagar_chamine(dados: Dictionary, cam: Array, id_telhado: String, id_chamine: String) -> Dictionary:
 	var op := Operacoes.apaga(dados, cam.slice(0, 2) + ["telhados", id_telhado, "chamines"], id_chamine)
 	return {"ops": [op] if not op.is_empty() else [], "nome": "Tirar chaminé"}
+
+
+## Furo no telhado (claraboia, telhado quebrado): quadrado de lado tam_m em volta de p (planta da construção).
+static func furo(dados: Dictionary, cam: Array, id_telhado: String, p: Vector2, tam_m := 1.0) -> Dictionary:
+	var cc := cam.slice(0, 2)
+	var c = Receita.resolver(dados, cc)
+	var t = Receita.resolver(dados, cc + ["telhados", id_telhado])
+	if typeof(c) != TYPE_DICTIONARY or typeof(t) != TYPE_DICTIONARY:
+		return _vazio()
+	var ids := _Ids.new(dados, c)
+	for f in t.get("furos", []):
+		ids.usados[String(f.get("id", ""))] = true
+	var r := tam_m * 0.5
+	var cont: Array = []
+	for q in [Vector2(-r, -r), Vector2(r, -r), Vector2(r, r), Vector2(-r, r)]:
+		cont.append([snappedf(p.x + q.x, 0.01), snappedf(p.y + q.y, 0.01)])
+	var item := {"id": ids.novo("fu"), "contorno": cont}
+	var ops: Array = []
+	if not t.has("furos"):
+		ops.append(Operacoes.muda(dados, cc + ["telhados", id_telhado], {"furos": []}))
+	ops.append(Operacoes.cria(cc + ["telhados", id_telhado, "furos"], item))
+	return {"ops": ops, "nome": "Furo no telhado", "furo": String(item.id)}
+
+
+static func apagar_furo(dados: Dictionary, cam: Array, id_telhado: String, id_furo: String) -> Dictionary:
+	var op := Operacoes.apaga(dados, cam.slice(0, 2) + ["telhados", id_telhado, "furos"], id_furo)
+	return {"ops": [op] if not op.is_empty() else [], "nome": "Tirar furo do telhado"}
+
+
+## O furo no ponto p (planta da construção): {telhado, furo} ou {}.
+static func furo_em(c: Dictionary, p: Vector2) -> Dictionary:
+	for t in c.get("telhados", []):
+		for f in t.get("furos", []):
+			var P := PackedVector2Array()
+			for q in f.get("contorno", []):
+				P.append(Vector2(float(q[0]), float(q[1])))
+			if P.size() >= 3 and Geometry2D.is_point_in_polygon(p, P):
+				return {"telhado": String(t.get("id", "")), "furo": String(f.get("id", ""))}
+	return {}
 
 
 ## A chaminé no ponto p (planta da construção): {telhado, chamine} ou {}.
@@ -577,11 +626,11 @@ static func _na_area(m: Vector2, polis: Array, furos: Array, de_cima: Array) -> 
 			return false
 	for k in polis.size():
 		if Geometry2D.is_point_in_polygon(m, polis[k]):
-			var furo := false
+			var no_furo := false
 			for F: PackedVector2Array in furos[k]:
 				if Geometry2D.is_point_in_polygon(m, F):
-					furo = true
-			if not furo:
+					no_furo = true
+			if not no_furo:
 				return true
 	return false
 

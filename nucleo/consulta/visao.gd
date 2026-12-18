@@ -11,9 +11,13 @@ const ANEL := 48  ## raios do círculo do alcance (sem parede, o polígono é um
 const DESVIO := 0.0005  ## radianos: raio "raspando" cada ponta, para ver atrás do canto
 
 
-static func poligono(bl: Bloqueios, origem: Vector2, alcance: float, mascara := Bloqueios.VISAO, cota := 0.0) -> PackedVector2Array:
+## olho (m, mundo): para quem está em cima de um telhado; só tapa o que é mais alto que o olho (prédio mais
+## alto, parede de torre), de qualquer andar. NAN = o andar "cota" de sempre.
+static func poligono(bl: Bloqueios, origem: Vector2, alcance: float, mascara := Bloqueios.VISAO, cota := 0.0, olho := NAN) -> PackedVector2Array:
 	var caixa := Rect2(origem - Vector2.ONE * alcance, Vector2.ONE * alcance * 2.0)
-	var segs := bl.perto(caixa, mascara, cota) if bl else []
+	var segs: Array = []
+	if bl:
+		segs = bl.perto(caixa, mascara, cota) if is_nan(olho) else bl.perto_acima(caixa, olho, origem, mascara)
 	# pontas relativas à origem, em listas compactas (o laço de dentro é o que pesa)
 	var pa := PackedVector2Array()
 	var pe := PackedVector2Array()

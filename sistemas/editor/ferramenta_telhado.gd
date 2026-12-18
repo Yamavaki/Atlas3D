@@ -7,13 +7,13 @@ extends FerramentaBase
 ##   Arraste no chão do andar ativo: ala nova em cima dele, apoiada no topo das paredes (telhado num andar
 ##   do meio, com outro andar subindo ao lado). Encaixa na grade (Alt solta).
 ##   D: o cômodo do mouse vira pátio descoberto (ou volta a ser coberto); com telhado automático, ele é refeito.
-##   Delete: tira a chaminé debaixo do mouse, senão a ala escolhida. Esc: solta.
+##   Delete: tira a chaminé ou o furo debaixo do mouse, senão a ala escolhida. Esc: solta.
 ##   Painel (Detalhes): + Água-furtada (depois clique num lado da ala escolhida), + Lanternim (na ala
 ##   escolhida), + Chaminé (depois clique no telhado), material Telha ou Vidro.
 ## Entrada: mouse e teclas. Saída: pedidos de EdicaoTelhado aplicados pelo EditorCena.
 
 var selecionado := {}  ## {telhado, ala} da ala escolhida
-var armado := ""  ## "agua_furtada" ou "chamine": o próximo clique põe o detalhe
+var armado := ""  ## "agua_furtada", "chamine" ou "furo": o próximo clique põe o detalhe
 
 var _sob := {}  # ala debaixo do mouse: {telhado, ala, contorno, base, ponto (planta da construção)}
 var _lado := -1  # lado da ala escolhida debaixo do mouse
@@ -38,6 +38,8 @@ func cancelar() -> void:
 func dica() -> String:
 	if armado == "chamine":
 		return "Clique no telhado onde vai a chaminé · Esc cancela"
+	if armado == "furo":
+		return "Clique no telhado onde vai o furo (1 m) · Esc cancela"
 	if armado == "agua_furtada":
 		return "Clique num lado (água) da ala escolhida para a água-furtada · Esc cancela"
 	if _arrasto:
@@ -108,6 +110,43 @@ func lanternim() -> bool:
 	return true
 
 
+## O furo do telhado debaixo do mouse ({telhado, furo} ou {}): o raio bate na altura do telhado em volta.
+func furo_na_tela(tela: Vector2) -> Dictionary:
+	var cam := get_viewport().get_camera_3d()
+	var c := _construcao()
+	if cam == null or c.is_empty():
+		return {}
+	var pos: Array = c.get("pos", [0, 0, 0])
+	var xc := Transform3D(Basis(Vector3.UP, deg_to_rad(float(c.get("giro", 0)))), Vector3(float(pos[0]), float(pos[1]), float(pos[2])))
+	var inv := xc.affine_inverse()
+	var o := inv * cam.project_ray_origin(tela)
+	var d := inv.basis * cam.project_ray_normal(tela)
+	if absf(d.y) < 1e-6:
+		return {}
+	for t in c.get("telhados", []):
+		var furos: Array = t.get("furos", [])
+		if furos.is_empty():
+			continue
+		var inteiro := Telhado.visiveis(Telhado.alas_de(t, 4))
+		for i in furos.size():
+			var um := Telhado.furos_de({"furos": [furos[i]]})
+			if um.is_empty():
+				continue
+			var F: PackedVector2Array = um[0]
+			var h := Telhado.altura_em(inteiro, Vetor2D.caixa(F).get_center())
+			if is_nan(h):
+				continue
+			var tt := (h - o.y) / d.y
+			var q := Vector2(o.x + d.x * tt, o.z + d.z * tt)
+			if tt > 0.0 and Geometry2D.is_point_in_polygon(q, F):
+				return {"telhado": String(t.get("id", "")), "furo": String(furos[i].get("id", ""))}
+	return {}
+
+
+func furo(id_telhado: String, p: Vector2, tam_m := 1.0) -> bool:
+	return editor.aplicar(EdicaoTelhado.furo(editor.dados, editor.andar, id_telhado, p, tam_m))
+
+
 func chamine(id_telhado: String, p: Vector2) -> bool:
 	return editor.aplicar(EdicaoTelhado.chamine(editor.dados, editor.andar, id_telhado, p))
 
@@ -147,8 +186,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		match e.physical_keycode:
 			KEY_DELETE, KEY_BACKSPACE:
 				var ch := EdicaoTelhado.chamine_em(_construcao(), _sob.ponto) if not _sob.is_empty() else {}
+				var fu := furo_na_tela(mouse_tela)
 				if not ch.is_empty():
 					editor.aplicar(EdicaoTelhado.apagar_chamine(editor.dados, editor.andar, String(ch.telhado), String(ch.chamine)))
+				elif not fu.is_empty():
+					editor.aplicar(EdicaoTelhado.apagar_furo(editor.dados, editor.andar, String(fu.telhado), String(fu.furo)))
 				else:
 					tirar_ala()
 			KEY_D:
@@ -176,6 +218,10 @@ func _ao_apertar() -> void:
 	if armado == "chamine":
 		if not _sob.is_empty():
 			chamine(String(_sob.telhado), _sob.ponto)
+			armado = ""
+	elif armado == "furo":
+		if not _sob.is_empty():
+			furo(String(_sob.telhado), _sob.ponto)
 			armado = ""
 	elif armado == "agua_furtada":
 		if _lado >= 0:
@@ -226,7 +272,7 @@ func ala_na_tela(tela: Vector2) -> Dictionary:
 	var achou := {}
 	for t in c.get("telhados", []):
 		var alas := Telhado.alas_de(t, 4)
-		for pc in Telhado.visiveis(alas):
+		for pc in Telhado.sem_furos(Telhado.visiveis(alas), t):
 			var pl: Vector3 = pc.plano
 			var den := d.y - pl.y * d.x - pl.z * d.z
 			if absf(den) < 1e-6:

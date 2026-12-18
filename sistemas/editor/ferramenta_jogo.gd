@@ -29,6 +29,7 @@ var _caminho_para := Vector2i(1 << 30, 0)  ## para não refazer o A* a cada movi
 var _cota := NAN  ## andar (m) da casa do mouse: o que se vê, ou a outra ponta da escada debaixo do mouse
 var _cota_para := NAN
 var _escada := ""  ## id da escada debaixo do mouse
+const PASSOS_TELHADO := 6  ## pedaços da linha do caminho entre duas casas em cima do telhado
 
 
 func modos() -> Array:
@@ -335,8 +336,24 @@ func _refazer_previa() -> void:
 		if caminho.size() >= 2:
 			# o caminho na altura de cada casa (telhado, degraus), não no piso do andar que se vê
 			var meio := Vector2.ONE * lado * (int(tk.tamanho) - 1) * 0.5
+			var bl := editor.bloqueios()
 			for i in range(1, caminho.size()):
-				_linha_y(_local_de_mundo(g.centro(caminho[i - 1]) + meio), _local_de_mundo(g.centro(caminho[i]) + meio), _cota_i(i - 1), _cota_i(i), CORES.ok)
+				var p0 := g.centro(caminho[i - 1]) + meio
+				var p1 := g.centro(caminho[i]) + meio
+				if bl.no_telhado(p0, _cota_i(i - 1)) and bl.no_telhado(p1, _cota_i(i)):
+					# em cima do telhado: a linha acompanha as águas (não corta a cumeeira por dentro)
+					var antes := p0
+					var y_antes := _cota_i(i - 1)
+					for k in range(1, PASSOS_TELHADO + 1):
+						var q := p0.lerp(p1, float(k) / PASSOS_TELHADO)
+						var yq := bl.telhado_em(q)
+						if is_nan(yq):
+							yq = lerpf(_cota_i(i - 1), _cota_i(i), float(k) / PASSOS_TELHADO)
+						_linha_y(_local_de_mundo(antes), _local_de_mundo(q), y_antes, yq, CORES.ok)
+						antes = q
+						y_antes = yq
+				else:
+					_linha_y(_local_de_mundo(p0), _local_de_mundo(p1), _cota_i(i - 1), _cota_i(i), CORES.ok)
 			_casa_contorno(caminho[-1], int(tk.tamanho), CORES.ok, _cota_i(caminho.size() - 1))
 			var n := Caminho.casas_andares(g, {"casas": caminho, "cotas": cotas})
 			medida = "%d casas · %s m" % [n, _num(n * lado)]

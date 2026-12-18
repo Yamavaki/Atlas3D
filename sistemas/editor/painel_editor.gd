@@ -181,6 +181,9 @@ func _ready() -> void:
 	var chb := _botao("+ Chaminé", la4)
 	chb.tooltip_text = "Depois clique no telhado onde ela vai (Delete com o mouse em cima tira)"
 	chb.pressed.connect(func(): if ferr_telhado: ferr_telhado.armado = "chamine"; editor.ferramenta_mudou.emit())
+	var fub := _botao("+ Furo", la4)
+	fub.tooltip_text = "Abertura de 1 m no telhado (claraboia, telhado quebrado); depois clique onde vai (Delete com o mouse em cima tira)"
+	fub.pressed.connect(func(): if ferr_telhado: ferr_telhado.armado = "furo"; editor.ferramenta_mudou.emit())
 	_mat_ala = OptionButton.new()
 	_mat_ala.focus_mode = Control.FOCUS_NONE
 	for par in MATERIAIS_TELHADO:

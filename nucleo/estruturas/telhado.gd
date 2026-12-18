@@ -16,7 +16,9 @@ extends RefCounted
 ##    inclinacoes: {"lado": graus} (perfil reto: água com inclinação própria; a cumeeira sai do meio),
 ##    saia_m, saia_material ("" = a parede do andar; "vidro"): faixa em pé no contorno, de base - saia_m até
 ##    a base (lanternim, as bochechas da água-furtada)}
-## Telhado na receita: {id, material, alas: [...], auto, chamines: [{id, p: [x, z], tam_m, altura_m}]}
+##    janela: {lado, largura_m, altura_m} (água-furtada: janela na frente, no lado "lado", que é oitão)}
+## Telhado na receita: {id, material, alas: [...], auto, chamines: [{id, p: [x, z], tam_m, altura_m}],
+##    furos: [{id, contorno: [[x, z], ...]}] (abertura no telhado: claraboia, telhado quebrado)}
 ## O contorno é a face de fora das paredes; o beiral passa dele e continua descendo.
 
 const TIPOS := ["quatro", "duas", "meia", "plano", "cone", "cupula", "mansarda", "abobada"]
@@ -56,7 +58,64 @@ class Ala:
 ## ala (índice), lado (água ou -1), uv: {e, n, k, d0, v0, esc}, material}]. Polígonos podem ser côncavos.
 static func pecas(telhado: Dictionary, faixas := FAIXAS) -> Array:
 	var alas := alas_de(telhado, faixas)
-	return visiveis(alas)
+	return sem_furos(visiveis(alas), telhado)
+
+
+## Tira das peças os furos do telhado (claraboia, telhado quebrado).
+static func sem_furos(vis: Array, telhado: Dictionary) -> Array:
+	var furos := furos_de(telhado)
+	if furos.is_empty():
+		return vis
+	var saida: Array = []
+	for pc: Dictionary in vis:
+		var polis: Array = [pc.poli]
+		for F: PackedVector2Array in furos:
+			polis = _menos(polis, F)
+		for poli: PackedVector2Array in polis:
+			var nova := pc.duplicate()
+			nova.poli = poli
+			saida.append(nova)
+	return saida
+
+
+## Contornos (anti-horário) dos furos do telhado.
+static func furos_de(telhado: Dictionary) -> Array:
+	var saida: Array = []
+	for f in telhado.get("furos", []):
+		var P := PackedVector2Array()
+		for q in f.get("contorno", []):
+			P.append(Vector2(float(q[0]), float(q[1])))
+		if P.size() >= 3:
+			if Vetor2D.area(P) < 0.0:
+				P.reverse()
+			saida.append(P)
+	return saida
+
+
+## Janelas na frente das águas-furtadas: [{a, b (lado da frente), centro: Vector2, n (para fora),
+## largura, y0, y1}] (espaço da construção). A janela fica na saia da frente, subindo pelo oitão.
+static func janelas(telhado: Dictionary) -> Array:
+	var saida: Array = []
+	for a in telhado.get("alas", []):
+		var j: Dictionary = a.get("janela", {})
+		if j.is_empty():
+			continue
+		var A := _ala(a, 1, "")
+		if A == null:
+			continue
+		var i := int(j.get("lado", 0))
+		if i < 0 or i >= A.P.size():
+			continue
+		var pa := A.P[i]
+		var pb := A.P[(i + 1) % A.P.size()]
+		var larg := minf(float(j.get("largura_m", 0.9)), pa.distance_to(pb) - 0.3)
+		if larg < 0.2:
+			continue
+		var saia := float(a.get("saia_m", 0.0))
+		var y0 := A.base - saia + 0.2
+		var y1 := minf(y0 + float(j.get("altura_m", 1.0)), A.base + 0.5)
+		saida.append({"a": pa, "b": pb, "centro": (pa + pb) * 0.5, "n": -A.n[i], "largura": larg, "y0": y0, "y1": y1})
+	return saida
 
 
 ## As alas do telhado prontas (com as peças de cada uma).

@@ -181,7 +181,8 @@ func refazer() -> void:
 		# num degrau da escada: o andar mais perto; em cima do telhado: o andar embaixo, sem parede em volta
 		var andar := bl.andar_do_token(centro, float(tk.cota))
 		var no_telhado := bl.no_telhado(centro, float(tk.cota))
-		poligono_visao = Visao.poligono(bl, centro, _visao_m(quem), Bloqueios.VISAO, 1.0e4 if no_telhado else andar)
+		# em cima do telhado: só o que é mais alto que o olho tapa (prédio vizinho mais alto)
+		poligono_visao = Visao.poligono(bl, centro, _visao_m(quem), Bloqueios.VISAO, andar, float(tk.cota) + 1.6 if no_telhado else NAN)
 		_trocar_andar_nevoa(andar)
 		nevoa.ver([poligono_visao])
 		_subir("visivel", nevoa.imagem_visivel())

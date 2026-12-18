@@ -104,24 +104,26 @@ func _process(_d: float) -> void:
 	_mat.set_shader_parameter("raio", raio)
 
 
-## Os furos do piso do andar na altura "piso" (vãos de escada), em triângulos (3 pontas cada, no mundo),
+## Os furos do piso do andar na altura "piso" (vãos de escada e cômodos sem piso), em triângulos (3 pontas cada, no mundo),
 ## no máximo MAX_TRI.
 static func triangulos_dos_furos(bl: Bloqueios, piso: float) -> PackedVector2Array:
 	var saida := PackedVector2Array()
 	var vistos := {}
+	var lista: Array = bl.vazios_em(piso).duplicate()  # vão de mezanino: sem piso, sem grade
 	for pz in bl.pisos_em(piso):
-		for F: PackedVector2Array in pz.furos:
-			if F.size() < 3:
-				continue
-			var chave := "%.2f,%.2f,%d" % [F[0].x, F[0].y, F.size()]
-			if vistos.has(chave):
-				continue
-			vistos[chave] = true
-			var idx := Geometry2D.triangulate_polygon(F)
-			for k in idx:
-				if saida.size() >= MAX_TRI * 3:
-					return saida
-				saida.append(F[k])
+		lista.append_array(pz.furos)
+	for F: PackedVector2Array in lista:
+		if F.size() < 3:
+			continue
+		var chave := "%.2f,%.2f,%d" % [F[0].x, F[0].y, F.size()]
+		if vistos.has(chave):
+			continue
+		vistos[chave] = true
+		var idx := Geometry2D.triangulate_polygon(F)
+		for k in idx:
+			if saida.size() >= MAX_TRI * 3:
+				return saida
+			saida.append(F[k])
 	return saida
 
 
