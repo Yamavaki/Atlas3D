@@ -16,7 +16,7 @@ const TOCO := 0.6        ## altura (m, acima do piso do andar) da parede cortada
 const LIMIAR := 0.12     ## parede quase de lado para a câmera (|seno| menor que isto) não corta
 const LARGURA := 256     ## largura da textura de índices
 const SEM_CORTE := 1.0e6
-const ALCANCE := 3.0     ## até quantos metros na frente do cômodo do foco uma parede ainda tapa a vista
+const ALCANCE := 3.0     ## quantos metros de chão atrás de si uma parede tapa (a "sombra" dela para a câmera)
 const SEM_FOCO := Vector3(INF, INF, INF)  ## decidir sem foco: corta todas as paredes da regra
 
 ## Por índice: {construcao, cota (piso do andar, mundo), n (Vector2 no mundo, para o lado A),
@@ -74,25 +74,25 @@ func comodo_em(p: Vector3) -> Dictionary:
 	return melhor
 
 
-## A parede (pontas a, b) fica entre a câmera e o cômodo P? Olhando na direção "olhar": de lado, ela
-## cobre parte do cômodo; em profundidade, está antes do fundo dele e no máximo ALCANCE antes da frente.
+## A parede (pontas a, b) fica entre a câmera e o cômodo P? A "sombra" da parede (o trecho de chão que
+## ela tapa, olhando na direção "olhar": a parede arrastada ALCANCE metros para trás) cai em cima do
+## cômodo. Assim a parede de dentro de uma sala em L que separa outro cômodo não corta: a sombra dela cai
+## no outro cômodo, não na sala.
 static func tapa(a: Vector2, b: Vector2, P: PackedVector2Array, olhar: Vector2) -> bool:
-	var lado := Vector2(-olhar.y, olhar.x)
-	var r0 := INF
-	var r1 := -INF
-	var f0 := INF
-	var f1 := -INF
-	for v in P:
-		r0 = minf(r0, v.dot(lado))
-		r1 = maxf(r1, v.dot(lado))
-		f0 = minf(f0, v.dot(olhar))
-		f1 = maxf(f1, v.dot(olhar))
-	var w0 := minf(a.dot(lado), b.dot(lado))
-	var w1 := maxf(a.dot(lado), b.dot(lado))
-	if minf(w1, r1) - maxf(w0, r0) < 0.1:
+	var d := b - a
+	var L := d.length()
+	if L < 0.05:
 		return false
-	var fundo := ((a + b) * 0.5).dot(olhar)
-	return fundo < f1 - 0.3 and fundo > f0 - ALCANCE
+	var u := d / L
+	var folga := minf(0.15, L * 0.25)  # as pontas encostam nas paredes de lado: não contam
+	var a2 := a + u * folga
+	var b2 := b - u * folga
+	var atras := olhar * ALCANCE
+	var Q := PackedVector2Array([a2, b2, b2 + atras, a2 + atras])
+	var area := 0.0
+	for R in Geometry2D.intersect_polygons(Q, P):
+		area += absf(Vetor2D.area(R))
+	return area > 0.25
 
 
 ## Registra o topo de um encontro de 3 ou mais paredes: corta junto quando alguma delas corta.

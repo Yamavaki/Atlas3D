@@ -89,3 +89,20 @@ func teste_so_corta_o_que_tapa_o_foco() -> void:
 	var outra := r.parede("c1", 0.0, Vector2(0, 1), false, true, Vector2(10, 10), Vector2(20, 10))
 	r.decidir(olhar, pode, true, Vector3(5, 0, 7))
 	verdade(r.cortada(sul) and not r.cortada(outra), "parede do cômodo ao lado não corta")
+
+
+## Sala em L em volta de um cômodo de trás (mapa do Gustavo): com o token na sala, a parede de dentro com
+## a porta (entre a sala e o cômodo de trás) fica de pé, mesmo a sala indo mais para o fundo do lado.
+func teste_sala_em_L_nao_corta_parede_de_dentro() -> void:
+	var r := RecorteParedes.new()
+	# cômodo de trás: x 6..12, z 0..5; sala em L: x 0..12, z 5..12 mais x 0..6, z 0..5
+	r.comodo("c1", 0.0, PackedVector2Array([Vector2(6, 0), Vector2(12, 0), Vector2(12, 5), Vector2(6, 5)]))
+	r.comodo("c1", 0.0, PackedVector2Array([Vector2(0, 0), Vector2(6, 0), Vector2(6, 5), Vector2(12, 5), Vector2(12, 12), Vector2(0, 12)]))
+	var frente := r.parede("c1", 0.0, Vector2(0, 1), false, true, Vector2(0, 12), Vector2(12, 12))
+	var dentro := r.parede("c1", 0.0, Vector2(0, 1), true, true, Vector2(6, 5), Vector2(12, 5))
+	var pode := {"c1": 0.0}
+	r.decidir(Vector2(0, -1), pode, true, Vector3(8, 0, 9))
+	verdade(r.cortada(frente), "parede da frente da sala corta")
+	verdade(not r.cortada(dentro), "parede de dentro com a porta fica de pé")
+	r.decidir(Vector2(0, -1), pode, true, Vector3(9, 0, 2))
+	verdade(r.cortada(dentro), "com o foco no cômodo de trás ela corta")
