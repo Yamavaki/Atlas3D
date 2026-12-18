@@ -14,7 +14,8 @@ const LUZ := 4
 const TUDO := MOV | VISAO | LUZ
 const POR_TIPO := {"parede": TUDO, "porta_fechada": TUDO, "janela": MOV, "porta_aberta": 0, "vao": 0, "guarda_corpo": MOV, "pilar": TUDO, "escada": MOV}
 ## Perfis de parede baixa: barram o movimento, não a visão nem a luz.
-const PERFIL_BAIXO := {"guarda_corpo": "guarda_corpo", "ameia": "guarda_corpo"}
+const PERFIL_BAIXO := {"guarda_corpo": "guarda_corpo", "ameia": "guarda_corpo", "meia": "guarda_corpo", "balaustrada": "guarda_corpo"}
+const ALTURA_TAPA := 1.6  ## parede de perfil baixo mais alta que isto (muralha com ameias) tapa a visão
 const SOBRA := 0.002  ## a parede passa 2 mm do nó: fecha os cantos contra erro de arredondamento
 const CELULA := 4.0  ## tamanho do balde do índice espacial (m)
 
@@ -300,6 +301,8 @@ func _andar(a: Dictionary, xf: Transform2D, cota: float, portas_abertas: Diction
 		var id := String(t.get("id", ""))
 		var tipo_parede := String(PERFIL_BAIXO.get(String(t.get("perfil", "cheia")), "parede"))
 		var alt := EdicaoAndares.altura_trecho(t, pe)
+		if alt > ALTURA_TAPA:
+			tipo_parede = "parede"  # muralha alta com ameias: o corpo tapa (os dentes ficam acima do olho)
 		_altura = Vector2(cota, cota + alt)
 		var furos: Array = por_trecho.get(id, []).duplicate()
 		furos.sort_custom(func(x, y): return float(x.get("d", 0)) < float(y.get("d", 0)))

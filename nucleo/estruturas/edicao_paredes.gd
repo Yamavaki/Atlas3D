@@ -11,7 +11,15 @@ extends RefCounted
 const TOL := 0.005  ## 5 mm: abaixo disto dois pontos são o mesmo
 const PASSO := 0.0001  ## coordenadas gravadas com 0,1 mm
 const PADRAO := {"espessura_m": 0.2, "perfil": "cheia", "material_a": "parede", "material_b": "parede"}
-const CAMPOS_PAREDE := ["espessura_m", "perfil", "material_a", "material_b", "altura_m", "curva_m"]
+const CAMPOS_PAREDE := ["espessura_m", "perfil", "material_a", "material_b", "altura_m", "curva_m", "acabamentos"]
+## Acabamentos prontos (painel): faixas que correm ao longo da parede, só visuais. lado: "fora" (lado sem
+## cômodo; parede solta: os dois), "dentro" (lado com cômodo) ou "ambos". Medidas em m.
+const ACABAMENTOS := {
+	"cornija": {"tipo": "cornija", "lado": "fora", "altura_m": 0.3, "saliencia_m": 0.15},
+	"embasamento": {"tipo": "embasamento", "lado": "fora", "altura_m": 0.6, "saliencia_m": 0.08},
+	"rodape": {"tipo": "rodape", "lado": "dentro", "altura_m": 0.12, "saliencia_m": 0.02},
+	"friso": {"tipo": "friso", "lado": "fora", "altura_m": 0.15, "saliencia_m": 0.05, "y_m": 2.8},
+}
 
 
 # ------------------------------------------------------------------ entrada

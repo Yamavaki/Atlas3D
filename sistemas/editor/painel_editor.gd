@@ -11,7 +11,9 @@ extends CanvasLayer
 
 const GRADES := [["1 m", 1.0], ["1,5 m", 1.5], ["2 m", 2.0], ["Outra", 0.0]]
 const SUBDIVS := [["casa inteira", 1], ["meia casa", 2], ["quarto de casa", 4]]
-const PERFIS := [["Parede", "cheia"], ["Guarda-corpo (baixa)", "guarda_corpo"]]
+const PERFIS := [["Parede", "cheia"], ["Meia parede", "meia"], ["Guarda-corpo (baixa)", "guarda_corpo"],
+	["Ameia (muralha)", "ameia"], ["Balaustrada", "balaustrada"]]
+const ACABAMENTOS := [["Cornija", "cornija"], ["Embasamento", "embasamento"], ["Rodapé", "rodape"], ["Friso", "friso"]]
 const FORMAS := [["Quadrado", "quadrado"], ["Redondo", "redondo"]]
 const TIPOS_TELHADO := [["Quatro águas", "quatro"], ["Duas águas", "duas"], ["Meia-água", "meia"], ["Plano (laje)", "plano"],
 	["Cone (torre)", "cone"], ["Cúpula", "cupula"], ["Mansarda", "mansarda"], ["Abóbada", "abobada"]]
@@ -49,6 +51,7 @@ var _apagar_andar: Button
 var _ver_tudo: CheckBox
 var _pe: SpinBox
 var _perfil: OptionButton
+var _acabamentos := {}  ## tipo -> CheckBox
 var _linhas_pilar: Array[Control] = []
 var _forma: OptionButton
 var _tam: SpinBox
@@ -233,9 +236,24 @@ func _ready() -> void:
 	_perfil.focus_mode = Control.FOCUS_NONE
 	for par in PERFIS:
 		_perfil.add_item(par[0])
-	_perfil.tooltip_text = "Guarda-corpo: parede baixa de varanda e mezanino (barra o movimento, não a visão)"
+	_perfil.tooltip_text = "Meia parede, guarda-corpo e balaustrada barram o movimento, não a visão. Ameia: muralha com dentes em cima."
 	_perfil.item_selected.connect(func(i): if not _mudando: ferramenta.mudar_perfil(PERFIS[i][1]))
 	lt.add_child(_perfil)
+
+	var lac := _linha(v, "Acabam.")
+	_linhas_parede.append(lac)
+	var grade_ac := GridContainer.new()
+	grade_ac.columns = 2
+	lac.add_child(grade_ac)
+	for par in ACABAMENTOS:
+		var cb := CheckBox.new()
+		cb.text = par[0]
+		cb.focus_mode = Control.FOCUS_NONE
+		var tipo: String = par[1]
+		cb.tooltip_text = "Cornija e embasamento: lado de fora. Rodapé: lado de dentro. Friso: faixa no meio."
+		cb.toggled.connect(func(x): if not _mudando: ferramenta.alternar_acabamento(tipo, x))
+		grade_ac.add_child(cb)
+		_acabamentos[tipo] = cb
 
 	var lc := _linha(v, "Encaixe")
 	_linhas_parede.append(lc)
@@ -458,6 +476,10 @@ func _atualizar() -> void:
 	for i in PERFIS.size():
 		if PERFIS[i][1] == perf:
 			_perfil.select(i)
+	var ac_sel: Variant = ferramenta.acabamentos_selecionados()
+	var ac_lista: Array = ferramenta.acabamentos if ac_sel == null else ac_sel
+	for tipo in _acabamentos:
+		(_acabamentos[tipo] as CheckBox).set_pressed_no_signal(ac_lista.has(tipo))
 	var de_pilar := ferr_andar != null and editor.modo == "pilar"
 	for c in _linhas_pilar:
 		c.visible = de_pilar

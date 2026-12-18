@@ -272,6 +272,8 @@ static func expandir(andar: Dictionary, passos_quarto := PASSOS_GRAFO, pedaco_m 
 			sub["de"] = ids[i]
 			sub["para"] = ids[i + 1]
 			sub["pai"] = tid
+			sub["s0_m"] = limpos[i] * L  # onde o pedacinho começa, ao longo da parede (ameias, balaústres)
+			sub["comp_pai_m"] = L
 			tr_l.append(sub)
 			for v in vaos:
 				if absf(float(v[0]) - limpos[i]) < 1e-5 and absf(float(v[1]) - limpos[i + 1]) < 1e-5:

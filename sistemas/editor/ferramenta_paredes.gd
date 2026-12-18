@@ -21,7 +21,8 @@ var na_grade := true
 var subdiv := 1  ## 1 = casa inteira, 2 = meia casa, 4 = quarto de casa
 var material_a := "parede"
 var material_b := "parede"
-var perfil := "cheia"  ## "cheia" (parede do pé-direito) ou "guarda_corpo" (parede baixa: só barra o movimento)
+var perfil := "cheia"  ## "cheia", "meia", "guarda_corpo", "ameia" ou "balaustrada" (EdicaoAndares.PERFIS_BAIXOS)
+var acabamentos: Array = []  ## tipos de EdicaoParedes.ACABAMENTOS das próximas paredes (cornija, embasamento...)
 var selecionado := ""  ## parede escolhida no modo Mover (o painel muda a espessura dela)
 var curva := false  ## M: parede curva (modo Parede) ou sala redonda (modo Sala)
 
@@ -275,6 +276,40 @@ func mudar_perfil(x: String) -> void:
 		editor.aplicar(EdicaoParedes.mudar_trecho(editor.dados, editor.andar, selecionado, {"perfil": x}))
 
 
+## Tipos de acabamento da parede escolhida, ou null se nenhuma.
+func acabamentos_selecionados() -> Variant:
+	for t in _andar().get("trechos", []):
+		if String(t.id) == selecionado:
+			var tipos: Array = []
+			for ac in t.get("acabamentos", []):
+				tipos.append(String(ac.get("tipo", "")))
+			return tipos
+	return null
+
+
+## Liga ou desliga um acabamento: na parede escolhida (um passo do histórico) e nas próximas.
+func alternar_acabamento(tipo: String, ligado: bool) -> void:
+	if ligado and not acabamentos.has(tipo):
+		acabamentos.append(tipo)
+	elif not ligado:
+		acabamentos.erase(tipo)
+	var sel: Variant = acabamentos_selecionados()
+	if sel == null or (sel as Array).has(tipo) == ligado:
+		return
+	var lista: Array = []
+	for t in _andar().get("trechos", []):
+		if String(t.id) == selecionado:
+			for ac in t.get("acabamentos", []):
+				if String(ac.get("tipo", "")) != tipo:
+					lista.append(ac)
+	if ligado:
+		lista.append(EdicaoParedes.ACABAMENTOS[tipo].duplicate())
+	var campo: Variant = null
+	if not lista.is_empty():
+		campo = lista
+	editor.aplicar(EdicaoParedes.mudar_trecho(editor.dados, editor.andar, selecionado, {"acabamentos": campo}))
+
+
 ## Muda a espessura: da parede escolhida (vira um passo do histórico) e das próximas.
 func mudar_espessura(x: float) -> void:
 	espessura_m = x
@@ -426,7 +461,13 @@ func mudar_curva(f: float) -> void:
 
 # ------------------------------------------------------------------ pontos
 func _opcoes() -> Dictionary:
-	return {"espessura_m": espessura_m, "material_a": material_a, "material_b": material_b, "perfil": perfil}
+	var o := {"espessura_m": espessura_m, "material_a": material_a, "material_b": material_b, "perfil": perfil}
+	if not acabamentos.is_empty():
+		var lista: Array = []
+		for tipo in acabamentos:
+			lista.append(EdicaoParedes.ACABAMENTOS[tipo].duplicate())
+		o["acabamentos"] = lista
+	return o
 
 
 func _encaixar(p: Vector2, de: Variant, ignorar := "") -> Dictionary:

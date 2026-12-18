@@ -10,7 +10,7 @@ extends RefCounted
 const PE_DIREITO := 3.0
 const PILAR := {"tam_m": 0.4, "forma": "quadrado", "material": "parede"}
 const FORMAS_PILAR := ["quadrado", "redondo"]
-const PERFIS_BAIXOS := {"guarda_corpo": 1.0, "ameia": 1.2}  ## perfil -> altura padrão (m)
+const PERFIS_BAIXOS := {"guarda_corpo": 1.0, "ameia": 1.0, "meia": 1.2, "balaustrada": 1.0}  ## perfil -> altura padrão (m)
 
 
 # ------------------------------------------------------------------ consulta

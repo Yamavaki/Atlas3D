@@ -168,6 +168,11 @@ static func _paredes(pac: Pacote, pl: Dictionary, lim: Limites, vaos: Dictionary
 		var n := maxi(1, ceili((x1 - x0) / pac.pedaco - 1e-6))
 		var passo := (x1 - x0) / n
 		var larg := float(t.get("espessura_m", 0.3)) + 2.0
+		var hh := float(t.get("espessura_m", 0.3)) * 0.5 + 0.08
+		var meio_c: Vector2 = (ini + pl.nos[String(t.para)]) * 0.5
+		_enfeites(pac, t, g, ini, d, y0, alt, mat_a, mat_b, _tem_comodo(pl.comodos, caixas, meio_c + nE * hh), _tem_comodo(pl.comodos, caixas, meio_c - nE * hh), vaos.get(id, []))
+		if String(t.get("perfil", "")) == "balaustrada":
+			n = 0  # o corpo é feito de peças (base, balaústres, corrimão) em _enfeites
 		for k in n:
 			var s0 := x0 + passo * k
 			var s1 := s0 + passo
@@ -208,6 +213,154 @@ static func _paredes(pac: Pacote, pl: Dictionary, lim: Limites, vaos: Dictionary
 			_indice = _reg.miolo(id_c, cota_mundo, m.trechos.map(func(tid): return int(indices.get(tid, 0))))
 		_tampa(pac.st(pac.chave(pl.nos[id_no]), mat), m.poli, alt, true)
 	_indice = 0
+
+
+# ---------------------------------------------------------------- ameias, balaústres e acabamentos
+const AMEIA_DENTE := 0.6  ## largura do dente (merlão), antes de esticar
+const AMEIA_VAO := 0.4  ## largura do vão (seteira)
+const AMEIA_ALTURA := 0.8
+
+## Ameias (perfil "ameia"), balaustrada e os acabamentos (cornija, embasamento, rodapé, friso) de um trecho.
+## Os dentes e balaústres seguem a parede inteira da receita (s0_m/comp_pai_m nos pedacinhos de curva).
+static func _enfeites(pac: Pacote, t: Dictionary, g: Dictionary, ini: Vector2, d: Vector2, y0: float, alt: float, mat_a: String, mat_b: String, comodo_a: bool, comodo_b: bool, furos: Array) -> void:
+	var perfil := String(t.get("perfil", "cheia"))
+	var esp := float(t.get("espessura_m", 0.3))
+	var comp: float = g.comp
+	var s0 := float(t.get("s0_m", 0.0))
+	var Lp := float(t.get("comp_pai_m", comp))
+	var chave := pac.chave(ini + d * comp * 0.5)
+	if perfil == "ameia":
+		for dente: Vector2 in dentes_da_ameia(Lp, s0, comp):
+			_caixa_em_pe(pac.st(chave, mat_a), _retangulo(ini + d * (dente.x - s0), ini + d * (dente.y - s0), esp), alt, alt + AMEIA_ALTURA)
+	elif perfil == "balaustrada":
+		var st := pac.st(chave, mat_a)
+		_caixa_em_pe(st, _retangulo(ini, ini + d * comp, esp), y0, 0.15)  # base
+		_caixa_em_pe(st, _retangulo(ini, ini + d * comp, esp + 0.04), alt - 0.1, alt)  # corrimão
+		var x := 0.15
+		while x < Lp - 0.1:
+			if x >= s0 and x < s0 + comp:
+				_caixa_em_pe(st, _quadrado(ini + d * (x - s0), d, 0.1, 0.1), 0.15, alt - 0.1)
+			x += 0.3
+	# acabamentos: lado A (normal à esquerda de d) e lado B
+	var lista: Array = t.get("acabamentos", [])
+	if lista.is_empty():
+		return
+	var nA := Vector2(-d.y, d.x)
+	var sem_comodo := not comodo_a and not comodo_b
+	for ac in lista:
+		var lado := String(ac.get("lado", "fora"))
+		for qual in ["a", "b"]:
+			var tem := comodo_a if qual == "a" else comodo_b
+			var vale := lado == "ambos" or (lado == "dentro" and tem) or (lado == "fora" and (not tem or sem_comodo))
+			if not vale:
+				continue
+			var linha: Array = g.a if qual == "a" else g.b
+			var n := nA if qual == "a" else -nA
+			var mat := String(ac.get("material", mat_a if qual == "a" else mat_b))
+			_faixa_perfil(pac.st(chave, mat), linha[0], linha[1], ini, d, n, _perfil_acabamento(ac, y0, alt), furos)
+
+
+## Dentes da ameia num pedaço [s0, s0 + comp] de uma parede de comprimento Lp: intervalos (início, fim)
+## medidos na parede inteira. As pontas levam meio dente (duas paredes que se encontram formam um dente
+## inteiro no canto, também nas emendas da torre redonda); o passo estica para caber um número inteiro.
+static func dentes_da_ameia(Lp: float, s0: float, comp: float) -> Array[Vector2]:
+	var passo := AMEIA_DENTE + AMEIA_VAO
+	var k := maxi(1, roundi(Lp / passo))
+	var esc := Lp / (k * passo)
+	var saida: Array[Vector2] = []
+	for i in k + 1:
+		var meio := i * passo * esc
+		var a0 := maxf(maxf(meio - AMEIA_DENTE * 0.5 * esc, 0.0), s0)
+		var a1 := minf(minf(meio + AMEIA_DENTE * 0.5 * esc, Lp), s0 + comp)
+		if a1 - a0 > 0.01:
+			saida.append(Vector2(a0, a1))
+	return saida
+
+
+## O corte do acabamento: pontos (saliência, altura), de baixo para cima, começando e terminando na parede.
+static func _perfil_acabamento(ac: Dictionary, y0: float, alt: float) -> PackedVector2Array:
+	var h := float(ac.get("altura_m", 0.3))
+	var s := float(ac.get("saliencia_m", 0.1))
+	match String(ac.get("tipo", "")):
+		"cornija":
+			var b := alt - h
+			return PackedVector2Array([Vector2(0, b), Vector2(s * 0.35, b + h * 0.2), Vector2(s * 0.35, b + h * 0.45),
+				Vector2(s, b + h * 0.75), Vector2(s, alt), Vector2(0, alt)])
+		"embasamento":
+			return PackedVector2Array([Vector2(s, maxf(y0, 0.0)), Vector2(s, h - s), Vector2(0, h)])
+		"rodape":
+			return PackedVector2Array([Vector2(s, 0.0), Vector2(s, h), Vector2(0, h)])
+		"friso":
+			var y := float(ac.get("y_m", alt - 0.3))
+			return PackedVector2Array([Vector2(0, y - h * 0.5), Vector2(s, y - h * 0.5), Vector2(s, y + h * 0.5), Vector2(0, y + h * 0.5)])
+	return PackedVector2Array()
+
+
+## Faixa com o corte P (saliência, altura) correndo pela linha p-q do lado n da parede; as pontas passam
+## a saliência (fecha o canto com a parede vizinha). Pula os vãos (porta, janela) que cruzam a faixa.
+static func _faixa_perfil(st: SurfaceTool, p: Vector2, q: Vector2, ini: Vector2, d: Vector2, n: Vector2, P: PackedVector2Array, furos: Array) -> void:
+	if P.size() < 2:
+		return
+	var ap := (p - ini).dot(d)
+	var aq := (q - ini).dot(d)
+	var lo := INF
+	var hi := -INF
+	var smax := 0.0
+	for c in P:
+		lo = minf(lo, c.y)
+		hi = maxf(hi, c.y)
+		smax = maxf(smax, c.x)
+	# trechos livres ao longo da parede (sem vão no meio da faixa)
+	var livres: Array = [[minf(ap, aq) - smax, maxf(ap, aq) + smax]]
+	for v in furos:
+		if float(v.y1) <= lo or float(v.y0) >= hi:
+			continue
+		var novos: Array = []
+		for L in livres:
+			if float(v.s1) <= L[0] or float(v.s0) >= L[1]:
+				novos.append(L)
+				continue
+			if float(v.s0) > L[0]:
+				novos.append([L[0], float(v.s0)])
+			if float(v.s1) < L[1]:
+				novos.append([float(v.s1), L[1]])
+		livres = novos
+	var base := p - d * ap  # ponto da linha do lado na coordenada 0
+	for L in livres:
+		var s_a: float = L[0]
+		var s_b: float = L[1]
+		if s_b - s_a < 0.01:
+			continue
+		for i in P.size() - 1:
+			var c0 := P[i]
+			var c1 := P[i + 1]
+			var nf := Vector3(n.x, 0, n.y) * (c1.y - c0.y) - Vector3.UP * (c1.x - c0.x)
+			if nf.length() < 1e-6:
+				continue
+			nf = nf.normalized()
+			var A0 := base + d * s_a + n * c0.x
+			var B0 := base + d * s_b + n * c0.x
+			var A1 := base + d * s_a + n * c1.x
+			var B1 := base + d * s_b + n * c1.x
+			var V0 := Vector3(A0.x, c0.y, A0.y)
+			var W0 := Vector3(B0.x, c0.y, B0.y)
+			var V1 := Vector3(A1.x, c1.y, A1.y)
+			var W1 := Vector3(B1.x, c1.y, B1.y)
+			var Lx := s_b - s_a
+			_tri(st, V0, W0, W1, nf, Vector2(0, -c0.y), Vector2(Lx, -c0.y), Vector2(Lx, -c1.y))
+			_tri(st, V0, W1, V1, nf, Vector2(0, -c0.y), Vector2(Lx, -c1.y), Vector2(0, -c1.y))
+		# tampas das pontas (o corte do acabamento)
+		var tri := Geometry2D.triangulate_polygon(P)
+		for s_fim: float in [s_a, s_b]:
+			var sinal := -1.0 if s_fim == s_a else 1.0
+			var o := base + d * s_fim
+			for j in range(0, tri.size(), 3):
+				var T: Array[Vector3] = []
+				for kk in 3:
+					var c := P[tri[j + kk]]
+					var w := o + n * c.x
+					T.append(Vector3(w.x, c.y, w.y))
+				_tri(st, T[0], T[1], T[2], Vector3(d.x, 0, d.y) * sinal, Vector2.ZERO, Vector2(0.1, 0), Vector2(0, 0.1))
 
 
 ## Há cômodo (de verdade: pátio descoberto é rua) no ponto p?
