@@ -112,11 +112,16 @@ static func lago(dados: Dictionary, contorno: PackedVector2Array, profundidade :
 	var nivel := borda - float(opc.get("folga_m", 0.2))
 	var fundo := nivel - profundidade
 	var margem := float(opc.get("margem_m", 3.0))
-	for par in t.pontos_perto(contorno, 0.0):
+	var barranco := float(opc.get("barranco_m", 4.0))  ## beira inclinada do lado de fora (sem paredão)
+	for par in t.pontos_perto(contorno, barranco):
 		var q: Vector2i = par[0]
 		var p := Vector2(q.x, q.y) * t.lado
-		var dentro := _dist_borda(p, contorno)
-		var alvo := lerpf(nivel - 0.3, fundo, _suave(clampf(dentro / margem, 0.0, 1.0)))
+		var fora := float(par[1])
+		var alvo: float
+		if fora > 0.0:
+			alvo = lerpf(nivel + 0.15, t.ponto(q.x, q.y), _suave(fora / barranco))
+		else:
+			alvo = lerpf(nivel - 0.3, fundo, _suave(clampf(_dist_borda(p, contorno) / margem, 0.0, 1.0)))
 		if t.ponto(q.x, q.y) > alvo:
 			t.por_ponto(q.x, q.y, alvo)
 	var ops := t.ops_para(dados)

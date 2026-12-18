@@ -12,7 +12,7 @@ extends MeshInstance3D
 
 const SHADER := """
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabled;
+render_mode unshaded, cull_disabled, depth_draw_never, depth_test_disabled, blend_mix, shadows_disabled;
 
 uniform float lado = 1.5;
 uniform vec2 origem = vec2(0.0);
@@ -21,6 +21,7 @@ uniform vec2 centro = vec2(0.0);
 uniform float raio = 60.0;
 uniform int n_tri = 0;
 uniform vec2 tri[144];  // furos do piso (vão de escada) em triângulos, no mundo
+uniform sampler2D profundidade : hint_depth_texture, filter_nearest;
 
 varying vec3 mundo;
 
@@ -46,6 +47,19 @@ void fragment() {
 		if (!(neg && pos)) {
 			some = 0.0;
 		}
+	}
+	// só onde o que se vê está na altura do plano (piso do andar): sem boiar sobre vale nem riscar parede
+	// (o teste de profundidade é este; no terreno quem desenha a grade é o shader do próprio terreno)
+	float d = texture(profundidade, SCREEN_UV).x;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	vec3 ndc = vec3(SCREEN_UV, d) * 2.0 - 1.0;
+#else
+	vec3 ndc = vec3(SCREEN_UV * 2.0 - 1.0, d);
+#endif
+	vec4 w = INV_VIEW_MATRIX * INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
+	float chao_y = w.y / w.w;
+	if (abs(chao_y - mundo.y) > 0.12 || d >= 0.99999 && CURRENT_RENDERER == RENDERER_COMPATIBILITY) {
+		some = 0.0;  // o que se vê ali não é o chão deste plano (vale, parede, céu)
 	}
 	ALBEDO = cor.rgb;
 	ALPHA = cor.a * linha * some;
@@ -102,6 +116,24 @@ func _process(_d: float) -> void:
 			_mat.set_shader_parameter("tri", t)
 	_mat.set_shader_parameter("centro", Vector2(alvo.x, alvo.z))
 	_mat.set_shader_parameter("raio", raio)
+	_grade_no_terreno(Vector2(alvo.x, alvo.z), raio)
+
+
+## O terreno desenha a grade nele mesmo (segue o relevo), quando o andar ativo é o térreo (ou sem casa).
+func _grade_no_terreno(centro: Vector2, raio: float) -> void:
+	if editor == null or editor.construtor == null:
+		return
+	var m := editor.construtor.material_terreno()
+	if m == null:
+		return
+	var g := editor.grade
+	var no_chao: bool = editor.andar.size() < 4 or EdicaoAndares.numero(editor.dados, editor.andar)[0] <= 1
+	m.set_shader_parameter("grade_ligada", 1.0 if visible and no_chao and not editor.vendo_telhado else 0.0)
+	m.set_shader_parameter("grade_lado", g.lado_m)
+	m.set_shader_parameter("grade_origem", g.origem)
+	m.set_shader_parameter("grade_cor", cor)
+	m.set_shader_parameter("grade_centro", centro)
+	m.set_shader_parameter("grade_raio", raio)
 
 
 ## Os furos do piso do andar na altura "piso" (vãos de escada e cômodos sem piso), em triângulos (3 pontas cada, no mundo),

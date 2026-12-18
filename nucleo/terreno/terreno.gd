@@ -13,13 +13,13 @@ extends RefCounted
 ##   alturas: base64 de int16 em cm (BLOCO² valores, linha a linha). Pintura em camadas, como no Photoshop:
 ##   a primeira camada cobre tudo (fundo); cada camada de cima tem uma máscara por bloco (base64, 1 byte
 ##   por ponto, 0..255) e cobre as de baixo onde a máscara está pintada. Cada camada tem material e cor
-##   (cor2 = segunda cor das texturas que têm duas). Máximo MAX_CAMADAS (2 texturas RGBA por bloco no shader).
+##   (cor2 = segunda cor das texturas que têm duas). Máximo MAX_CAMADAS (máscaras na cor e no UV2 dos vértices).
 ##   Bloco que não existe: plano na altura 0, só com o fundo.
 ## Mapa sem "terreno" = plano na altura 0.
 
 const BLOCO := 16
 const N := BLOCO * BLOCO
-const MAX_CAMADAS := 8  ## fundo + 7 máscaras
+const MAX_CAMADAS := 7  ## fundo + 6 máscaras (cor do vértice + UV2 na malha)
 const CAMADAS_PADRAO := [
 	{"id": "cm1", "nome": "Grama", "material": "grama", "cor": "#ffffff"},
 	{"id": "cm2", "nome": "Terra", "material": "terra", "cor": "#ffffff"},
@@ -30,6 +30,7 @@ const MAX_CM := 32000  ## ±320 m
 var lado := 1.0
 var camadas: Array = CAMADAS_PADRAO.duplicate(true)
 var aguas: Array = []
+var area_m: Array = []  ## [x0, z0, x1, z1] da receita (vazio = pelos blocos)
 var furos: Array = []  ## [PackedVector2Array]: o terreno some ali (entrada de caverna, etapa própria)
 var _alt := {}  ## Vector2i (bloco) -> PackedFloat32Array (m)
 var _pin := {}  ## Vector2i (bloco) -> {id da camada: PackedByteArray (1 por ponto)}
@@ -47,6 +48,8 @@ static func de(dados: Dictionary) -> Terreno:
 	if typeof(r.get("camadas")) == TYPE_ARRAY and not r.camadas.is_empty():
 		t.camadas = r.camadas.duplicate(true)
 	t.aguas = r.get("aguas", []).duplicate(true)
+	if typeof(r.get("area_m")) == TYPE_ARRAY and r.area_m.size() == 4:
+		t.area_m = r.area_m.map(func(x): return float(x))
 	for f in r.get("furos", []):
 		var P := _poli(f.get("contorno", []))
 		if P.size() >= 3:
@@ -185,6 +188,25 @@ func blocos() -> Array:
 	for k in _pin:
 		d[k] = true
 	return d.keys()
+
+
+## Área (mundo) que o terreno cobre: "area_m" [x0, z0, x1, z1] da receita, senão os blocos com folga de um
+## bloco (Rect2 vazio se não há terreno). Quem monta a malha junta a das construções.
+func area() -> Rect2:
+	if area_m.size() == 4:
+		return Rect2(Vector2(area_m[0], area_m[1]), Vector2(area_m[2] - area_m[0], area_m[3] - area_m[1]))
+	var r := Rect2()
+	var tem := false
+	var tam := BLOCO * lado
+	for k in blocos():
+		var b := Rect2(Vector2(k) * tam, Vector2(tam, tam))
+		r = b if not tem else r.merge(b)
+		tem = true
+	for a in aguas:
+		for p in _poli(a.get("contorno", a.get("linha", []))):
+			r = Rect2(p, Vector2.ZERO) if not tem else r.expand(p)
+			tem = true
+	return r.grow(tam) if tem else Rect2()
 
 
 ## O ponto p (mundo) cai num furo do terreno?

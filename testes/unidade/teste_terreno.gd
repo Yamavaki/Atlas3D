@@ -132,3 +132,35 @@ func teste_aplanar() -> void:
 	var t := Terreno.de(dados)
 	for p in [Vector2(10, 10), Vector2(14, 13), Vector2(18, 16)]:
 		perto(t.altura_em(p), 1.2, 0.011, "plano embaixo da casa em %s" % p)
+
+
+func teste_malha_e_atualizacao_por_pedaco() -> void:
+	var dados := _receita()
+	var h := Historico.new(dados)
+	var r := EdicaoTerreno.gerar(dados, "acidentado", Rect2(0, 0, 128, 128), {"semente": 5})
+	h.exec(r.ops, r.nome)
+	h.exec([Operacoes.muda(dados, ["terreno"], {"area_m": [0, 0, 128, 128]})], "área")
+	var cm := ConstrutorMapa.new()
+	cm.receita = ""
+	arvore.root.add_child(cm)
+	cm.montar(dados)
+	var no: Node3D = cm.find_child("Terreno", true, false)
+	verdade(no != null, "nó do terreno")
+	igual(no.get_child_count(), 4, "128 m = 2 × 2 pedaços de 64 m")
+	var longe: Node = no.get_node("TP_1_1")
+	var perto_no: Node = no.get_node("TP_0_0")
+	r = EdicaoTerreno.pincel(dados, "subir", Vector2(10, 10), 3.0, 2.0)
+	var lote := h.exec(r.ops, r.nome)
+	cm.atualizar(lote)
+	verdade(is_instance_valid(longe) and not longe.is_queued_for_deletion(), "pedaço longe não é refeito")
+	verdade(not is_instance_valid(perto_no) or perto_no.is_queued_for_deletion(), "pedaço da pincelada é refeito")
+	# água e cor da camada não refazem o relevo
+	longe = no.get_node("TP_1_1")
+	r = EdicaoTerreno.lago(dados, PackedVector2Array([Vector2(80, 80), Vector2(95, 80), Vector2(95, 95), Vector2(80, 95)]))
+	cm.atualizar(h.exec(r.ops, r.nome))
+	verdade(no.get_node_or_null("Agua") != null, "água montada")
+	longe = no.get_node("TP_0_0")
+	r = EdicaoTerreno.mudar_camada(dados, "cm2", {"cor": "#ff0000"})
+	cm.atualizar(h.exec(r.ops, r.nome))
+	verdade(is_instance_valid(longe) and not longe.is_queued_for_deletion(), "mudar cor só troca o material")
+	cm.queue_free()

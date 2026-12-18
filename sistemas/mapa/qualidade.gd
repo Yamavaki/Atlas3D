@@ -23,6 +23,7 @@ const NIVEIS := {
 		"modelo_baixo": true,
 		"faixas_telhado": 6,  # faixas de um telhado curvo (cúpula, abóbada, sino)
 		"passos_curva": 6,  # pedacinhos por quarto de círculo de uma parede curva (só a malha)
+		"passo_terreno": 2,  # pontos do terreno por vértice da malha (2 = um a cada 2 m)
 		"meta": {"desenhos": 300, "triangulos": 150000, "vram_mb": 256, "quadro_ms": 33.3},
 	},
 	"medio": {
@@ -38,6 +39,7 @@ const NIVEIS := {
 		"modelo_baixo": false,
 		"faixas_telhado": 8,
 		"passos_curva": 12,
+		"passo_terreno": 1,
 		"meta": {"desenhos": 800, "triangulos": 500000, "vram_mb": 1024, "quadro_ms": 16.7},
 	},
 	"alto": {
@@ -53,6 +55,7 @@ const NIVEIS := {
 		"modelo_baixo": false,
 		"faixas_telhado": 12,
 		"passos_curva": 24,
+		"passo_terreno": 1,
 		"meta": {"desenhos": 2000, "triangulos": 2000000, "vram_mb": 2048, "quadro_ms": 16.7},
 	},
 }

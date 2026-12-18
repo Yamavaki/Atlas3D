@@ -109,6 +109,7 @@ func montar(receita_v2: Dictionary) -> void:
 	var n_pecas := 0
 	for c in dados.get("construcoes", []):
 		n_pecas += _montar_construcao(c)
+	_montar_terreno()
 	var n_obj := 0
 	for o in dados.get("objetos", []):
 		if _criar_objeto(o):
@@ -130,9 +131,11 @@ func montar(receita_v2: Dictionary) -> void:
 ## Refaz só o que um lote do Histórico mexeu. Construções: só as tocadas; o resto: tudo.
 func atualizar(lote: Dictionary, _sentido := 1) -> void:
 	var al := Historico.alcance(lote)
-	if al.tudo or al.secoes.any(func(x): return x != "construcoes" and x != "tokens_iniciais"):
+	if al.tudo or al.secoes.any(func(x): return x != "construcoes" and x != "tokens_iniciais" and x != "terreno"):
 		montar(dados)
 		return
+	if "terreno" in al.secoes:
+		_atualizar_terreno(lote)
 	if "tokens_iniciais" in al.secoes:
 		_criar_tokens()
 	if not "construcoes" in al.secoes:
@@ -150,6 +153,171 @@ func atualizar(lote: Dictionary, _sentido := 1) -> void:
 	for id in _construcoes.keys():
 		if not existentes.has(id):
 			_tirar_construcao(id)
+
+
+# ------------------------------------------------------------------ terreno
+var _terreno_no: Node3D
+var _terreno: Terreno
+var _area_terreno := Rect2()
+var _mat_terreno: ShaderMaterial
+var _pedacos_terreno := {}  ## Vector2i -> MeshInstance3D
+
+
+## Área do terreno: a da receita (ou dos blocos) somada às casas, com folga. Rect2() = sem terreno.
+func _area_do_terreno(t: Terreno) -> Rect2:
+	if typeof(dados.get("terreno")) != TYPE_DICTIONARY:
+		return Rect2()
+	var r := t.area()
+	var cx := caixa_construcoes()
+	if cx.size != Vector3.ZERO:
+		var casas := Rect2(Vector2(cx.position.x, cx.position.z), Vector2(cx.size.x, cx.size.z)).grow(16.0)
+		r = casas if r.size == Vector2.ZERO else r.merge(casas)
+	return r
+
+
+func _montar_terreno() -> void:
+	if is_instance_valid(_terreno_no):
+		_terreno_no.queue_free()
+	_terreno_no = null
+	_pedacos_terreno.clear()
+	_terreno = Terreno.de(dados)
+	_area_terreno = _area_do_terreno(_terreno)
+	if _area_terreno.size == Vector2.ZERO:
+		return
+	_terreno_no = Node3D.new()
+	_terreno_no.name = "Terreno"
+	_raiz.add_child(_terreno_no)
+	_mat_terreno = _material_terreno(_terreno)
+	for kp in MalhaTerreno.pedacos_da_area(_terreno, _area_terreno):
+		_montar_pedaco_terreno(kp)
+	_montar_agua()
+
+
+func _montar_pedaco_terreno(kp: Vector2i) -> void:
+	if _pedacos_terreno.has(kp) and is_instance_valid(_pedacos_terreno[kp]):
+		var velho: Node = _pedacos_terreno[kp]
+		velho.get_parent().remove_child(velho)  # sai já da árvore: o novo fica com o mesmo nome
+		velho.queue_free()
+	_pedacos_terreno.erase(kp)
+	var malha := MalhaTerreno.pedaco(_terreno, kp, _area_terreno, int(ajustes().get("passo_terreno", 1)))
+	if malha == null:
+		return
+	var mi := MeshInstance3D.new()
+	mi.name = "TP_%d_%d" % [kp.x, kp.y]
+	mi.mesh = malha
+	mi.material_override = _mat_terreno
+	_terreno_no.add_child(mi)
+	_pedacos_terreno[kp] = mi
+
+
+func _montar_agua() -> void:
+	var velha := _terreno_no.get_node_or_null("Agua")
+	if velha:
+		velha.free()
+	var malha := MalhaTerreno.agua(_terreno)
+	if malha == null:
+		return
+	var mi := MeshInstance3D.new()
+	mi.name = "Agua"
+	mi.mesh = malha
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.16, 0.30, 0.34, 0.78)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.roughness = 0.08
+	m.metallic = 0.25
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	_terreno_no.add_child(mi)
+
+
+## Material único do terreno (todas as malhas): cores das camadas nos uniforms; mudar a cor não refaz malha.
+func _material_terreno(t: Terreno) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://mundo/terreno/terreno.gdshader")
+	var ruido := NoiseTexture2D.new()
+	ruido.width = 256
+	ruido.height = 256
+	ruido.seamless = true
+	ruido.generate_mipmaps = true
+	var fn := FastNoiseLite.new()
+	fn.frequency = 0.02
+	ruido.noise = fn
+	m.set_shader_parameter("ruido", ruido)
+	_cores_terreno(m, t)
+	return m
+
+
+func _cores_terreno(m: ShaderMaterial, t: Terreno) -> void:
+	var c1 := PackedVector3Array()
+	var c2 := PackedVector3Array()
+	var n := mini(t.camadas.size(), Terreno.MAX_CAMADAS)
+	for k in Terreno.MAX_CAMADAS:
+		var par: Array = MalhaTerreno.cores_da_camada(t.camadas[k]) if k < n else [Color.WHITE, Color.WHITE]
+		var a: Color = (par[0] as Color).srgb_to_linear()  # o shader recebe cor linear (como o ALBEDO)
+		var b: Color = (par[1] as Color).srgb_to_linear()
+		c1.append(Vector3(a.r, a.g, a.b))
+		c2.append(Vector3(b.r, b.g, b.b))
+	m.set_shader_parameter("n_camadas", n)
+	m.set_shader_parameter("cores", c1)
+	m.set_shader_parameter("cores2", c2)
+
+
+## Refaz só o que mudou: os pedaços dos blocos tocados (e vizinhos, que leem a borda), a água, as cores.
+func _atualizar_terreno(lote: Dictionary) -> void:
+	var novo := Terreno.de(dados)
+	var area := _area_do_terreno(novo)
+	if not is_instance_valid(_terreno_no) or area != _area_terreno:
+		_montar_terreno()
+		return
+	_terreno = novo
+	var refazer := {}
+	var agua := false
+	var cores := false
+	var todos := false  ## ordem, visibilidade ou camada apagada: as máscaras de cada vértice mudam
+	for o in lote.get("ops", []):
+		var cam: Array = o.get("alvo", o.get("lista", []))
+		if cam.size() < 2 or String(cam[0]) != "terreno":
+			continue
+		match String(cam[1]):
+			"blocos":
+				var id := String(cam[2]) if cam.size() > 2 else String(o.get("item", {}).get("id", ""))
+				var k: Variant = Terreno.chave_do_id(id)
+				if k == null:
+					continue
+				for dj in range(-1, 2):
+					for di in range(-1, 2):
+						refazer[MalhaTerreno.pedaco_do_bloco(k + Vector2i(di, dj))] = true
+			"aguas":
+				agua = true
+			"camadas":
+				cores = true
+				var so_cor: bool = String(o.get("op", "")) == "muda" and cam.size() > 2 and o.get("para", {}).keys().all(func(x): return x in ["cor", "cor2", "nome", "material"])
+				if not so_cor:
+					todos = true
+			_:
+				_montar_terreno()
+				return
+	if cores:
+		_cores_terreno(_mat_terreno, _terreno)
+	if todos:
+		for kp in _pedacos_terreno.keys():
+			refazer[kp] = true
+	for kp in refazer:
+		if MalhaTerreno.pedacos_da_area(_terreno, _area_terreno).has(kp):
+			_montar_pedaco_terreno(kp)
+	if agua:
+		_montar_agua()
+
+
+## Material do terreno (a grade do editor desenha nele), ou null sem terreno.
+func material_terreno() -> ShaderMaterial:
+	return _mat_terreno if is_instance_valid(_terreno_no) else null
+
+
+## Terreno da receita (cópia de leitura; para altura de token, objeto, etc.).
+func terreno() -> Terreno:
+	return _terreno if _terreno else Terreno.de(dados)
 
 
 ## Caixa (AABB) dos nós de todas as construções, no mundo.
