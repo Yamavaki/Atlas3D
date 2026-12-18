@@ -419,6 +419,52 @@ static func lado_perto(contorno: PackedVector2Array, p: Vector2, raio: float) ->
 
 # ------------------------------------------------------------------ alas automáticas
 const MAX_INCLINACAO := 75.0  ## a ala estreita não passa disto para igualar a cumeeira
+const INCLINACAO_TORRE := 60.0  ## cone da torre redonda
+const LADOS_REDONDA := 24  ## lados do polígono do cone (24 águas: a 1 m de raio dá menos de 1 cm de erro)
+
+
+## Centro e raio (x, y, r) se o contorno for um círculo (cômodo de paredes curvas com o mesmo centro); r = 0 se não.
+static func circulo_do_contorno(contorno: PackedVector2Array) -> Vector3:
+	var n := contorno.size()
+	if n < 12:
+		return Vector3.ZERO
+	var c := Vector2.ZERO
+	var area := 0.0
+	for i in n:
+		var p := contorno[i]
+		var q := contorno[(i + 1) % n]
+		var x := p.cross(q)
+		area += x
+		c += (p + q) * x
+	if absf(area) < 1e-6:
+		return Vector3.ZERO
+	c /= 3.0 * area
+	var r_min := INF
+	var r_max := 0.0
+	for p in contorno:
+		r_min = minf(r_min, p.distance_to(c))
+		r_max = maxf(r_max, p.distance_to(c))
+	if r_max - r_min > maxf(0.02 * r_max, 0.01):
+		return Vector3.ZERO
+	return Vector3(c.x, c.y, (r_min + r_max) * 0.5)
+
+
+## Polígono regular de LADOS_REDONDA lados que contém o círculo (lados tangentes; anti-horário).
+static func _poligono_redondo(c: Vector2, r: float) -> PackedVector2Array:
+	var R := r / cos(PI / LADOS_REDONDA)
+	var P := PackedVector2Array()
+	for i in LADOS_REDONDA:
+		P.append(c + Vector2.from_angle(TAU * (i + 0.5) / LADOS_REDONDA) * R)
+	return P
+
+
+static func _ala_nova(tipo: String, base: float, P: PackedVector2Array, extra := {}) -> Dictionary:
+	var ala := {
+		"id": "", "tipo": tipo, "base_m": snappedf(base, 0.0001),
+		"contorno": Array(P).map(func(v: Vector2) -> Array: return [snappedf(v.x, 0.0001), snappedf(v.y, 0.0001)]),
+	}
+	ala.merge(extra)
+	return ala
 
 ## Alas propostas para a construção (sem id), da maior para a menor.
 static func alas_automaticas(c: Dictionary, opc := {}) -> Array:
@@ -434,12 +480,35 @@ static func alas_automaticas(c: Dictionary, opc := {}) -> Array:
 		var info := _andar(a)
 		if info.comodos.is_empty():
 			continue
-		var base := float(a.get("cota_m", 0)) + float(a.get("pe_direito_m", 3.0))
-		var partes := _retangulos(info.comodos, acima, info.angulo)
-		if partes.is_empty():
-			partes = _convexas(info.comodos, acima)
+		var cota := float(a.get("cota_m", 0))
+		var base := cota + float(a.get("pe_direito_m", 3.0))
 		var meia: float = info.espessura * 0.5
 		var alas_andar: Array = []
+		# torre redonda (cone) e cômodo de muralha com ameias (terraço plano no topo das paredes) saem à parte
+		var comuns: Array = []
+		for q: Dictionary in info.comodos:
+			var topo := float(q.get("topo_m", 0.0))
+			var livre := true
+			for P: PackedVector2Array in acima:
+				if not Geometry2D.intersect_polygons(P, q.contorno).is_empty():
+					livre = false
+			var circ := circulo_do_contorno(q.contorno)
+			if livre and bool(q.get("ameia", false)):
+				for C: PackedVector2Array in ([q.contorno] if circ.z > 0.0 else _convexas([q], [])):
+					alas_andar.append(_ala_nova("plano", cota + topo - Telhado.PLANO_ALTURA, C, {"beiral_m": 0.0, "terraco": true, "material": String(opc.get("material_terraco", "piso"))}))
+			elif livre and circ.z > 0.0:
+				var ala := _ala_nova("cone", maxf(base, cota + topo), _poligono_redondo(Vector2(circ.x, circ.y), circ.z + meia),
+					{"inclinacao_graus": float(opc.get("inclinacao_torre", INCLINACAO_TORRE)), "redonda": true})
+				for k in ["beiral_m", "material"]:
+					if opc.has(k):
+						ala[k] = opc[k]
+				alas_andar.append(ala)
+			else:
+				comuns.append(q)
+		var partes := _retangulos(comuns, acima, info.angulo) if not comuns.is_empty() else []
+		if partes.is_empty() and not comuns.is_empty():
+			partes = _convexas(comuns, acima)
+		var especiais := alas_andar.size()
 		for P: PackedVector2Array in partes:
 			var E := _cresce(P, meia)
 			if E.size() < 3:
@@ -452,10 +521,12 @@ static func alas_automaticas(c: Dictionary, opc := {}) -> Array:
 				if opc.has(k):
 					ala[k] = opc[k]
 			alas_andar.append(ala)
-		alas_andar.sort_custom(func(p, q): return absf(Vetor2D.area(_poli(p.contorno))) > absf(Vetor2D.area(_poli(q.contorno))))
+		var normais := alas_andar.slice(especiais)
+		normais.sort_custom(func(p, q): return absf(Vetor2D.area(_poli(p.contorno))) > absf(Vetor2D.area(_poli(q.contorno))))
 		if bool(opc.get("mesma_cumeeira", true)):
-			_mesma_cumeeira(alas_andar, float(opc.get("inclinacao_graus", Telhado.INCLINACAO)))
-		saida.append_array(alas_andar)
+			_mesma_cumeeira(normais, float(opc.get("inclinacao_graus", Telhado.INCLINACAO)))
+		saida.append_array(alas_andar.slice(0, especiais))
+		saida.append_array(normais)
 	# a mais alta primeiro: no empate quem vem antes ganha
 	saida.sort_custom(func(p, q): return float(p.base_m) > float(q.base_m) + 0.01)
 	return saida
@@ -550,12 +621,18 @@ static func _andar(a: Dictionary) -> Dictionary:
 	for q in pl.comodos:
 		var ns: Array = q.nos
 		var aberto := false
+		var topo := 0.0
+		var ameia := false
 		for k in ns.size():
 			var ch := _chave(String(ns[k]), String(ns[(k + 1) % ns.size()]))
 			if int(uso.get(ch, 0)) != 1 or not por_par.has(ch):
 				continue
 			var t: Dictionary = por_par[ch]
-			if EdicaoAndares.altura_trecho(t, pe) < pe - 0.01:
+			var h := EdicaoAndares.altura_trecho(t, pe)
+			topo = maxf(topo, h)
+			if String(t.get("perfil", "")) == "ameia":
+				ameia = true
+			elif h < pe - 0.01:
 				aberto = true
 			esp = maxf(esp, float(t.get("espessura_m", 0.2)))
 			var p: Vector2 = pl.nos[String(t.de)]
@@ -563,7 +640,11 @@ static func _andar(a: Dictionary) -> Dictionary:
 			if p.distance_to(r) > maior:
 				maior = p.distance_to(r)
 				angulo = fposmod(rad_to_deg((r - p).angle()), 90.0)
+		if ameia and topo < pe * 0.5:
+			aberto = true  # ameia baixa (parapeito): não é muralha
 		if not aberto and not q.descoberto:
+			q["topo_m"] = topo
+			q["ameia"] = ameia
 			comodos.append(q)
 	return {"comodos": comodos, "espessura": esp if esp > 0.0 else 0.2, "angulo": angulo}
 

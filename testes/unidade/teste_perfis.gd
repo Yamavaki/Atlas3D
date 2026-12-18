@@ -174,3 +174,75 @@ func teste_editor_perfil_e_acabamento_pelo_painel() -> void:
 	t = Receita.resolver(ed.dados, ed.andar).trechos[0]
 	igual((t.acabamentos as Array).size(), 2, "Ctrl+Z volta a cornija")
 	cena.queue_free()
+
+
+## Torre redonda (raio r) com os campos dados e o telhado automático. Devolve {dados, cam, alas}.
+func _torre(r: float, campos: Dictionary, com_casa := false) -> Dictionary:
+	var dados := Receita.nova("Torre", 1.0)
+	var h := Historico.new(dados)
+	var cam: Array = []
+	if com_casa:
+		var rc := EdicaoParedes.sala(dados, [], Vector2(-6, -2), Vector2(0, 2))
+		h.exec(rc.ops, rc.nome)
+		cam = rc.andar
+	var rt := EdicaoParedes.sala_redonda(dados, cam, Vector2(r, 0), r, campos)
+	h.exec(rt.ops, rt.nome)
+	cam = rt.andar
+	var ra := EdicaoTelhado.automatico(dados, cam)
+	h.exec(ra.ops, ra.nome)
+	var c: Dictionary = Receita.resolver(dados, cam.slice(0, 2))
+	var alas: Array = c.get("telhados", [{}])[0].get("alas", [])
+	return {"dados": dados, "cam": cam, "alas": alas, "c": c}
+
+
+func teste_torre_redonda_ganha_cone() -> void:
+	verdade(EdicaoTelhado.circulo_do_contorno(PackedVector2Array([Vector2(0, 0), Vector2(4, 0), Vector2(4, 4), Vector2(0, 4)])).z == 0.0, "quadrado não é círculo")
+	var k := _torre(3.0, {})
+	igual(k.alas.size(), 1, "uma ala")
+	if k.alas.size() != 1:
+		return
+	var ala: Dictionary = k.alas[0]
+	igual(String(ala.tipo), "cone", "cone")
+	igual((ala.contorno as Array).size(), EdicaoTelhado.LADOS_REDONDA, "polígono de 24 lados")
+	perto(float(ala.base_m), 3.0, 1e-3, "no topo das paredes")
+	var bl := Bloqueios.da_receita(k.dados)
+	var ponta := bl.telhado_em(Vector2(3, 0))
+	var R := 3.0 + 0.15
+	perto(ponta, 3.0 + (R + Telhado.BEIRAL * 0.0) * tan(deg_to_rad(60.0)), 0.4, "ponta do cone a 60° (%.2f)" % ponta)
+	verdade(bl.telhado_em(Vector2(3, 2.5)) < ponta - 2.0, "desce para a beirada")
+	# a mesma altura em toda volta (cone de verdade)
+	var hs: Array[float] = []
+	for i in 8:
+		hs.append(bl.telhado_em(Vector2(3, 0) + Vector2.from_angle(TAU * i / 8.0) * 2.0))
+	verdade(hs.max() - hs.min() < 0.15, "anel a 2 m do centro na mesma altura (%.2f..%.2f)" % [hs.min(), hs.max()])
+	# torre colada numa casa: casa com o telhado dela, torre com o cone, mais alto
+	var kc := _torre(2.5, {}, true)
+	var tipos: Array = kc.alas.map(func(x): return String(x.tipo))
+	verdade(tipos.has("cone") and tipos.size() >= 2, "casa + cone (%s)" % [tipos])
+	var blc := Bloqueios.da_receita(kc.dados)
+	verdade(blc.telhado_em(Vector2(2.5, 0)) > blc.telhado_em(Vector2(-3, 0)), "o cone passa do telhado da casa")
+
+
+func teste_muralha_com_ameias_vira_terraco() -> void:
+	var k := _torre(3.0, {"perfil": "ameia", "altura_m": 6.0})
+	igual(k.alas.size(), 1, "uma ala")
+	if k.alas.is_empty():
+		return
+	igual(String(k.alas[0].tipo), "plano", "terraço plano")
+	var bl := Bloqueios.da_receita(k.dados)
+	perto(bl.telhado_em(Vector2(3, 0)), 6.0, 0.01, "o chão do terraço no topo da muralha")
+	# ameia baixa (parapeito de 1 m): cômodo aberto, sem telhado
+	var kb := _torre(3.0, {"perfil": "ameia"})
+	igual(kb.alas.size(), 0, "parapeito com ameias não leva telhado")
+
+
+func teste_castelo_de_teste_abre() -> void:
+	var lido := Receita.ler("res://mapas/castelo_teste.json")
+	igual(lido.erros.size(), 0, "castelo_teste.json válido")
+	if not lido.erros.is_empty():
+		return
+	var bl := Bloqueios.da_receita(lido.dados)
+	verdade(bl.telhado_em(Vector2(20, 0)) > 7.0 + 2.0, "torre de canto com cone")
+	perto(bl.telhado_em(Vector2(0, 0)), 7.0, 0.01, "torre de canto com terraço no topo")
+	verdade(is_nan(bl.telhado_em(Vector2(4, 4))), "pátio descoberto")
+	verdade(bl.cruza(Vector2(10, 2), Vector2(10, -2)), "muralha barra")

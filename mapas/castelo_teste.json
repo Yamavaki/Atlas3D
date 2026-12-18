@@ -1,0 +1,812 @@
+{
+	"formato": "mesa3d-cena",
+	"versao": 2,
+	"id": "cena",
+	"nome": "Etapa 6 - castelo",
+	"construcoes": [
+		{
+			"id": "c1",
+			"nome": "Construção",
+			"pos": [0, 0, 0],
+			"andares": [
+				{
+					"id": "a1",
+					"aberturas": [
+						{
+							"id": "b1",
+							"tipo": "porta",
+							"altura_m": 3.2,
+							"d": 7.5,
+							"estado_inicial": "fechada",
+							"folhas": 2,
+							"largura_m": 3,
+							"peitoril_m": 0,
+							"trecho": "t17"
+						},
+						{
+							"id": "b2",
+							"tipo": "porta",
+							"altura_m": 2.4,
+							"d": 5,
+							"estado_inicial": "fechada",
+							"folhas": 2,
+							"largura_m": 1.8,
+							"peitoril_m": 0,
+							"trecho": "t21"
+						}
+					],
+					"comodos": [
+						{ "id": "q1", "descoberto": true, "ponto": [12.516, 6.8292] }
+					],
+					"cota_m": 0,
+					"escadas": [],
+					"nos": [
+						{ "id": "n1", "p": [2.5, 0] },
+						{ "id": "n2", "p": [0, 2.5] },
+						{ "id": "n3", "p": [-2.5, 0] },
+						{ "id": "n4", "p": [0, -2.5] },
+						{ "id": "n5", "p": [22.5, 0] },
+						{ "id": "n6", "p": [20, 2.5] },
+						{ "id": "n7", "p": [17.5, 0] },
+						{ "id": "n8", "p": [20, -2.5] },
+						{ "id": "n9", "p": [22.5, 20] },
+						{ "id": "n10", "p": [20, 22.5] },
+						{ "id": "n11", "p": [17.5, 20] },
+						{ "id": "n12", "p": [20, 17.5] },
+						{ "id": "n13", "p": [2.5, 20] },
+						{ "id": "n14", "p": [0, 22.5] },
+						{ "id": "n15", "p": [-2.5, 20] },
+						{ "id": "n16", "p": [0, 17.5] },
+						{ "id": "n17", "p": [5, 11] },
+						{ "id": "n18", "p": [15, 11] },
+						{ "id": "n19", "p": [15, 17] },
+						{ "id": "n20", "p": [5, 17] },
+						{ "id": "n21", "p": [19, 11] },
+						{ "id": "n22", "p": [17, 13] },
+						{ "id": "n23", "p": [17, 9] }
+					],
+					"pe_direito_m": 3,
+					"trechos": [
+						{
+							"id": "t1",
+							"de": "n1",
+							"para": "n2",
+							"acabamentos": [
+								{
+									"tipo": "embasamento",
+									"altura_m": 0.6,
+									"lado": "fora",
+									"saliencia_m": 0.08
+								}
+							],
+							"altura_m": 7,
+							"curva_m": -0.7322,
+							"espessura_m": 0.6,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "ameia"
+						},
+						{
+							"id": "t2",
+							"de": "n2",
+							"para": "n3",
+							"acabamentos": [
+								{
+									"tipo": "embasamento",
+									"altura_m": 0.6,
+									"lado": "fora",
+									"saliencia_m": 0.08
+								}
+							],
+							"altura_m": 7,
+							"curva_m": -0.7322,
+							"espessura_m": 0.6,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "ameia"
+						},
+						{
+							"id": "t3",
+							"de": "n3",
+							"para": "n4",
+							"acabamentos": [
+								{
+									"tipo": "embasamento",
+									"altura_m": 0.6,
+									"lado": "fora",
+									"saliencia_m": 0.08
+								}
+							],
+							"altura_m": 7,
+							"curva_m": -0.7322,
+							"espessura_m": 0.6,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "ameia"
+						},
+						{
+							"id": "t4",
+							"de": "n4",
+							"para": "n1",
+							"acabamentos": [
+								{
+									"tipo": "embasamento",
+									"altura_m": 0.6,
+									"lado": "fora",
+									"saliencia_m": 0.08
+								}
+							],
+							"altura_m": 7,
+							"curva_m": -0.7322,
+							"espessura_m": 0.6,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "ameia"
+						},
+						{
+							"id": "t5",
+							"de": "n5",
+							"para": "n6",
+							"acabamentos": [
+								{
+									"tipo": "embasamento",
+									"altura_m": 0.6,
+									"lado": "fora",
+									"saliencia_m": 0.08
+								},
+								{
+									"tipo": "friso",
+									"altura_m": 0.15,
+									"lado": "fora",
+									"saliencia_m": 0.05,
+									"y_m": 2.8
+								}
+							],
+							"altura_m": 7,
+							"curva_m": -0.7322,
+							"espessura_m": 0.6,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t6",
+							"de": "n6",
+							"para": "n7",
+							"acabamentos": [
+								{
+									"tipo": "embasamento",
+									"altura_m": 0.6,
+									"lado": "fora",
+									"saliencia_m": 0.08
+								},
+								{
+									"tipo": "friso",
+									"altura_m": 0.15,
+									"lado": "fora",
+									"saliencia_m": 0.05,
+									"y_m": 2.8
+								}
+							],
+							"altura_m": 7,
+							"curva_m": -0.7322,
+							"espessura_m": 0.6,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t7",
+							"de": "n7",
+							"para": "n8",
+							"acabamentos": [
+								{
+									"tipo": "embasamento",
+									"altura_m": 0.6,
+									"lado": "fora",
+									"saliencia_m": 0.08
+								},
+								{
+									"tipo": "friso",
+									"altura_m": 0.15,
+									"lado": "fora",
+									"saliencia_m": 0.05,
+									"y_m": 2.8
+								}
+							],
+							"altura_m": 7,
+							"curva_m": -0.7322,
+							"espessura_m": 0.6,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t8",
+							"de": "n8",
+							"para": "n5",
+							"acabamentos": [
+								{
+									"tipo": "embasamento",
+									"altura_m": 0.6,
+									"lado": "fora",
+									"saliencia_m": 0.08
+								},
+								{
+									"tipo": "friso",
+									"altura_m": 0.15,
+									"lado": "fora",
+									"saliencia_m": 0.05,
+									"y_m": 2.8
+								}
+							],
+							"altura_m": 7,
+							"curva_m": -0.7322,
+							"espessura_m": 0.6,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t9",
+							"de": "n9",
+							"para": "n10",
+							"acabamentos": [
+								{
+									"tipo": "embasamento",
+									"altura_m": 0.6,
+									"lado": "fora",
+									"saliencia_m": 0.08
+								}
+							],
+							"altura_m": 7,
+							"curva_m": -0.7322,
+							"espessura_m": 0.6,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "ameia"
+						},
+						{
+							"id": "t10",
+							"de": "n10",
+							"para": "n11",
+							"acabamentos": [
+								{
+									"tipo": "embasamento",
+									"altura_m": 0.6,
+									"lado": "fora",
+									"saliencia_m": 0.08
+								}
+							],
+							"altura_m": 7,
+							"curva_m": -0.7322,
+							"espessura_m": 0.6,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "ameia"
+						},
+						{
+							"id": "t11",
+							"de": "n11",
+							"para": "n12",
+							"acabamentos": [
+								{
+									"tipo": "embasamento",
+									"altura_m": 0.6,
+									"lado": "fora",
+									"saliencia_m": 0.08
+								}
+							],
+							"altura_m": 7,
+							"curva_m": -0.7322,
+							"espessura_m": 0.6,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "ameia"
+						},
+						{
+							"id": "t12",
+							"de": "n12",
+							"para": "n9",
+							"acabamentos": [
+								{
+									"tipo": "embasamento",
+									"altura_m": 0.6,
+									"lado": "fora",
+									"saliencia_m": 0.08
+								}
+							],
+							"altura_m": 7,
+							"curva_m": -0.7322,
+							"espessura_m": 0.6,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "ameia"
+						},
+						{
+							"id": "t13",
+							"de": "n13",
+							"para": "n14",
+							"acabamentos": [
+								{
+									"tipo": "embasamento",
+									"altura_m": 0.6,
+									"lado": "fora",
+									"saliencia_m": 0.08
+								},
+								{
+									"tipo": "friso",
+									"altura_m": 0.15,
+									"lado": "fora",
+									"saliencia_m": 0.05,
+									"y_m": 2.8
+								}
+							],
+							"altura_m": 7,
+							"curva_m": -0.7322,
+							"espessura_m": 0.6,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t14",
+							"de": "n14",
+							"para": "n15",
+							"acabamentos": [
+								{
+									"tipo": "embasamento",
+									"altura_m": 0.6,
+									"lado": "fora",
+									"saliencia_m": 0.08
+								},
+								{
+									"tipo": "friso",
+									"altura_m": 0.15,
+									"lado": "fora",
+									"saliencia_m": 0.05,
+									"y_m": 2.8
+								}
+							],
+							"altura_m": 7,
+							"curva_m": -0.7322,
+							"espessura_m": 0.6,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t15",
+							"de": "n15",
+							"para": "n16",
+							"acabamentos": [
+								{
+									"tipo": "embasamento",
+									"altura_m": 0.6,
+									"lado": "fora",
+									"saliencia_m": 0.08
+								},
+								{
+									"tipo": "friso",
+									"altura_m": 0.15,
+									"lado": "fora",
+									"saliencia_m": 0.05,
+									"y_m": 2.8
+								}
+							],
+							"altura_m": 7,
+							"curva_m": -0.7322,
+							"espessura_m": 0.6,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t16",
+							"de": "n16",
+							"para": "n13",
+							"acabamentos": [
+								{
+									"tipo": "embasamento",
+									"altura_m": 0.6,
+									"lado": "fora",
+									"saliencia_m": 0.08
+								},
+								{
+									"tipo": "friso",
+									"altura_m": 0.15,
+									"lado": "fora",
+									"saliencia_m": 0.05,
+									"y_m": 2.8
+								}
+							],
+							"altura_m": 7,
+							"curva_m": -0.7322,
+							"espessura_m": 0.6,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t17",
+							"de": "n1",
+							"para": "n7",
+							"altura_m": 5,
+							"espessura_m": 0.8,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "ameia"
+						},
+						{
+							"id": "t18",
+							"de": "n6",
+							"para": "n12",
+							"altura_m": 5,
+							"espessura_m": 0.8,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "ameia"
+						},
+						{
+							"id": "t19",
+							"de": "n11",
+							"para": "n13",
+							"altura_m": 5,
+							"espessura_m": 0.8,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "ameia"
+						},
+						{
+							"id": "t20",
+							"de": "n16",
+							"para": "n2",
+							"altura_m": 5,
+							"espessura_m": 0.8,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "ameia"
+						},
+						{
+							"id": "t21",
+							"de": "n17",
+							"para": "n18",
+							"acabamentos": [
+								{
+									"tipo": "embasamento",
+									"altura_m": 0.6,
+									"lado": "fora",
+									"saliencia_m": 0.08
+								},
+								{ "tipo": "cornija", "altura_m": 0.3, "lado": "fora", "saliencia_m": 0.15 }
+							],
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t22",
+							"de": "n18",
+							"para": "n19",
+							"acabamentos": [
+								{
+									"tipo": "embasamento",
+									"altura_m": 0.6,
+									"lado": "fora",
+									"saliencia_m": 0.08
+								},
+								{ "tipo": "cornija", "altura_m": 0.3, "lado": "fora", "saliencia_m": 0.15 }
+							],
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t23",
+							"de": "n19",
+							"para": "n20",
+							"acabamentos": [
+								{
+									"tipo": "embasamento",
+									"altura_m": 0.6,
+									"lado": "fora",
+									"saliencia_m": 0.08
+								},
+								{ "tipo": "cornija", "altura_m": 0.3, "lado": "fora", "saliencia_m": 0.15 }
+							],
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t24",
+							"de": "n20",
+							"para": "n17",
+							"acabamentos": [
+								{
+									"tipo": "embasamento",
+									"altura_m": 0.6,
+									"lado": "fora",
+									"saliencia_m": 0.08
+								},
+								{ "tipo": "cornija", "altura_m": 0.3, "lado": "fora", "saliencia_m": 0.15 }
+							],
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t25",
+							"de": "n21",
+							"para": "n22",
+							"altura_m": 9,
+							"curva_m": -0.5858,
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t26",
+							"de": "n22",
+							"para": "n18",
+							"altura_m": 9,
+							"curva_m": -0.5858,
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t27",
+							"de": "n18",
+							"para": "n23",
+							"altura_m": 9,
+							"curva_m": -0.5858,
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						},
+						{
+							"id": "t28",
+							"de": "n23",
+							"para": "n21",
+							"altura_m": 9,
+							"curva_m": -0.5858,
+							"espessura_m": 0.2,
+							"material_a": "parede",
+							"material_b": "parede",
+							"perfil": "cheia"
+						}
+					]
+				}
+			],
+			"giro": 0,
+			"modo": "completa",
+			"telhados": [
+				{
+					"id": "tl1",
+					"alas": [
+						{
+							"id": "al1",
+							"tipo": "cone",
+							"base_m": 9,
+							"contorno": [
+								[19.4, 11.316],
+								[19.2364, 11.9264],
+								[18.9205, 12.4736],
+								[18.4736, 12.9205],
+								[17.9264, 13.2364],
+								[17.316, 13.4],
+								[16.684, 13.4],
+								[16.0736, 13.2364],
+								[15.5264, 12.9205],
+								[15.0795, 12.4736],
+								[14.7635, 11.9264],
+								[14.6, 11.316],
+								[14.6, 10.684],
+								[14.7635, 10.0736],
+								[15.0795, 9.5264],
+								[15.5264, 9.0795],
+								[16.0736, 8.7635],
+								[16.684, 8.6],
+								[17.316, 8.6],
+								[17.9264, 8.7635],
+								[18.4736, 9.0795],
+								[18.9205, 9.5264],
+								[19.2364, 10.0736],
+								[19.4, 10.684]
+							],
+							"inclinacao_graus": 60,
+							"redonda": true
+						},
+						{
+							"id": "al2",
+							"tipo": "cone",
+							"base_m": 7,
+							"contorno": [
+								[22.9, 0.3818],
+								[22.7024, 1.1194],
+								[22.3206, 1.7806],
+								[21.7806, 2.3206],
+								[21.1194, 2.7024],
+								[20.3818, 2.9],
+								[19.6182, 2.9],
+								[18.8807, 2.7024],
+								[18.2194, 2.3206],
+								[17.6794, 1.7806],
+								[17.2977, 1.1194],
+								[17.1, 0.3818],
+								[17.1, -0.3818],
+								[17.2977, -1.1194],
+								[17.6794, -1.7806],
+								[18.2194, -2.3206],
+								[18.8807, -2.7024],
+								[19.6182, -2.9],
+								[20.3818, -2.9],
+								[21.1194, -2.7024],
+								[21.7806, -2.3206],
+								[22.3206, -1.7806],
+								[22.7024, -1.1194],
+								[22.9, -0.3818]
+							],
+							"inclinacao_graus": 60,
+							"redonda": true
+						},
+						{
+							"id": "al3",
+							"tipo": "cone",
+							"base_m": 7,
+							"contorno": [
+								[2.9, 20.3818],
+								[2.7024, 21.1194],
+								[2.3206, 21.7806],
+								[1.7806, 22.3206],
+								[1.1194, 22.7024],
+								[0.3818, 22.9],
+								[-0.3818, 22.9],
+								[-1.1194, 22.7024],
+								[-1.7806, 22.3206],
+								[-2.3206, 21.7806],
+								[-2.7024, 21.1194],
+								[-2.9, 20.3818],
+								[-2.9, 19.6182],
+								[-2.7024, 18.8807],
+								[-2.3206, 18.2194],
+								[-1.7806, 17.6794],
+								[-1.1194, 17.2976],
+								[-0.3818, 17.1],
+								[0.3818, 17.1],
+								[1.1194, 17.2976],
+								[1.7806, 17.6794],
+								[2.3206, 18.2194],
+								[2.7024, 18.8807],
+								[2.9, 19.6182]
+							],
+							"inclinacao_graus": 60,
+							"redonda": true
+						},
+						{
+							"id": "al4",
+							"tipo": "plano",
+							"base_m": 6.8,
+							"beiral_m": 0,
+							"contorno": [
+								[2.5, 0],
+								[2.452, 0.4877],
+								[2.3097, 0.9567],
+								[2.0786, 1.3889],
+								[1.7677, 1.7677],
+								[1.3889, 2.0786],
+								[0.9567, 2.3097],
+								[0.4877, 2.452],
+								[0, 2.5],
+								[-0.4877, 2.452],
+								[-0.9567, 2.3097],
+								[-1.3889, 2.0786],
+								[-1.7677, 1.7677],
+								[-2.0786, 1.3889],
+								[-2.3097, 0.9567],
+								[-2.452, 0.4877],
+								[-2.5, 0],
+								[-2.452, -0.4877],
+								[-2.3097, -0.9567],
+								[-2.0786, -1.3889],
+								[-1.7677, -1.7677],
+								[-1.3889, -2.0786],
+								[-0.9567, -2.3097],
+								[-0.4877, -2.452],
+								[0, -2.5],
+								[0.4877, -2.452],
+								[0.9567, -2.3097],
+								[1.3889, -2.0786],
+								[1.7677, -1.7677],
+								[2.0786, -1.3889],
+								[2.3097, -0.9567],
+								[2.452, -0.4877]
+							],
+							"material": "piso",
+							"terraco": true
+						},
+						{
+							"id": "al5",
+							"tipo": "plano",
+							"base_m": 6.8,
+							"beiral_m": 0,
+							"contorno": [
+								[22.5, 20],
+								[22.452, 20.4877],
+								[22.3097, 20.9567],
+								[22.0786, 21.3889],
+								[21.7677, 21.7677],
+								[21.3889, 22.0786],
+								[20.9567, 22.3097],
+								[20.4877, 22.452],
+								[20, 22.5],
+								[19.5123, 22.452],
+								[19.0433, 22.3097],
+								[18.6111, 22.0786],
+								[18.2323, 21.7677],
+								[17.9214, 21.3889],
+								[17.6903, 20.9567],
+								[17.548, 20.4877],
+								[17.5, 20],
+								[17.548, 19.5123],
+								[17.6903, 19.0433],
+								[17.9214, 18.6111],
+								[18.2323, 18.2323],
+								[18.6111, 17.9214],
+								[19.0433, 17.6903],
+								[19.5123, 17.548],
+								[20, 17.5],
+								[20.4877, 17.548],
+								[20.9567, 17.6903],
+								[21.3889, 17.9214],
+								[21.7677, 18.2323],
+								[22.0786, 18.6111],
+								[22.3097, 19.0433],
+								[22.452, 19.5123]
+							],
+							"material": "piso",
+							"terraco": true
+						},
+						{
+							"id": "al6",
+							"tipo": "quatro",
+							"base_m": 3,
+							"contorno": [[15.4, 17.4], [4.6, 17.4], [4.6, 10.6], [15.4, 10.6]]
+						}
+					],
+					"auto": true,
+					"material": "telhado"
+				}
+			]
+		}
+	],
+	"grade": { "tipo": "quadrada", "lado_m": 1, "origem": [0, 0] },
+	"luzes": [],
+	"materiais": {
+		"parede": {
+			"metros_por_repeticao": 3,
+			"textura": "res://assets/terceiros/texturas/parede_enxaimel",
+			"tinta": "#d8d0c4"
+		},
+		"piso": {
+			"metros_por_repeticao": 2.5,
+			"textura": "res://assets/terceiros/texturas/piso_lajota",
+			"tinta": "#e8e2d8"
+		},
+		"telhado": {
+			"metros_por_repeticao": 2,
+			"textura": "res://assets/terceiros/texturas/telhado_telhas",
+			"tinta": "#e6d8cc"
+		}
+	},
+	"objetos": [],
+	"tokens_iniciais": []
+}
