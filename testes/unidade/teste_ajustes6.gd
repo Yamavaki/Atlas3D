@@ -346,3 +346,26 @@ func teste_editor_somar_sala_e_arredondar_canto() -> void:
 	pl = Planta.do_andar(Receita.resolver(ed.dados, ed.andar))
 	perto(float(pl.comodos[0].area), 44.0, 0.01, "canto de volta sem Ctrl+Z")
 	cena.queue_free()
+
+
+func teste_ala_a_mao_nasce_no_andar_desenhado() -> void:
+	var dados := Receita.nova("Ala", 1.0)
+	var h := Historico.new(dados)
+	var r := EdicaoParedes.sala(dados, [], Vector2(0, 0), Vector2(6, 4), {})
+	h.exec(r.ops, r.nome)
+	var cam1: Array = r.andar
+	var A1: Dictionary = Receita.resolver(dados, cam1)
+	var pe := float(A1.get("pe_direito_m", 3.0))
+	# no 1º andar, em cima da sala: topo das paredes; longe das paredes: no chão
+	perto(EdicaoTelhado.base_da_ala(A1, Vector2(0, 0), Vector2(6, 4)), pe, 1e-6, "em cima da sala: topo da parede")
+	perto(EdicaoTelhado.base_da_ala(A1, Vector2(20, 20), Vector2(24, 24)), 0.0, 1e-6, "sem parede: chão do andar")
+	# 2º andar vazio: a ala desenhada lá nasce no chão dele (= topo do 1º), não um andar acima
+	var rn := EdicaoAndares.novo(dados, cam1, false)
+	h.exec(rn.ops, rn.nome)
+	var cam2: Array = rn.andar
+	var A2: Dictionary = Receita.resolver(dados, cam2)
+	perto(float(A2.cota_m), pe, 1e-6, "2º andar na altura do topo do 1º")
+	var ra := EdicaoTelhado.nova_ala(dados, cam2, Vector2(0, 0), Vector2(6, 4))
+	h.exec(ra.ops, ra.nome)
+	var c: Dictionary = Receita.resolver(dados, cam2.slice(0, 2))
+	perto(float(c.telhados[0].alas[0].base_m), pe, 1e-6, "ala do 2º andar vazio em cima do 1º")

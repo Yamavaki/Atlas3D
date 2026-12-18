@@ -130,6 +130,36 @@ static func mudar_ala_a_mao(dados: Dictionary, cam: Array, id_telhado: String, i
 	return r
 
 
+## Altura (m, na construção) onde nasce uma ala desenhada no andar A sobre o retângulo lo..hi:
+## no topo da parede mais alta deste andar que passa no retângulo; sem parede ali, no chão do andar
+## (desenhar no 2º andar vazio põe o telhado em cima do 1º, pedido do Gustavo).
+static func base_da_ala(A: Dictionary, lo: Vector2, hi: Vector2) -> float:
+	var cota := float(A.get("cota_m", 0.0))
+	var pe := float(A.get("pe_direito_m", 3.0))
+	var caixa := Rect2(lo, hi - lo).grow(0.3)
+	var X := Planta.expandir(A, 4, 1.0)
+	var nos := Planta.pontos(X)
+	var topo := -INF
+	for t in X.get("trechos", []):
+		if not nos.has(String(t.de)) or not nos.has(String(t.para)):
+			continue
+		var a: Vector2 = nos[String(t.de)]
+		var b: Vector2 = nos[String(t.para)]
+		if _segmento_na_caixa(a, b, caixa):
+			topo = maxf(topo, EdicaoAndares.altura_trecho(t, pe))
+	return cota + (topo if topo > -INF else 0.0)
+
+
+static func _segmento_na_caixa(a: Vector2, b: Vector2, r: Rect2) -> bool:
+	if r.has_point(a) or r.has_point(b):
+		return true
+	var c := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+	for i in 4:
+		if Geometry2D.segment_intersects_segment(a, b, c[i], c[(i + 1) % 4]) != null:
+			return true
+	return false
+
+
 ## Ala nova à mão: retângulo de a até b (espaço da construção) em cima do andar do caminho "cam", apoiada
 ## no topo das paredes dele (dá telhado num andar do meio, com outro andar subindo ao lado). opc: tipo,
 ## inclinacao_graus, beiral_m. Entra no primeiro telhado da casa (ou cria um). Devolve também "ala" e "telhado".
@@ -147,7 +177,7 @@ static func nova_ala(dados: Dictionary, cam: Array, a: Vector2, b: Vector2, opc 
 		return _vazio()
 	var ids := _Ids.new(dados, c)
 	var ala := {"id": ids.novo("al"), "tipo": String(opc.get("tipo", "quatro")),
-		"base_m": snappedf(float(A.get("cota_m", 0)) + float(A.get("pe_direito_m", 3.0)), 0.001),
+		"base_m": snappedf(base_da_ala(A, lo, hi), 0.001),
 		"contorno": [[lo.x, lo.y], [hi.x, lo.y], [hi.x, hi.y], [lo.x, hi.y]],  # anti-horário (z para baixo)
 		"inclinacao_graus": float(opc.get("inclinacao_graus", Telhado.INCLINACAO))}
 	if opc.has("beiral_m"):

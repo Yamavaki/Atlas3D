@@ -60,7 +60,7 @@ func dica() -> String:
 		return "Clique para escolher esta ala"
 	if editor.vendo_telhado and _construcao().get("telhados", []).is_empty():
 		return "Telhado vazio: Telhado > Automático no painel, ou arraste para fazer uma ala"
-	return "Arraste no chão para uma ala nova em cima deste andar · clique numa ala para escolher · D pátio descoberto"
+	return "Arraste para uma ala nova (nasce no topo das paredes deste andar; sem parede, no chão dele) · clique numa ala para escolher · D pátio descoberto"
 
 
 ## A ala escolhida como está na receita ({} se nenhuma).
@@ -435,7 +435,13 @@ func _refazer_previa() -> void:
 	if _arrasto and _p != null:
 		var a := _de
 		var b := _encaixa(_p)
-		_contorno(PackedVector2Array([a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)]), CORES.ok)
+		var lo := Vector2(minf(a.x, b.x), minf(a.y, b.y))
+		var hi := Vector2(maxf(a.x, b.x), maxf(a.y, b.y))
+		var h := EdicaoTelhado.base_da_ala(_andar(), lo, hi) - cota
+		var rq := PackedVector2Array([a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)])
+		_contorno(rq, CORES.ok)
+		if h > 0.05:
+			_contorno_ala(rq, h, CORES.ok)  # onde a ala vai nascer (topo das paredes daqui)
 		medida = "%s × %s m" % [_num(absf(b.x - a.x)), _num(absf(b.y - a.y))]
 		_rotular((a + b) * 0.5, medida)
 	_fechar_previa()
