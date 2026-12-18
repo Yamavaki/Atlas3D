@@ -104,3 +104,219 @@ func teste_apagar_andar_desce_o_token_e_escolher_pela_tela() -> void:
 	m.tecla(KEY_DELETE)
 	verdade(not ed.estado.tokens.has("k2"), "Delete tira")
 	cena.queue_free()
+
+
+func teste_janela_da_agua_furtada_cabe_no_oitao() -> void:
+	var dados := Receita.nova("Cone", 1.0)
+	var h := Historico.new(dados)
+	var r := EdicaoParedes.sala_redonda(dados, [], Vector2(5, 5), 4.0)
+	h.exec(r.ops, r.nome)
+	var cam: Array = r.andar
+	var ra := EdicaoTelhado.automatico(dados, cam)
+	h.exec(ra.ops, ra.nome)
+	var c: Dictionary = Receita.resolver(dados, cam.slice(0, 2))
+	var t: Dictionary = c.telhados[0]
+	var ala: Dictionary = t.alas[0]
+	igual(String(ala.tipo), "cone", "cone")
+	var rf := EdicaoTelhado.agua_furtada(dados, cam, String(t.id), String(ala.id), 3)
+	verdade(not rf.ops.is_empty(), "água-furtada no cone")
+	h.exec(rf.ops, rf.nome)
+	t = Receita.resolver(dados, cam.slice(0, 2)).telhados[0]
+	var nova: Dictionary = t.alas[-1]
+	var P := EdicaoTelhado._poli(nova.contorno)
+	verdade(P[0].distance_to(P[1]) > 1.5 or P[1].distance_to(P[2]) > 1.5, "larga (passa por cima de vários lados do cone)")
+	var js := Telhado.janelas(t)
+	igual(js.size(), 1, "tem janela")
+	if js.is_empty():
+		return
+	var j: Dictionary = js[0]
+	var A := Telhado._ala(nova, Telhado.FAIXAS, "")
+	var n: Vector2 = j.n
+	for lado in [-1.0, 1.0]:
+		var canto: Vector2 = j.centro + (j.b - j.a).normalized() * float(j.largura) * 0.5 * lado - n * 0.05
+		var hr := Telhado.altura_em(A.pecas, canto)
+		verdade(not is_nan(hr) and float(j.y1) < hr, "canto de cima da janela embaixo do telhado da água-furtada (%.2f < %.2f)" % [j.y1, hr])
+
+
+func teste_flecha_pela_tangente() -> void:
+	# meio círculo de (0,0) a (4,0) por baixo (direita de a→b): chega em b subindo (+y)
+	perto(Arco.flecha_pela_tangente(Vector2(0, 0), Vector2(4, 0), Vector2(0, 1)), -2.0, 1e-4, "meio círculo")
+	perto(Arco.flecha_pela_tangente(Vector2(0, 0), Vector2(4, 0), Vector2(1, 0)), 0.0, 1e-6, "na direção da corda: reta")
+	var f := Arco.flecha_pela_tangente(Vector2(0, 0), Vector2(4, 0), Vector2(1, -1))
+	var t := Arco.tangente(Vector2(0, 0), Vector2(4, 0), f, 1.0)
+	verdade(t.normalized().dot(Vector2(1, -1).normalized()) > 0.999, "o arco chega na direção da alça")
+
+
+func teste_parede_curva_puxando_o_fim() -> void:
+	const ARQ := "user://teste_puxar.json"
+	if FileAccess.file_exists(ARQ):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(ARQ))
+	var cena: Node = load("res://cenas/editor_paredes.tscn").instantiate()
+	var ed: EditorCena = cena.get_node("Editor")
+	ed.arquivo = ARQ
+	arvore.root.add_child(cena)
+	ed.abrir()
+	var cam: CameraMesa = cena.get_node("Camera")
+	cam.centralizar(Vector3(6, 0, 5))
+	cam.giro = 0.0
+	cam.inclinacao = 80.0
+	cam.distancia = 24.0
+	cam._atualizar(1.0)
+	var m := MouseSimulado.new(arvore.root)
+	ed.mudar_grade(1.0)
+	m.tecla(KEY_P)
+	m.clicar(Vector3(2, 0, 5))
+	# aperta no fim e arrasta para cima: o arco chega em (8,5) andando para z menor
+	m.mover(Vector3(8, 0, 5))
+	m.botao(Vector3(8, 0, 5), true)
+	m.mover(Vector3(8, 0, 4))
+	m.mover(Vector3(8, 0, 3))
+	m.botao(Vector3(8, 0, 3), false)
+	var A: Dictionary = Receita.resolver(ed.dados, ed.andar)
+	igual(A.get("trechos", []).size(), 1, "uma parede")
+	if A.get("trechos", []).is_empty():
+		cena.queue_free()
+		return
+	var f := float(A.trechos[0].get("curva_m", 0.0))
+	perto(absf(f), 3.0, 0.05, "meio círculo puxado (flecha 3 m)")
+	# clique simples continua reto, emendado no fim
+	m.clicar(Vector3(8, 0, 9))
+	A = Receita.resolver(ed.dados, ed.andar)
+	igual(A.trechos.size(), 2, "segunda parede")
+	verdade(not A.trechos[1].has("curva_m"), "clique sem arrastar: reta")
+	m.tecla(KEY_ESCAPE)
+	cena.queue_free()
+
+
+func teste_arredondar_e_chanfrar_canto() -> void:
+	for tipo in ["arco", "chanfro"]:
+		var dados := Receita.nova("Canto", 1.0)
+		var h := Historico.new(dados)
+		var r := EdicaoParedes.sala(dados, [], Vector2(0, 0), Vector2(6, 4), {"espessura_m": 0.4})
+		h.exec(r.ops, r.nome)
+		var cam: Array = r.andar
+		var A: Dictionary = Receita.resolver(dados, cam)
+		var canto := EdicaoParedes.no_perto(A, Vector2(6, 4), 0.1)
+		verdade(not canto.is_empty(), "canto achado")
+		var rc := EdicaoParedes.canto(dados, cam, String(canto.id), 1.5, tipo)
+		verdade(not rc.ops.is_empty(), "%s feito" % tipo)
+		h.exec(rc.ops, rc.nome)
+		A = Receita.resolver(dados, cam)
+		igual(A.trechos.size(), 5, "%s: 5 paredes" % tipo)
+		var pl := Planta.do_andar(A)
+		igual(pl.comodos.size(), 1, "continua um cômodo")
+		var area := float(pl.comodos[0].area)
+		if tipo == "chanfro":
+			perto(area, 24.0 - 1.5 * 1.5 * 0.5, 0.01, "chanfro tira um triângulo")
+		else:
+			perto(area, 24.0 - 1.5 * 1.5 * (1.0 - PI / 4.0), 0.05, "arco tira o canto de fora do quarto de círculo")
+			var novo: Dictionary = A.trechos.filter(func(t): return t.has("curva_m"))[0]
+			perto(float(novo.espessura_m), 0.4, 1e-6, "copia a espessura")
+		verdade(EdicaoParedes.no_perto(A, Vector2(6, 4), 0.1).is_empty(), "o canto sumiu")
+		h.desfazer()
+		igual(Receita.resolver(dados, cam).trechos.size(), 4, "desfazer volta o canto")
+
+
+func teste_sala_que_soma_e_que_tira() -> void:
+	# círculo + quadrado = um cômodo só, sem parede no meio
+	var dados := Receita.nova("Somar", 1.0)
+	var h := Historico.new(dados)
+	var r := EdicaoParedes.sala_redonda(dados, [], Vector2(5, 5), 3.0)
+	h.exec(r.ops, r.nome)
+	var cam: Array = r.andar
+	var rs := EdicaoParedes.sala_combinada(dados, cam, {"tipo": "retangulo", "a": Vector2(5, 3), "b": Vector2(12, 7)}, "somar")
+	verdade(not rs.ops.is_empty(), "somou")
+	h.exec(rs.ops, rs.nome)
+	var pl := Planta.do_andar(Receita.resolver(dados, cam))
+	igual(pl.comodos.size(), 1, "um cômodo só")
+	var esperado := PI * 9.0 + 7.0 * 4.0 - _area_dentro_do_circulo(Vector2(5, 5), 3.0, Rect2(5, 3, 7, 4))
+	perto(float(pl.comodos[0].area), esperado, 0.4, "área da união (%.2f)" % esperado)
+	var bl := Bloqueios.da_receita(dados)
+	verdade(not bl.cruza(Vector2(5, 5), Vector2(10, 5)), "anda do círculo para o retângulo sem parede")
+	h.desfazer()
+	igual(Planta.do_andar(Receita.resolver(dados, cam)).comodos.size(), 1, "desfazer: só o círculo")
+	perto(float(Planta.do_andar(Receita.resolver(dados, cam)).comodos[0].area), PI * 9.0, 0.35, "círculo de volta")
+	# tirar: o quadrado come metade do círculo
+	var rt := EdicaoParedes.sala_combinada(dados, cam, {"tipo": "retangulo", "a": Vector2(5, 0), "b": Vector2(10, 10)}, "tirar")
+	verdade(not rt.ops.is_empty(), "tirou")
+	h.exec(rt.ops, rt.nome)
+	pl = Planta.do_andar(Receita.resolver(dados, cam))
+	igual(pl.comodos.size(), 1, "sobra meio círculo")
+	if pl.comodos.size() == 1:
+		perto(float(pl.comodos[0].area), PI * 9.0 * 0.5, 0.3, "meia área")
+	bl = Bloqueios.da_receita(dados)
+	verdade(bl.cruza(Vector2(4, 5), Vector2(6, 5)), "parede reta no corte")
+	verdade(not bl.cruza(Vector2(7, 5), Vector2(9, 5)), "do lado tirado não sobra parede")
+	# tirar fora de qualquer cômodo não faz nada
+	igual(EdicaoParedes.sala_combinada(dados, cam, {"tipo": "retangulo", "a": Vector2(20, 20), "b": Vector2(22, 22)}, "tirar").ops.size(), 0, "tirar no vazio: nada")
+
+
+## Área do retângulo que cai dentro do círculo (amostrada).
+func _area_dentro_do_circulo(c: Vector2, r: float, q: Rect2) -> float:
+	var n := 200
+	var dentro := 0
+	for i in n:
+		for j in n:
+			var p := q.position + Vector2((i + 0.5) / n * q.size.x, (j + 0.5) / n * q.size.y)
+			if p.distance_to(c) < r:
+				dentro += 1
+	return q.get_area() * dentro / float(n * n)
+
+
+func teste_circulo_somado_num_quadrado() -> void:
+	var dados := Receita.nova("Somar 2", 1.0)
+	var h := Historico.new(dados)
+	var r := EdicaoParedes.sala(dados, [], Vector2(0, 0), Vector2(6, 6))
+	h.exec(r.ops, r.nome)
+	var cam: Array = r.andar
+	var rs := EdicaoParedes.sala_combinada(dados, cam, {"tipo": "circulo", "c": Vector2(6, 3), "r": 2.0}, "somar")
+	h.exec(rs.ops, rs.nome)
+	var pl := Planta.do_andar(Receita.resolver(dados, cam))
+	igual(pl.comodos.size(), 1, "um cômodo (o círculo partiu a parede reta)")
+	if pl.comodos.size() == 1:
+		perto(float(pl.comodos[0].area), 36.0 + PI * 4.0 * 0.5, 0.2, "quadrado + meio círculo")
+	verdade(not Bloqueios.da_receita(dados).cruza(Vector2(5, 3), Vector2(7, 3)), "sem parede entre os dois")
+	# e uma parede curva desenhada sozinha também parte as retas que cruza
+	var rc := EdicaoParedes.desenhar(dados, cam, Vector2(1, -1), Vector2(1, 7), {"curva_m": 1.0})
+	h.exec(rc.ops, rc.nome)
+	verdade(Planta.do_andar(Receita.resolver(dados, cam)).comodos.size() >= 2, "a curva divide o cômodo")
+
+
+func teste_editor_somar_sala_e_arredondar_canto() -> void:
+	const ARQ := "user://teste_somar.json"
+	if FileAccess.file_exists(ARQ):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(ARQ))
+	var cena: Node = load("res://cenas/editor_paredes.tscn").instantiate()
+	var ed: EditorCena = cena.get_node("Editor")
+	ed.arquivo = ARQ
+	arvore.root.add_child(cena)
+	ed.abrir()
+	var cam: CameraMesa = cena.get_node("Camera")
+	cam.centralizar(Vector3(8, 0, 6))
+	cam.giro = 0.0
+	cam.inclinacao = 80.0
+	cam.distancia = 26.0
+	cam._atualizar(1.0)
+	var m := MouseSimulado.new(arvore.root)
+	ed.mudar_grade(1.0)
+	var fp: FerramentaParedes = cena.get_node("Ferramenta")
+	var painel: Node = cena.get_node("PainelEditor")
+	m.tecla(KEY_R)
+	m.arrastar(Vector3(2, 0, 2), Vector3(8, 0, 8))
+	m.tecla(KEY_EQUAL)
+	igual(fp.operacao_sala, "somar", "+ liga somar")
+	m.arrastar(Vector3(6, 0, 4), Vector3(12, 0, 6))
+	var pl := Planta.do_andar(Receita.resolver(ed.dados, ed.andar))
+	igual(pl.comodos.size(), 1, "somou num cômodo só")
+	if pl.comodos.size() == 1:
+		perto(float(pl.comodos[0].area), 36.0 + 8.0, 0.01, "36 + 4×2")
+	# Mover: clica no canto (8,2) e arredonda pelo painel
+	m.tecla(KEY_V)
+	m.clicar(Vector3(2, 0, 2))
+	igual(fp.canto_escolhido != "", true, "canto escolhido")
+	verdade(painel._linha_canto.visible, "linha Canto aparece")
+	fp.canto_m = 1.0
+	verdade(fp.fazer_canto("arco"), "arredondou")
+	pl = Planta.do_andar(Receita.resolver(ed.dados, ed.andar))
+	perto(float(pl.comodos[0].area), 44.0 - (1.0 - PI / 4.0), 0.05, "canto arredondado")
+	cena.queue_free()

@@ -62,6 +62,93 @@ static func sala_redonda(dados: Dictionary, andar: Array, c: Vector2, r: float, 
 	return _linha(dados, andar, P, true, o, "Desenhar sala redonda")
 
 
+## Sala que soma ("somar": vira um cômodo só com os que ela toca, sem parede no meio) ou tira ("tirar": corta
+## a forma dos cômodos que ela toca). forma: {"tipo": "retangulo", "a", "b"} ou {"tipo": "circulo", "c", "r"}.
+## As paredes novas levam opc; as que sobram dos cômodos de antes ficam como estavam. Um passo do histórico.
+static func sala_combinada(dados: Dictionary, andar: Array, forma: Dictionary, operacao: String, opc := {}) -> Dictionary:
+	var redonda := String(forma.get("tipo", "")) == "circulo"
+	if andar.is_empty() or operacao not in ["somar", "tirar"]:
+		if operacao == "tirar":
+			return _vazio()
+		return sala_redonda(dados, andar, forma.c, forma.r, opc) if redonda else sala(dados, andar, forma.a, forma.b, opc)
+	var w := Trabalho.new(dados, andar)
+	var A := w.do_andar()
+	if A.is_empty():
+		return _vazio()
+	var faces_antes := Planta.faces_do_andar(A)
+	# a forma: cantos (com a curva de cada lado) e o polígono para saber o que fica dentro
+	var cantos: Array = []
+	var o := opc.duplicate()
+	o.erase("curva_m")
+	var S := PackedVector2Array()
+	if redonda:
+		var c: Vector2 = forma.c
+		var r := float(forma.r)
+		if r < 0.5:
+			return _vazio()
+		cantos = [c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0), c + Vector2(0, -r)]
+		o["curva_m"] = -snappedf(r * (1.0 - sqrt(0.5)), 0.0001)
+		for i in 64:
+			S.append(c + Vector2.from_angle(TAU * i / 64.0) * r)
+	else:
+		var a: Vector2 = forma.a
+		var b: Vector2 = forma.b
+		if absf(a.x - b.x) < TOL * 2 or absf(a.y - b.y) < TOL * 2:
+			return _vazio()
+		cantos = [a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)]
+		S = PackedVector2Array(cantos)
+	# os cômodos de antes que a forma pega
+	var R: Array = []
+	for F in faces_antes:
+		for parte in Geometry2D.intersect_polygons(F.pontos, S):
+			if absf(Vetor2D.area(parte)) > 0.01:
+				R.append(F.pontos)
+				break
+	if R.is_empty():
+		if operacao == "tirar":
+			return _vazio()
+		return sala_redonda(dados, andar, forma.c, forma.r, opc) if redonda else sala(dados, andar, forma.a, forma.b, opc)
+	for i in 4:
+		_segmento(w, cantos[i], cantos[(i + 1) % 4], o)
+	# cada parede vê os dois lados: some a que ficou dentro do resultado (somar) ou dentro do corte (tirar)
+	var em_S := func(p: Vector2) -> bool: return Geometry2D.is_point_in_polygon(p, S)
+	var em_R := func(p: Vector2) -> bool: return R.any(func(F: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(p, F))
+	var B := w.do_andar()
+	var nos := Planta.pontos(B)
+	var sai: Array = []
+	for t in B.get("trechos", []):
+		var a: Vector2 = nos[String(t.de)]
+		var b: Vector2 = nos[String(t.para)]
+		var f := float(t.get("curva_m", 0.0))
+		var m := Arco.ponto(a, b, f, 0.5)
+		var tg := Arco.tangente(a, b, f, 0.5).normalized()
+		var nl := Vector2(-tg.y, tg.x) * 0.05
+		var sl: bool = em_S.call(m + nl)
+		var sr: bool = em_S.call(m - nl)
+		var rl: bool = em_R.call(m + nl)
+		var rr: bool = em_R.call(m - nl)
+		var tira := false
+		if operacao == "somar":
+			tira = (sl or sr) and (sl or rl) and (sr or rr)
+		else:
+			tira = (sl and sr and (rl or rr)) or (sl != sr and not rl and not rr)
+		if tira:
+			sai.append(t)
+	if sai.is_empty() and w.ops.is_empty():
+		return _vazio()
+	for t in sai:
+		for ab in w.do_andar().get("aberturas", []).duplicate():
+			if String(ab.get("trecho", "")) == String(t.id):
+				w.faz(Operacoes.apaga(w.dados, andar + ["aberturas"], String(ab.id)))
+		w.faz(Operacoes.apaga(w.dados, andar + ["trechos"], String(t.id)))
+	for t in sai:
+		for n in [String(t.de), String(t.para)]:
+			if Planta.pontos(w.do_andar()).has(n):
+				_arruma_no(w, n)
+	_acerta_comodos(w, faces_antes)
+	return w.resultado("Somar sala" if operacao == "somar" else "Tirar da sala")
+
+
 static func apagar(dados: Dictionary, andar: Array, id_trecho: String) -> Dictionary:
 	var w := Trabalho.new(dados, andar)
 	var A := w.do_andar()
@@ -79,6 +166,58 @@ static func apagar(dados: Dictionary, andar: Array, id_trecho: String) -> Dictio
 		_arruma_no(w, n)
 	_acerta_comodos(w, faces_antes)
 	return w.resultado("Apagar parede")
+
+
+## Arredonda ("arco") ou chanfra ("chanfro") o canto do nó id_no onde duas paredes retas se encontram:
+## corta "dist" m de cada uma e liga os cortes com uma parede (curva tangente às duas, ou reta).
+## A parede nova copia espessura, materiais, perfil e acabamentos da primeira. Um passo do histórico.
+static func canto(dados: Dictionary, andar: Array, id_no: String, dist: float, tipo := "arco") -> Dictionary:
+	var w := Trabalho.new(dados, andar)
+	var A := w.do_andar()
+	if A.is_empty():
+		return _vazio()
+	var nos := Planta.pontos(A)
+	if not nos.has(id_no):
+		return _vazio()
+	var ligados: Array = A.get("trechos", []).filter(func(t): return String(t.de) == id_no or String(t.para) == id_no)
+	if ligados.size() != 2:
+		return _vazio()
+	var N: Vector2 = nos[id_no]
+	var dirs: Array[Vector2] = []
+	var d := dist
+	for t in ligados:
+		if absf(float(t.get("curva_m", 0.0))) >= Arco.RETA:
+			return _vazio()  # só canto de paredes retas
+		var outro: Vector2 = nos[String(t.para) if String(t.de) == id_no else String(t.de)]
+		d = minf(d, N.distance_to(outro) - 0.1)
+		dirs.append((outro - N).normalized())
+	if d < 0.1 or absf(dirs[0].cross(dirs[1])) < 0.02:
+		return _vazio()  # curto demais, ou as duas em linha (não é canto)
+	var faces_antes := Planta.faces_do_andar(A)
+	var marcas: Array[String] = []
+	for i in 2:
+		marcas.append(_parte_trecho(w, String(ligados[i].id), N + dirs[i] * d))
+	# tira os dois pedacinhos do canto (e as aberturas que caírem neles) e o nó do canto
+	for m in marcas:
+		var tl := _ligacao(w.do_andar(), id_no, m)
+		if tl.is_empty():
+			continue
+		for ab in w.do_andar().get("aberturas", []).duplicate():
+			if String(ab.get("trecho", "")) == String(tl.id):
+				w.faz(Operacoes.apaga(w.dados, andar + ["aberturas"], String(ab.id)))
+		w.faz(Operacoes.apaga(w.dados, andar + ["trechos"], String(tl.id)))
+	_arruma_no(w, id_no)
+	var opc := {}
+	for k in CAMPOS_PAREDE:
+		if k != "curva_m" and ligados[0].has(k):
+			opc[k] = ligados[0][k]
+	var p1: Vector2 = Planta.pontos(w.do_andar())[marcas[0]]
+	var p2: Vector2 = Planta.pontos(w.do_andar())[marcas[1]]
+	if tipo == "arco":
+		opc["curva_m"] = snappedf(Arco.flecha_pela_tangente(p1, p2, dirs[1]), 0.0001)
+	_cria_trecho(w, marcas[0], marcas[1], opc)
+	_acerta_comodos(w, faces_antes)
+	return w.resultado("Arredondar canto" if tipo == "arco" else "Chanfrar canto")
 
 
 ## Muda um nó de lugar (as paredes presas a ele vão junto).
@@ -330,9 +469,7 @@ static func _segmento(w: Trabalho, a: Vector2, b: Vector2, opc: Dictionary) -> v
 	var L2 := dir.length_squared()
 	var paradas: Array = [[0.0, na], [1.0, nb]]
 	if absf(float(opc.get("curva_m", 0.0))) >= Arco.RETA:
-		# parede curva: liga só as pontas (não parte o que passa por baixo da corda)
-		if _ligacao(A, na, nb).is_empty():
-			_cria_trecho(w, na, nb, opc)
+		_segmento_curvo(w, na, nb, opc)
 		return
 	# nós que já estão no caminho
 	for id in nos:
@@ -365,6 +502,57 @@ static func _segmento(w: Trabalho, a: Vector2, b: Vector2, opc: Dictionary) -> v
 		var v := String(paradas[i + 1][1])
 		if u != v and _ligacao(w.do_andar(), u, v).is_empty():
 			_cria_trecho(w, u, v, opc)
+
+
+## Parede curva de na até nb: para nos nós que já estão em cima do arco e parte as paredes que o arco
+## cruza (retas ou curvas); cada pedaço fica no mesmo círculo. A corda não importa, só o arco.
+static func _segmento_curvo(w: Trabalho, na: String, nb: String, opc: Dictionary) -> void:
+	var A := w.do_andar()
+	var nos := Planta.pontos(A)
+	var pa: Vector2 = nos[na]
+	var pb: Vector2 = nos[nb]
+	var f := Arco.flecha_valida(pa, pb, float(opc.curva_m))
+	var paradas: Array = [[0.0, na], [1.0, nb]]
+	for id in nos:
+		if id == na or id == nb:
+			continue
+		var pr := Arco.projeta(pa, pb, f, nos[id])
+		if float(pr.dist) < TOL and float(pr.t) > 0.0 and float(pr.t) < 1.0:
+			paradas.append([float(pr.t), id])
+	# cruzamentos com as paredes de antes (o arco em pedacinhos de 0,25 m)
+	var P := Arco.pontos_por_metro(pa, pb, f, 0.25)
+	var xs: Array[Vector2] = []
+	for t in A.get("trechos", []):
+		var de := String(t.de)
+		var para := String(t.para)
+		if de in [na, nb] or para in [na, nb] or not nos.has(de) or not nos.has(para):
+			continue
+		for i in P.size() - 1:
+			for x: Vector2 in Arco.cruzamentos(nos[de], nos[para], float(t.get("curva_m", 0.0)), P[i], P[i + 1]):
+				if x.distance_to(pa) > TOL and x.distance_to(pb) > TOL and xs.all(func(y: Vector2) -> bool: return y.distance_to(x) > TOL):
+					xs.append(x)
+	for x in xs:
+		# o cruzamento vem de pedacinhos retos (erro de alguns mm): acha a parede com folga e parte nela
+		var m := ""
+		var perto := no_perto(w.do_andar(), x, 0.02)
+		if not perto.is_empty():
+			m = perto.id
+		else:
+			var tp := trecho_perto(w.do_andar(), x, 0.05)
+			m = _parte_trecho(w, tp.id, x) if not tp.is_empty() else _cria_no(w, x)
+		var pm: Vector2 = Planta.pontos(w.do_andar())[m]
+		var t_m := float(Arco.projeta(pa, pb, f, pm).t)
+		if t_m > 0.0 and t_m < 1.0 and not paradas.any(func(q): return String(q[1]) == m):
+			paradas.append([t_m, m])
+	paradas.sort_custom(func(p, q): return p[0] < q[0])
+	for i in paradas.size() - 1:
+		var u := String(paradas[i][1])
+		var v := String(paradas[i + 1][1])
+		if u == v or not _ligacao(w.do_andar(), u, v).is_empty():
+			continue
+		var o := opc.duplicate()
+		o["curva_m"] = snappedf(Arco.flecha_parte(pa, pb, f, float(paradas[i][0]), float(paradas[i + 1][0])), 0.0001)
+		_cria_trecho(w, u, v, o)
 
 
 ## Nó no ponto: reaproveita um que já existe, ou parte a parede que passa ali, ou cria um solto.

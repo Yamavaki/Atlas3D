@@ -232,7 +232,8 @@ static func agua_furtada(dados: Dictionary, cam: Array, id_telhado: String, id_a
 	var p1 := A.P[(lado + 1) % A.P.size()]
 	var e := (p1 - p0).normalized()
 	var meio := p0.lerp(p1, clampf(t, 0.0, 1.0))
-	var w := minf(largura, p0.distance_to(p1) - 0.2) * 0.5
+	# cone e cúpula (muitos lados curtinhos): a água-furtada passa por cima de vários lados
+	var w := (largura if A.P.size() > 8 else minf(largura, p0.distance_to(p1) - 0.2)) * 0.5
 	if w < 0.3:
 		return _vazio()
 	var dentro := A.n[lado] * fundo

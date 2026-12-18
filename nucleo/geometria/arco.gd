@@ -178,3 +178,15 @@ static func cruzamentos(a: Vector2, b: Vector2, flecha: float, p: Vector2, q: Ve
 			saida.append(x)
 	saida.sort_custom(func(u: Vector2, v: Vector2) -> bool: return u.distance_squared_to(p) < v.distance_squared_to(p))
 	return saida
+
+
+## Flecha do arco de a até b que chega em b andando na direção u (alça puxada no fim, jeito Illustrator):
+## a tangente no fim faz o ângulo φ com a corda e a flecha é (corda/2)·tan(φ/2). Até meio círculo.
+static func flecha_pela_tangente(a: Vector2, b: Vector2, u: Vector2) -> float:
+	var c := b - a
+	var L := c.length()
+	if L < 1e-6 or u.length() < 1e-6:
+		return 0.0
+	var phi := atan2(c.cross(u), c.dot(u))
+	phi = clampf(phi, -PI * 0.5, PI * 0.5)
+	return -L * 0.5 * tan(phi * 0.5)

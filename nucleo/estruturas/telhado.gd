@@ -122,15 +122,31 @@ static func janelas(telhado: Dictionary) -> Array:
 		for B: Ala in alas:
 			if B.id == A.id:
 				ala_pronta = B
-		if ala_pronta:
-			var c0 := pa.lerp(pb, 0.5 - larg * 0.5 / maxf(pa.distance_to(pb), 0.001))
-			var c1 := pa.lerp(pb, 0.5 + larg * 0.5 / maxf(pa.distance_to(pb), 0.001))
-			for q in [c0, c1, (pa + pb) * 0.5]:
-				var hq := _altura_das_outras(alas, ala_pronta, q)
-				if not is_nan(hq):
-					y0 = maxf(y0, hq + 0.15)
-		var y1 := minf(y0 + float(j.get("altura_m", 1.0)), A.base + 0.5)
-		if y1 - y0 < 0.3:
+		var L := maxf(pa.distance_to(pb), 0.001)
+		var alto := float(j.get("altura_m", 1.0))
+		var y1 := minf(y0 + alto, A.base + 0.5)
+		# a janela cabe no oitão da frente: os cantos de cima ficam embaixo das águas da própria ala
+		# (oitão estreito: a janela estreita até ficar com pelo menos 0,5 m de altura)
+		while larg >= 0.3:
+			var c0 := pa.lerp(pb, 0.5 - larg * 0.5 / L)
+			var c1 := pa.lerp(pb, 0.5 + larg * 0.5 / L)
+			var y0c := y0
+			y1 = minf(y0 + alto, A.base + 0.5)
+			if ala_pronta:
+				for q: Vector2 in [c0, c1, (pa + pb) * 0.5]:
+					var hq := _altura_das_outras(alas, ala_pronta, q)
+					if not is_nan(hq):
+						y0c = maxf(y0c, hq + 0.15)
+				for q: Vector2 in [c0, c1]:
+					var hp := altura_em(ala_pronta.pecas, q + A.n[i] * 0.05)
+					if not is_nan(hp):
+						y1 = minf(y1, hp - 0.08)
+			y1 = minf(y1, y0c + alto)
+			if y1 - y0c >= 0.5:
+				y0 = y0c
+				break
+			larg -= 0.1
+		if larg < 0.3 or y1 - y0 < 0.3:
 			continue
 		saida.append({"a": pa, "b": pb, "centro": (pa + pb) * 0.5, "n": -A.n[i], "largura": larg, "y0": y0, "y1": y1})
 	return saida
