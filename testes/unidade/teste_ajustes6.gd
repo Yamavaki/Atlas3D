@@ -332,7 +332,7 @@ func teste_editor_somar_sala_e_arredondar_canto() -> void:
 	m.tecla(KEY_V)
 	m.clicar(Vector3(2, 0, 2))
 	igual(fp.canto_escolhido != "", true, "canto escolhido")
-	verdade(painel._linha_canto.visible, "linha Canto aparece")
+	verdade(painel.parede._linha_canto.visible, "linha Canto aparece")
 	fp.canto_m = 1.0
 	verdade(fp.fazer_canto("arco"), "arredondou")
 	pl = Planta.do_andar(Receita.resolver(ed.dados, ed.andar))
@@ -340,9 +340,9 @@ func teste_editor_somar_sala_e_arredondar_canto() -> void:
 	# clica na parede curva do canto: o painel oferece "Tirar canto"
 	m.clicar(Vector3(2.29, 0, 2.29))
 	verdade(fp.pode_tirar_canto(), "parede do canto escolhida")
-	painel._atualizar()
-	verdade(painel._linha_canto.visible and painel._tirar_canto.visible, "botão Tirar canto aparece")
-	painel._tirar_canto.pressed.emit()
+	painel.atualizar()
+	verdade(painel.parede._linha_canto.visible and painel.parede._tirar_canto.visible, "botão Tirar canto aparece")
+	painel.parede._tirar_canto.pressed.emit()
 	pl = Planta.do_andar(Receita.resolver(ed.dados, ed.andar))
 	perto(float(pl.comodos[0].area), 44.0, 0.01, "canto de volta sem Ctrl+Z")
 	cena.queue_free()
@@ -451,8 +451,8 @@ func teste_editor_casas_separadas() -> void:
 	m.arrastar(Vector3(13, 0, 2), Vector3(17, 0, 6))
 	igual(ed.dados.construcoes.size(), 2, "duas salas soltas = duas casas")
 	var casa2 := String(ed.andar[1])
-	painel._atualizar()
-	igual(painel._casas.get_item_text(painel._casas.selected), "Casa 2", "painel mostra a casa ativa")
+	painel.atualizar()
+	igual(painel.casa._casas.get_item_text(painel.casa._casas.selected), "Casa 2", "painel mostra a casa ativa")
 	# no modo Porta, clicar dentro da casa 1 passa a editar ela
 	m.tecla(KEY_O)
 	m.clicar(Vector3(6, 0, 4))

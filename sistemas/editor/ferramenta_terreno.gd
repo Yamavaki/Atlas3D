@@ -233,13 +233,8 @@ func _no_chao(tela: Vector2) -> Vector2:
 	var d := cam.project_ray_normal(tela)
 	var hit = terreno().raio(o, d)
 	if hit == null:
-		if absf(d.y) < 1e-6:
-			return Vector2.INF
-		var t := -o.y / d.y
-		if t <= 0.0:
-			return Vector2.INF
-		hit = o + d * t
-	return Vector2(hit.x, hit.z)
+		hit = RaioTela.no_plano(cam, tela, 0.0)
+	return Vector2.INF if hit == null else Vector2(hit.x, hit.z)
 
 
 # ------------------------------------------------------------------ prévia (no mundo, seguindo o relevo)

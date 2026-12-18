@@ -363,18 +363,9 @@ func _trocar_casa_pelo_clique(tela: Vector2) -> void:
 		return
 	if get_viewport().gui_get_hovered_control() != null:
 		return
-	var cam := get_viewport().get_camera_3d()
-	if cam == null:
-		return
-	var o := cam.project_ray_origin(tela)
-	var d := cam.project_ray_normal(tela)
-	if absf(d.y) < 1e-6:
-		return
-	var t := (_altura - o.y) / d.y
-	if t < 0.0:
-		return
-	var p := o + d * t
-	ir_para_casa(EdicaoAndares.construcao_em(dados, Vector2(p.x, p.z)))
+	var p = RaioTela.no_plano_2d(get_viewport().get_camera_3d(), tela, _altura)
+	if p != null:
+		ir_para_casa(EdicaoAndares.construcao_em(dados, p))
 
 
 ## Telhado automático da casa ativa (troca o que houver nela); mostra a casa inteira.
@@ -409,7 +400,7 @@ func ir_para_cota(cota: float) -> bool:
 	var achou: Array = []
 	for ci in dados.get("construcoes", []).size():
 		var c: Dictionary = dados.construcoes[ci]
-		var y0 := float(c.get("pos", [0, 0, 0])[1])
+		var y0 := Construcoes.base(c)
 		for a in c.get("andares", []):
 			if absf(y0 + float(a.get("cota_m", 0)) - cota) < 0.5:
 				var cam: Array = ["construcoes", String(c.id), "andares", String(a.id)]
@@ -480,7 +471,7 @@ func _atualizar_andar() -> void:
 		var c = Receita.resolver(dados, andar.slice(0, 2))
 		var a = Receita.resolver(dados, andar)
 		if typeof(c) == TYPE_DICTIONARY and typeof(a) == TYPE_DICTIONARY:
-			h = float(c.get("pos", [0, 0, 0])[1]) + float(a.get("cota_m", 0))
+			h = Construcoes.cota_mundo(c, a)
 			if vendo_telhado:
 				h += float(a.get("pe_direito_m", 3.0))  # o "andar" do telhado: no topo das paredes
 	_altura = h

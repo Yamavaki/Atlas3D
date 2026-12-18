@@ -11,7 +11,7 @@ static func da_receita(dados: Dictionary) -> Array:
 	var pisos: Array = [0.0]
 	for c in dados.get("construcoes", []):
 		for a in c.get("andares", []):
-			pisos.append(float(c.get("pos", [0, 0, 0])[1]) + float(a.get("cota_m", 0)))
+			pisos.append(Construcoes.cota_mundo(c, a))
 	var saida: Array = []
 	for l in dados.get("luzes", []):
 		var pos: Array = l.get("pos", [0, 2, 0])

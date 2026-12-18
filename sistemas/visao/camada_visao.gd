@@ -126,15 +126,10 @@ func foco(cam: Camera3D) -> Vector3:
 		# mouse em cima de um token que está no telhado: a casa fica inteira (o token não some)
 		editor.mouse_no_chao(Vector2(1e9, 1e9))
 		return SEM_FOCO_LONGE
-	var o := cam.project_ray_origin(tela)
-	var d := cam.project_ray_normal(tela)
 	var y := editor.altura_ativa()
-	if absf(d.y) < 1e-6:
+	var p = RaioTela.no_plano(cam, tela, y)
+	if p == null:
 		return _foco
-	var t := (y - o.y) / d.y
-	if t < 0.0:
-		return _foco
-	var p := o + d * t
 	editor.mouse_no_chao(Vector2(p.x, p.z))
 	return Vector3(p.x, y, p.z)
 
@@ -216,7 +211,7 @@ static func _pe_direito(dados: Dictionary, cota: float) -> float:
 	var pe := 0.0
 	for c in dados.get("construcoes", []):
 		for a in c.get("andares", []):
-			if absf(float(c.get("pos", [0, 0, 0])[1]) + float(a.get("cota_m", 0)) - cota) < 0.5:
+			if absf(Construcoes.cota_mundo(c, a) - cota) < 0.5:
 				pe = maxf(pe, float(a.get("pe_direito_m", 3.0)))
 	return pe if pe > 0.0 else 3.0
 
@@ -226,12 +221,11 @@ static func _pe_direito(dados: Dictionary, cota: float) -> float:
 static func _cobertos(dados: Dictionary, visto: float) -> Array:
 	var saida: Array = []
 	for c in dados.get("construcoes", []):
-		var pos: Array = c.get("pos", [0, 0, 0])
-		var xf := Transform2D(-deg_to_rad(float(c.get("giro", 0))), Vector2(float(pos[0]), float(pos[2])))
+		var xf := Construcoes.xf(c)
 		var andares: Array = c.get("andares", [])
 		var tem_telhado: bool = not c.get("telhados", []).is_empty()
 		for a in andares:
-			var cota := float(pos[1]) + float(a.get("cota_m", 0))
+			var cota := Construcoes.cota_mundo(c, a)
 			if absf(cota - visto) > 0.5:
 				continue
 			var em_cima: bool = andares.any(func(b): return float(b.get("cota_m", 0)) > float(a.get("cota_m", 0)) + 0.5)

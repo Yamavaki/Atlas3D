@@ -402,8 +402,7 @@ func caixa_construcoes() -> AABB:
 	var caixa := AABB()
 	var tem := false
 	for c in dados.get("construcoes", []):
-		var pos: Array = c.get("pos", [0, 0, 0])
-		var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(float(c.get("giro", 0)))), Vector3(float(pos[0]), float(pos[1]), float(pos[2])))
+		var xf := Construcoes.xf3d(c)
 		for a in c.get("andares", []):
 			for nn in a.get("nos", []):
 				var p: Vector3 = xf * Vector3(float(nn.p[0]), float(a.get("cota_m", 0)), float(nn.p[1]))
@@ -771,7 +770,7 @@ func token_no_corte(id: String) -> bool:
 		return typeof(dados.get("terreno")) == TYPE_DICTIONARY  # no relevo, fora de casa: sempre aparece
 	for c in dados.get("construcoes", []):
 		if String(c.get("id", "")) == casa:
-			var y := float(c.get("pos", [0, 0, 0])[1])
+			var y := Construcoes.base(c)
 			var abaixo := -INF  # o andar logo abaixo do token
 			var acima := INF    # o andar logo acima
 			for a in c.get("andares", []):

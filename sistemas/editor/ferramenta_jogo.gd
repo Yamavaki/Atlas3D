@@ -248,8 +248,7 @@ func alvo_escada(tela: Vector2) -> Dictionary:
 	var id := ""
 	var ponto := Vector2.ZERO  # onde o raio bateu no degrau (mundo)
 	for c in editor.dados.get("construcoes", []):
-		var pos: Array = c.get("pos", [0, 0, 0])
-		var xf := Transform3D(Basis(Vector3.UP, deg_to_rad(float(c.get("giro", 0)))), Vector3(float(pos[0]), float(pos[1]), float(pos[2])))
+		var xf := Construcoes.xf3d(c)
 		var inv := xf.affine_inverse()
 		var ol := inv * o
 		var dl := inv.basis * d
@@ -258,7 +257,7 @@ func alvo_escada(tela: Vector2) -> Dictionary:
 		var corte := editor.construtor.corte_de(String(c.get("id", ""))) if editor.construtor else INF
 		for a in c.get("andares", []):
 			var cota := float(a.get("cota_m", 0))
-			if float(pos[1]) + cota > corte + 0.01:
+			if Construcoes.cota_mundo(c, a) > corte + 0.01:
 				continue  # andar cortado: a escada dele não aparece
 			for e in a.get("escadas", []):
 				for dg in EdicaoEscadas.degraus(e, EdicaoEscadas.altura(c, a, e)):

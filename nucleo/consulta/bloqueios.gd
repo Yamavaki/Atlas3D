@@ -63,21 +63,21 @@ static func da_receita(dados: Dictionary, portas_abertas := {}) -> Bloqueios:
 			if cx.position.x != INF:
 				bl.area_terreno = cx if bl.area_terreno.size == Vector2.ZERO else bl.area_terreno.merge(cx)
 	for c in dados.get("construcoes", []):
-		var pos: Array = c.get("pos", [0, 0, 0])
-		var xf := Transform2D(-deg_to_rad(float(c.get("giro", 0))), Vector2(float(pos[0]), float(pos[2])))
+		var xf := Construcoes.xf(c)
+		var base := Construcoes.base(c)
 		var andares: Array = c.get("andares", [])
 		var mais_baixa := INF
 		for a in andares:
 			mais_baixa = minf(mais_baixa, float(a.get("cota_m", 0)))
 		for a in andares:
-			var cota := float(pos[1]) + float(a.get("cota_m", 0))
+			var cota := Construcoes.cota_mundo(c, a)
 			bl._andar(a, xf, cota, portas_abertas)
 			if float(a.get("cota_m", 0)) <= mais_baixa + 0.01 and bl.terreno == null:
 				bl._chao[_chave_cota(cota)] = true
 			else:
 				bl._pisos_do_andar(c, a, xf, cota)
 		for a in andares:  # depois dos pisos: a saída da escada confere se há piso onde ela chega
-			bl._escadas(c, a, xf, float(pos[1]))
+			bl._escadas(c, a, xf, base)
 		for t in c.get("telhados", []):
 			var pecas := Telhado.pecas(t, 4)
 			if pecas.is_empty():
@@ -91,11 +91,11 @@ static func da_receita(dados: Dictionary, portas_abertas := {}) -> Bloqueios:
 				var y0 := INF
 				var y1 := -INF
 				for q: Vector2 in pecas[k].poli:
-					var h := float(pos[1]) + Telhado.altura_plano(pecas[k].plano, q)
+					var h := base + Telhado.altura_plano(pecas[k].plano, q)
 					y0 = minf(y0, h)
 					y1 = maxf(y1, h)
 				pegadas.append({"poli": Pm, "y0": y0, "y1": y1})
-			bl.telhados.append({"inv": xf.affine_inverse(), "y": float(pos[1]), "caixa": caixa, "pecas": pecas, "pegadas": pegadas,
+			bl.telhados.append({"inv": xf.affine_inverse(), "y": base, "caixa": caixa, "pecas": pecas, "pegadas": pegadas,
 				"construcao": String(c.get("id", "")), "base": Telhado.base_min(t),
 				"chamines": Telhado.chamines(t, pecas).map(func(ch): return xf * PackedVector2Array(ch.poli))})
 	return bl

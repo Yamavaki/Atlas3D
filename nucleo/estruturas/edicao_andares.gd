@@ -130,7 +130,7 @@ static func apagar(dados: Dictionary, cam: Array) -> Dictionary:
 	var B = Receita.resolver(dados, outro)
 	var c = Receita.resolver(dados, cam.slice(0, 2))
 	if typeof(A) == TYPE_DICTIONARY and typeof(B) == TYPE_DICTIONARY and typeof(c) == TYPE_DICTIONARY:
-		var y := float(c.get("pos", [0, 0, 0])[1])
+		var y := Construcoes.base(c)
 		var ya := y + float(A.get("cota_m", 0))
 		var yb := y + float(B.get("cota_m", 0))
 		var topo := ya + float(A.get("pe_direito_m", PE_DIREITO))
@@ -268,8 +268,7 @@ static func construcao_em(dados: Dictionary, p: Vector2) -> String:
 	for c in dados.get("construcoes", []):
 		if not Construcoes.caixa(c, 0.5).has_point(p):
 			continue  # caixa primeiro: com muitas casas só monta a planta das que estão perto
-		var pos: Array = c.get("pos", [0, 0, 0])
-		var xf := Transform2D(-deg_to_rad(float(c.get("giro", 0))), Vector2(float(pos[0]), float(pos[2])))
+		var xf := Construcoes.xf(c)
 		var local := xf.affine_inverse() * p
 		for a in c.get("andares", []):
 			for q in Planta.do_andar(a).comodos:

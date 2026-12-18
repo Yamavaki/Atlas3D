@@ -124,8 +124,7 @@ func furo_na_tela(tela: Vector2) -> Dictionary:
 	var c := _construcao()
 	if cam == null or c.is_empty():
 		return {}
-	var pos: Array = c.get("pos", [0, 0, 0])
-	var xc := Transform3D(Basis(Vector3.UP, deg_to_rad(float(c.get("giro", 0)))), Vector3(float(pos[0]), float(pos[1]), float(pos[2])))
+	var xc := Construcoes.xf3d(c)
 	var inv := xc.affine_inverse()
 	var o := inv * cam.project_ray_origin(tela)
 	var d := inv.basis * cam.project_ray_normal(tela)
@@ -293,8 +292,7 @@ func ala_na_tela(tela: Vector2) -> Dictionary:
 	var c := _construcao()
 	if cam == null or c.is_empty():
 		return {}
-	var pos: Array = c.get("pos", [0, 0, 0])
-	var xc := Transform3D(Basis(Vector3.UP, deg_to_rad(float(c.get("giro", 0)))), Vector3(float(pos[0]), float(pos[1]), float(pos[2])))
+	var xc := Construcoes.xf3d(c)
 	var inv := xc.affine_inverse()
 	var o := inv * cam.project_ray_origin(tela)
 	var d := inv.basis * cam.project_ray_normal(tela)
@@ -374,21 +372,10 @@ func _soltar_detalhe() -> void:
 
 ## Ponto (planta da construção) onde o raio do mouse corta a altura y (espaço da construção), ou null.
 func _no_plano(tela: Vector2, y: float) -> Variant:
-	var cam := get_viewport().get_camera_3d()
 	var c := _construcao()
-	if cam == null or c.is_empty():
+	if c.is_empty():
 		return null
-	var pos: Array = c.get("pos", [0, 0, 0])
-	var xc := Transform3D(Basis(Vector3.UP, deg_to_rad(float(c.get("giro", 0)))), Vector3(float(pos[0]), float(pos[1]), float(pos[2])))
-	var inv := xc.affine_inverse()
-	var o := inv * cam.project_ray_origin(tela)
-	var d := inv.basis * cam.project_ray_normal(tela)
-	if absf(d.y) < 1e-6:
-		return null
-	var tt := (y - o.y) / d.y
-	if tt <= 0.0:
-		return null
-	return Vector2(o.x + d.x * tt, o.z + d.z * tt)
+	return RaioTela.no_plano_2d(get_viewport().get_camera_3d(), tela, y, Construcoes.xf3d(c))
 
 
 func _telhado(id_telhado: String) -> Dictionary:

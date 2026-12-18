@@ -18,9 +18,20 @@ static func xf(c: Dictionary) -> Transform2D:
 	return Transform2D(-deg_to_rad(float(c.get("giro", 0))), Vector2(float(pos[0]), float(pos[2])))
 
 
+## A mesma transformação em 3D: do espaço da construção para o mundo (com a altura da base).
+static func xf3d(c: Dictionary) -> Transform3D:
+	var pos: Array = c.get("pos", [0, 0, 0])
+	return Transform3D(Basis(Vector3.UP, deg_to_rad(float(c.get("giro", 0)))), Vector3(float(pos[0]), float(pos[1]), float(pos[2])))
+
+
+## Altura (mundo) da base da construção c: o zero dos andares dela.
+static func base(c: Dictionary) -> float:
+	return float(c.get("pos", [0, 0, 0])[1])
+
+
 ## Altura (mundo) do piso do andar a da construção c.
 static func cota_mundo(c: Dictionary, a: Dictionary) -> float:
-	return float(c.get("pos", [0, 0, 0])[1]) + float(a.get("cota_m", 0.0))
+	return base(c) + float(a.get("cota_m", 0.0))
 
 
 ## Nome livre para uma casa nova: "Casa 1", "Casa 2"...
@@ -151,7 +162,7 @@ static func juntar(dados: Dictionary, id_a: String, id_b: String) -> Dictionary:
 		return vazio
 	# do espaço de b para o de a
 	var m := xf(ca).affine_inverse() * xf(cb)
-	var dy := float(cb.get("pos", [0, 0, 0])[1]) - float(ca.get("pos", [0, 0, 0])[1])
+	var dy := base(cb) - base(ca)
 	var ids := EdicaoAndares._Ids.new(dados)
 	var ops: Array = []
 	var andares_a: Array = ca.get("andares", [])

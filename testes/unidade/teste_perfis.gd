@@ -143,9 +143,9 @@ func teste_editor_perfil_e_acabamento_pelo_painel() -> void:
 	var painel: Node = cena.get_node("PainelEditor")
 	# muralha: perfil Ameia e cornija ligados antes de desenhar
 	m.tecla(KEY_P)
-	painel._perfil.select(painel.PERFIS.map(func(x): return x[1]).find("ameia"))
-	painel._perfil.item_selected.emit(painel._perfil.selected)
-	(painel._acabamentos["cornija"] as CheckBox).button_pressed = true
+	painel.parede._perfil.select(SecaoParede.PERFIS.map(func(x): return x[1]).find("ameia"))
+	painel.parede._perfil.item_selected.emit(painel.parede._perfil.selected)
+	(painel.parede._acabamentos["cornija"] as CheckBox).button_pressed = true
 	igual(fp.perfil, "ameia", "perfil escolhido no painel")
 	verdade(fp.acabamentos.has("cornija"), "cornija ligada para as próximas")
 	m.clicar(Vector3(2, 0, 4))
@@ -163,10 +163,10 @@ func teste_editor_perfil_e_acabamento_pelo_painel() -> void:
 	m.tecla(KEY_V)
 	m.clicar(Vector3(4, 0, 4))
 	verdade(fp.selecionado != "", "parede escolhida")
-	(painel._acabamentos["rodape"] as CheckBox).button_pressed = true
+	(painel.parede._acabamentos["rodape"] as CheckBox).button_pressed = true
 	t = Receita.resolver(ed.dados, ed.andar).trechos[0]
 	igual((t.acabamentos as Array).size(), 2, "rodapé somado na parede")
-	(painel._acabamentos["cornija"] as CheckBox).button_pressed = false
+	(painel.parede._acabamentos["cornija"] as CheckBox).button_pressed = false
 	t = Receita.resolver(ed.dados, ed.andar).trechos[0]
 	igual((t.acabamentos as Array).size(), 1, "cornija tirada")
 	igual(String(t.acabamentos[0].tipo), "rodape", "ficou o rodapé")
