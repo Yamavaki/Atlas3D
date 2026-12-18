@@ -339,13 +339,41 @@ func porta_no_raio(tela: Vector2) -> Dictionary:
 			var cota := float(A.get("cota_m", 0.0))
 			if not is_nan(topo) and Construcoes.base(c) + cota > topo + 0.01:
 				continue  # andar cortado (não aparece)
-			var ab := EdicaoParedes.abertura_no_raio(A, lo - Vector3(0, cota, 0), ld, editor.estado.portas, raio_chao)
+			# a folha de verdade (aberta: o vão fica livre para clicar dentro); sem folha na cena (testes sem
+			# malha) ou fechada vista de cima, o vão no plano da parede e o piso junto dela
+			var fechadas := {}
+			for ab0 in A.get("aberturas", []):
+				var id0 := String(ab0.get("id", ""))
+				if not editor.estado.portas.has(id0):
+					continue
+				var tf := editor.construtor.folha_no_raio(id0, o, dir) if editor.construtor else INF
+				if tf < t_min:
+					t_min = tf
+					melhor = _porta_achada(EdicaoParedes.abertura_no_raio(A, lo - Vector3(0, cota, 0), ld, {id0: true}, INF), ab0, tf, cid, A)
+				elif tf == INF and not editor.estado.porta_aberta(id0):
+					fechadas[id0] = true
+			if fechadas.is_empty():
+				continue
+			var ab := EdicaoParedes.abertura_no_raio(A, lo - Vector3(0, cota, 0), ld, fechadas, raio_chao)
 			if not ab.is_empty() and float(ab.t) < t_min:
 				t_min = float(ab.t)
 				ab["casa"] = cid
 				ab["andar"] = String(A.get("id", ""))
 				melhor = ab
 	return melhor
+
+
+## A porta achada pela folha: os dados do vão (trecho, d, largura) e onde o raio bateu.
+func _porta_achada(vao: Dictionary, ab: Dictionary, t: float, cid: String, A: Dictionary) -> Dictionary:
+	var r := vao.duplicate()
+	r["id"] = String(ab.get("id", ""))
+	r["trecho"] = String(ab.get("trecho", ""))
+	r["d"] = float(ab.get("d", 0.0))
+	r["largura"] = float(ab.get("largura_m", 1.0))
+	r["t"] = t
+	r["casa"] = cid
+	r["andar"] = String(A.get("id", ""))
+	return r
 
 
 ## Contorno da porta p (de qualquer casa) na prévia, que fica no espaço da casa ativa.
@@ -381,14 +409,33 @@ func _marcar_porta(p: Dictionary) -> void:
 	# contorno da folha nas duas faces da parede (como no BG3: a porta inteira fica marcada) e o nome
 	var baixo := y + float(p.get("peitoril", 0.0))
 	var alto := baixo + float(p.get("altura", 2.1))
-	for face in [[0, 1], [3, 2]]:
-		var a0: Vector2 = P[face[0]]
-		var a1: Vector2 = P[face[1]]
-		_linha_y(a0, a0, baixo, alto, CORES.trecho)
-		_linha_y(a1, a1, baixo, alto, CORES.trecho)
-		_linha_y(a0, a1, alto, alto, CORES.trecho)
+	var folhas: Array = editor.construtor.folhas_da_porta(String(p.id)) if editor.construtor else []
+	if folhas.is_empty():
+		for face in [[0, 1], [3, 2]]:
+			var a0: Vector2 = P[face[0]]
+			var a1: Vector2 = P[face[1]]
+			_linha_y(a0, a0, baixo, alto, CORES.trecho)
+			_linha_y(a1, a1, baixo, alto, CORES.trecho)
+			_linha_y(a0, a1, alto, alto, CORES.trecho)
+	for fc in folhas:
+		_caixa_y(fc[0], fc[1], para_ativa, CORES.trecho)  # a folha onde ela está (aberta, fechada ou girando)
 	var aberta := editor.estado.porta_aberta(String(p.id))
 	_rotular((P[0] + P[2]) * 0.5, "Porta · clique para %s" % ("fechar" if aberta else "abrir"), alto)
+
+
+## As 12 arestas de uma caixa do mundo (meio xf, tamanho tam) na prévia (para_ativa: mundo -> prévia).
+func _caixa_y(xf: Transform3D, tam: Vector3, para_ativa: Transform3D, cor: Color) -> void:
+	var h := tam * 0.5
+	var v: Array = []
+	for k in 8:
+		var w := xf * Vector3(h.x * (1 if k & 1 else -1), h.y * (1 if k & 2 else -1), h.z * (1 if k & 4 else -1))
+		v.append(w)
+	for par in [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]]:
+		var a: Vector3 = v[par[0]]
+		var b: Vector3 = v[par[1]]
+		var la := para_ativa * a
+		var lb := para_ativa * b
+		_linha_y(Vector2(la.x, la.z), Vector2(lb.x, lb.z), a.y - 0.05, b.y - 0.05, cor)
 
 
 ## O caminho da prévia, se ela foi para esta casa e altura e começa onde o token está; {} se não.

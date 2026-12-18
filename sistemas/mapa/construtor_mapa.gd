@@ -597,6 +597,34 @@ func _por_folha(id: String, animar: bool) -> void:
 				folhas_lote.sujar(id)
 
 
+## As folhas da porta id como caixas no mundo, onde estão agora (fechada, aberta ou girando): [[Transform3D
+## do meio, tamanho]]. Quem acha a porta sob o mouse olha a folha de verdade (porta aberta: o vão fica livre).
+func folhas_da_porta(id: String) -> Array:
+	var saida: Array = []
+	var f = _folhas.get(id)
+	if not is_instance_valid(f):
+		return saida
+	for piv in (f as Node3D).get_children():
+		var mi := (piv as Node3D).get_node_or_null("Malha") as MeshInstance3D
+		if mi and mi.mesh is BoxMesh:
+			saida.append([mi.global_transform, (mi.mesh as BoxMesh).size])
+	return saida
+
+
+## Distância até a primeira folha da porta id que o raio o + d·t acerta (INF se nenhuma). folga engorda a
+## folha (fina demais para o mouse acertar de lado).
+func folha_no_raio(id: String, o: Vector3, d: Vector3, folga := 0.08) -> float:
+	var melhor := INF
+	for fc in folhas_da_porta(id):
+		var xf: Transform3D = fc[0]
+		var tam: Vector3 = fc[1] + Vector3(folga, folga, folga) * 2.0
+		var inv := xf.affine_inverse()
+		var hit = AABB(-tam * 0.5, tam).intersects_ray(inv * o, inv.basis * d)
+		if hit != null:
+			melhor = minf(melhor, (xf * (hit as Vector3)).distance_to(o))
+	return melhor
+
+
 ## Leva o token à casa do estado, passando pelas casas do caminho.
 func _andar_token(id: String) -> void:
 	var tk: TokenEmPe = _tokens.get(id)
