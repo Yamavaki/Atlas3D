@@ -528,7 +528,8 @@ static func abertura_no_raio(andar_d: Dictionary, o: Vector3, d: Vector3, ids: D
 		if t >= t_min:
 			continue
 		t_min = t
-		melhor = {"id": id, "trecho": String(trc.id), "d": d0, "t": t, "largura": larg}
+		melhor = {"id": id, "trecho": String(trc.id), "d": d0, "t": t, "largura": larg,
+			"peitoril": float(ab.get("peitoril_m", 0.0)), "altura": float(ab.get("altura_m", 2.1))}
 	return melhor
 
 

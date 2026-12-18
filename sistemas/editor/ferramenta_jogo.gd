@@ -378,6 +378,17 @@ func _marcar_porta(p: Dictionary) -> void:
 		P.append(Vector2(w.x, w.z))
 	for i in 4:
 		_linha_y(P[i], P[(i + 1) % 4], y, y, CORES.trecho)
+	# contorno da folha nas duas faces da parede (como no BG3: a porta inteira fica marcada) e o nome
+	var baixo := y + float(p.get("peitoril", 0.0))
+	var alto := baixo + float(p.get("altura", 2.1))
+	for face in [[0, 1], [3, 2]]:
+		var a0: Vector2 = P[face[0]]
+		var a1: Vector2 = P[face[1]]
+		_linha_y(a0, a0, baixo, alto, CORES.trecho)
+		_linha_y(a1, a1, baixo, alto, CORES.trecho)
+		_linha_y(a0, a1, alto, alto, CORES.trecho)
+	var aberta := editor.estado.porta_aberta(String(p.id))
+	_rotular((P[0] + P[2]) * 0.5, "Porta · clique para %s" % ("fechar" if aberta else "abrir"), alto)
 
 
 ## O caminho da prévia, se ela foi para esta casa e altura e começa onde o token está; {} se não.
