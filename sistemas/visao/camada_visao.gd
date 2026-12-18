@@ -75,10 +75,14 @@ func _acertar_foco() -> void:
 	var cam := get_viewport().get_camera_3d()
 	var ligado := editor != null and editor.recorte and cam != null
 	var olhar := Vector2(0, -1)
+	if cam != null and editor != null:
+		_foco = foco(cam)  # também diz ao editor a casa debaixo do mouse (corte do mestre no Jogar)
 	if ligado:
 		var f := -cam.global_basis.z
 		olhar = Vector2(f.x, f.z)
-		_foco = foco(cam)
+		# o chão que uma parede tapa depende da inclinação da câmera: altura / tan(inclinação)
+		var horiz := olhar.length()
+		construtor.recorte.alcance = clampf(RecorteParedes.ALTURA_TAPA * horiz / maxf(-f.y, 0.05) + 1.0, 2.0, 12.0)
 	construtor.recortar(olhar, ligado, _foco)
 
 
@@ -88,7 +92,7 @@ var _foco := RecorteParedes.SEM_FOCO
 ## Onde está o foco do recorte (x, altura do piso, z): o token seguido ou o chão do andar ativo debaixo
 ## do mouse. Com o mouse em cima do painel, fica o último foco.
 func foco(cam: Camera3D) -> Vector3:
-	if editor.ver_como != "" and editor.estado and editor.estado.tokens.has(editor.ver_como):
+	if editor.ver_como != "" and not editor.vista_manual and editor.estado and editor.estado.tokens.has(editor.ver_como):
 		var tk: Dictionary = editor.estado.tokens[editor.ver_como]
 		var c := construtor.grade.centro(tk.casa, int(tk.get("tamanho", 1)))
 		return Vector3(c.x, float(tk.cota), c.y)
@@ -104,6 +108,7 @@ func foco(cam: Camera3D) -> Vector3:
 	if t < 0.0:
 		return _foco
 	var p := o + d * t
+	editor.mouse_no_chao(Vector2(p.x, p.z))
 	return Vector3(p.x, y, p.z)
 
 

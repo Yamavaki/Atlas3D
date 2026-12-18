@@ -292,6 +292,13 @@ func teste_token_sobe_pelo_modo_jogar() -> void:
 	igual(cm.andares_visiveis().size(), 2, "de fora: todos os andares aparecem")
 	verdade(fj.andar_ate(Vector2i(3, 6), 0.0), "volta para dentro")
 	igual(cm.andares_visiveis().size(), 1, "dentro de novo: corte volta")
+	# mestre no Jogar (sem token seguido): o corte segue o mouse; fora da casa ela aparece inteira
+	ed.ver_como_token("")
+	ed.mouse_no_chao(Vector2(-50, -50))
+	igual(cm.andares_visiveis().size(), 2, "mestre com o mouse fora: casa inteira")
+	ed.mouse_no_chao(ed.grade.centro(Vector2i(3, 6)))
+	igual(cm.andares_visiveis().size(), 1, "mouse dentro: só o andar que se vê")
+	ed.ver_como_token(id)
 	# escada pelo modo H: reta com dois cliques do painel (pedido direto)
 	ed.trocar_modo("escada")
 	var fa: FerramentaAndar = cena.get_node("Andar")

@@ -16,11 +16,13 @@ const TOCO := 0.6        ## altura (m, acima do piso do andar) da parede cortada
 const LIMIAR := 0.12     ## parede quase de lado para a câmera (|seno| menor que isto) não corta
 const LARGURA := 256     ## largura da textura de índices
 const SEM_CORTE := 1.0e6
-const ALCANCE := 3.0     ## quantos metros de chão atrás de si uma parede tapa (a "sombra" dela para a câmera)
+const ALCANCE := 3.0     ## padrão: quantos metros de chão atrás de si uma parede tapa (a "sombra" dela)
+const ALTURA_TAPA := 2.5 ## altura (m) de parede que conta para a sombra (a câmera passa por cima do resto)
 const SEM_FOCO := Vector3(INF, INF, INF)  ## decidir sem foco: corta todas as paredes da regra
 
 ## Por índice: {construcao, cota (piso do andar, mundo), n (Vector2 no mundo, para o lado A),
 ## dentro_a, dentro_b} para parede; {construcao, cota, miolo: [índices]} para o encontro de paredes.
+var alcance := ALCANCE  ## sombra da parede (m); a CamadaVisao acerta pela inclinação da câmera
 var _itens: Dictionary = {}
 var _comodos: Array = []  # [{construcao, cota, poli (mundo), caixa}]
 var _livres: Array[int] = []
@@ -78,7 +80,7 @@ func comodo_em(p: Vector3) -> Dictionary:
 ## ela tapa, olhando na direção "olhar": a parede arrastada ALCANCE metros para trás) cai em cima do
 ## cômodo. Assim a parede de dentro de uma sala em L que separa outro cômodo não corta: a sombra dela cai
 ## no outro cômodo, não na sala.
-static func tapa(a: Vector2, b: Vector2, P: PackedVector2Array, olhar: Vector2) -> bool:
+static func tapa(a: Vector2, b: Vector2, P: PackedVector2Array, olhar: Vector2, sombra := ALCANCE) -> bool:
 	var d := b - a
 	var L := d.length()
 	if L < 0.05:
@@ -87,7 +89,7 @@ static func tapa(a: Vector2, b: Vector2, P: PackedVector2Array, olhar: Vector2) 
 	var folga := minf(0.15, L * 0.25)  # as pontas encostam nas paredes de lado: não contam
 	var a2 := a + u * folga
 	var b2 := b - u * folga
-	var atras := olhar * ALCANCE
+	var atras := olhar * sombra
 	var Q := PackedVector2Array([a2, b2, b2 + atras, a2 + atras])
 	var area := 0.0
 	for R in Geometry2D.intersect_polygons(Q, P):
@@ -147,7 +149,7 @@ func decidir(olhar: Vector2, pode: Dictionary, ligado: bool, foco := SEM_FOCO) -
 			var it: Dictionary = _itens[i]
 			if it.has("miolo") or not pode.has(it.construcao) or absf(float(pode[it.construcao]) - float(it.cota)) > 0.01:
 				continue
-			if not alvo.is_empty() and (it.construcao != alvo.construcao or absf(float(it.cota) - float(alvo.cota)) > 0.01 or not tapa(it.a, it.b, alvo.poli, olhar)):
+			if not alvo.is_empty() and (it.construcao != alvo.construcao or absf(float(it.cota) - float(alvo.cota)) > 0.01 or not tapa(it.a, it.b, alvo.poli, olhar, alcance)):
 				continue
 			if corta(it.n, it.dentro_a, it.dentro_b, olhar):
 				novas[i] = float(it.cota) + TOCO

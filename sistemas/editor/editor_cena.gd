@@ -291,10 +291,37 @@ func _atualizar_corte() -> void:
 			# em cima do telhado: a casa aparece inteira (com o telhado)
 			if cid != "" and not bloqueios().no_telhado(p, float(tk.cota)):
 				novos[cid] = float(tk.cota)
+		elif modo == "jogar":
+			# mestre no Jogar (ou PageUp/PageDown com token): só a casa debaixo do mouse é cortada, no andar
+			# que se vê; com o mouse fora, todas aparecem inteiras (com telhado)
+			if _casa_do_mouse != "" and not ver_tudo:
+				novos[_casa_do_mouse] = _altura
 		elif andar.size() >= 4 and not ver_tudo:  # no "andar" do telhado o corte fica no topo: ele aparece
 			novos[String(andar[1])] = _altura
 	construtor.corte_m = INF
 	construtor.cortes = novos
+
+
+var _casa_do_mouse := ""
+var _casa_mouse_antes := Vector2i(1 << 30, 0)
+var sujo_mouse := true  ## a receita mudou: refazer a casa debaixo do mouse
+
+
+## (CamadaVisao, a cada quadro) Onde o mouse do mestre está no chão do andar que se vê (mundo, x e z;
+## INF = em cima do painel: fica como estava). No Jogar, a casa debaixo dele é a que se corta.
+func mouse_no_chao(p: Vector2) -> void:
+	if historico == null or not is_finite(p.x):
+		return
+	var casa := grade.casa_de(p)
+	if casa == _casa_mouse_antes and not sujo_mouse:
+		return  # mesma casa da grade: nada muda (construcao_em percorre as plantas)
+	_casa_mouse_antes = casa
+	sujo_mouse = false
+	var cid := EdicaoAndares.construcao_em(dados, p)
+	if cid != _casa_do_mouse:
+		_casa_do_mouse = cid
+		if modo == "jogar":
+			_atualizar_corte()
 
 
 func _atualizar_andar() -> void:
@@ -373,6 +400,7 @@ func _ao_mudar(lote: Dictionary, sentido: int) -> void:
 	if ver_como != "" and not estado.tokens.has(ver_como):
 		ver_como = ""
 	_bloqueios = null
+	sujo_mouse = true
 	if construtor:
 		construtor.atualizar(lote, sentido)
 	if andar.is_empty() or Receita.resolver(dados, andar) == null:
@@ -436,6 +464,7 @@ func ver_como_token(id: String) -> void:
 		id = ""
 	if id != ver_como:
 		ver_como = id
+		vista_manual = false  # outro token escolhido: a vista volta a segui-lo
 		_atualizar_corte()
 		visao_mudou.emit()
 		ferramenta_mudou.emit()
