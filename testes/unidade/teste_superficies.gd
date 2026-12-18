@@ -106,3 +106,26 @@ func teste_casa_no_terreno_com_telhado() -> void:
 	verdade(s.ligados(fora, s.no_em(Vector2i(7, 6), 0.0)), "entra pelo vão")
 	verdade(not s.ligados(fora, s.no_em(Vector2i(7, 6), float(tl.y))), "o telhado não se alcança andando")
 	verdade(s.ligacoes(fora).size() >= 3, "terreno liga com as vizinhas")
+
+
+func teste_regiao_aos_poucos_e_token_grande() -> void:
+	var dados := Receita.nova("Casa", 1.0)
+	_com_chao(dados, func(_i, _j): return 0.0)
+	_casa_com_vao(dados)
+	var b := Bloqueios.da_receita(dados)
+	var g := Grade.de_receita(dados)
+	var s := Superficies.de(b, g)
+	var fora := s.no_em(Vector2i(7, 1), 0.0)
+	var dentro := s.no_em(Vector2i(7, 6), 0.0)
+	igual(s.ligados_se_souber(fora, dentro), -1, "antes de percorrer não se sabe")
+	s.preparar(fora)
+	var vezes := 0
+	while not s.avancar(200.0):
+		vezes += 1
+	verdade(vezes > 0, "percorreu em mais de um pedaço (%d)" % vezes)
+	igual(s.ligados_se_souber(fora, dentro), 1, "depois: ligados")
+	igual(s.ligados(fora, dentro), true, "igual ao jeito de uma vez")
+	# token grande: 2 x 2 passa no vão de 2 m, 3 x 3 não
+	verdade(not Caminho.achar_andares(b, g, Vector2i(6, 0), 0.0, Vector2i(6, 5), 0.0, 2).is_empty(), "2 x 2 entra pelo vão")
+	verdade(Caminho.achar_andares(b, g, Vector2i(6, 0), 0.0, Vector2i(5, 5), 0.0, 3).is_empty(), "3 x 3 não cabe no vão")
+	verdade(not Caminho.achar_andares(b, g, Vector2i(6, 0), 0.0, Vector2i(5, 5), 0.0, 1).is_empty(), "1 x 1 entra")

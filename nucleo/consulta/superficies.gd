@@ -14,6 +14,8 @@ const MESMO := 0.05  ## m: chãos mais perto que isto na mesma casa são um só
 const FOLGA_AREA := 16.0  ## m: sem terreno, a área andável é a das construções com esta folga
 const VIZINHAS := Caminho.VIZINHAS
 const SEM := Vector3i(0, 0, -1)  ## nó nenhum
+const MAX_INCLINACAO_TELHADO := 50.0  ## graus: pano mais íngreme que isso não se anda (torre, cone)
+const PULO := 0.7  ## m: passa do andar (terraço, varanda, janela de sótão) para o telhado rente, e volta
 
 var bl: Bloqueios
 var grade: Grade
@@ -24,6 +26,10 @@ var _pedacos := {}  ## Vector2i (pedaço) -> {Vector2i (casa): [chão]}
 var _ligacoes := {}  ## nó -> [nó]
 var _regioes := {}  ## nó -> int
 var _n_regioes := 0
+var _completas := {}  ## região -> true: percorrida inteira
+var _enchendo := -1  ## região sendo percorrida aos poucos (-1: nenhuma)
+var _fila: Array[Vector3i] = []
+var _fila_i := 0
 var _degraus := {}  ## casa -> [{y, escada, construcao}] (montado uma vez)
 var _cadeias: Array = []  ## por escada: [[casa, y, tolerância], ...] do pé ao topo
 var _pulos := {}  ## nó -> [nó]: ligações pela escada (resolvidas na primeira pergunta)
@@ -95,7 +101,10 @@ func invalidar(caixa: Rect2) -> void:
 		if no.x >= x0 - 1 and no.x <= x1 and no.y >= y0 - 1 and no.y <= y1:
 			_ligacoes.erase(no)
 	_regioes.clear()
+	_completas.clear()
 	_n_regioes = 0
+	_enchendo = -1
+	_fila = []
 	_pulos.clear()
 	_pulos_prontos = false
 
@@ -168,7 +177,7 @@ func _montar_escadas() -> void:
 				_degraus[d.casa] = []
 			_degraus[d.casa].append({"y": float(d.cota), "escada": String(lg.id), "construcao": String(lg.get("construcao", ""))})
 			cadeia.append([d.casa, float(d.cota), MESMO])
-		cadeia.append([ct, float(lg.cota_topo), Caminho.PULO])
+		cadeia.append([ct, float(lg.cota_topo), PULO])
 		_cadeias.append(cadeia)
 
 
@@ -228,22 +237,40 @@ func passa(a: Vector2i, A: Dictionary, b: Vector2i, B: Dictionary) -> bool:
 	if A.tipo == "terreno" and B.tipo == "terreno":
 		var pa := grade.centro(a)
 		var pb := grade.centro(b)
-		return Bloqueios.sobe(pa, ya, pb, yb) and (bl.sem_pecas(pa, pb) or Caminho._passa(bl, grade, a, ya, b, yb))
+		return Bloqueios.sobe(pa, ya, pb, yb) and (bl.sem_pecas(pa, pb) or _corpo_passa(a, ya, b, yb))
 	if A.tipo == "telhado" and B.tipo == "telhado":
-		return Caminho._passo_telhado(bl, grade, a, ya, b, yb)
-	var limite := Caminho.PULO if A.tipo == "telhado" or B.tipo == "telhado" else Bloqueios.DEGRAU
-	return absf(ya - yb) <= limite and Caminho._passa(bl, grade, a, ya, b, yb)
+		return _passo_telhado(a, ya, b, yb)
+	var limite := PULO if A.tipo == "telhado" or B.tipo == "telhado" else Bloqueios.DEGRAU
+	return absf(ya - yb) <= limite and _corpo_passa(a, ya, b, yb)
+
+
+## Entre alturas diferentes (terreno, andar, telhado): só barra a parede que sobe até a altura do corpo (a
+## parede baixa do puxado fica debaixo do beiral; a do sobrado, sem porta, barra).
+func _corpo_passa(a: Vector2i, ya: float, b: Vector2i, yb: float) -> bool:
+	var pa := grade.centro(a)
+	var pb := grade.centro(b)
+	return not bl.cruza_3d(Vector3(pa.x, ya + 0.8, pa.y), Vector3(pb.x, yb + 0.8, pb.y), Bloqueios.MOV, true)
+
+
+## De uma casa do telhado para a vizinha: não muito íngreme e sem parede de andar mais alto no meio (a parede
+## do sobrado que sobe do telhado do puxado).
+func _passo_telhado(a: Vector2i, h1: float, b: Vector2i, h2: float) -> bool:
+	var dist := grade.centro(a).distance_to(grade.centro(b))
+	return absf(h2 - h1) <= dist * tan(deg_to_rad(MAX_INCLINACAO_TELHADO)) + 0.01 and _corpo_passa(a, h1, b, h2)
 
 
 # ------------------------------------------------------------------ regiões
 ## A região do nó: chãos com o mesmo número estão ligados andando (escadas contam). -1 para SEM.
-## A primeira pergunta numa região percorre ela inteira (depois é de graça).
+## A primeira pergunta numa região percorre ela inteira (depois é de graça). Para não travar a tela num
+## mapa grande, quem pode esperar usa preparar() + avancar() aos poucos e ligados_se_souber().
 func regiao(no: Vector3i) -> int:
 	if chao(no).is_empty():
 		return -1
+	if _enchendo >= 0:
+		avancar(INF)  # termina a que está pela metade (pode ser a deste nó)
 	if not _regioes.has(no):
-		_encher(no, _n_regioes)
-		_n_regioes += 1
+		preparar(no)
+		avancar(INF)
 	return int(_regioes[no])
 
 
@@ -253,17 +280,43 @@ func ligados(a: Vector3i, b: Vector3i) -> bool:
 	return ra >= 0 and ra == regiao(b)
 
 
-func _encher(ini: Vector3i, n: int) -> void:
-	_regioes[ini] = n
-	var fila: Array[Vector3i] = [ini]
-	var i := 0
-	while i < fila.size():
-		var atual: Vector3i = fila[i]
-		i += 1
+## 1 = ligados, 0 = não, -1 = ainda não se sabe (a região de nenhum dos dois foi percorrida inteira).
+func ligados_se_souber(a: Vector3i, b: Vector3i) -> int:
+	for x in [a, b]:
+		if _regioes.has(x) and _completas.has(_regioes[x]):
+			return 1 if _regioes.get(a, -1) == _regioes.get(b, -2) else 0
+	return -1
+
+
+## Começa a percorrer a região do nó (se ainda não se sabe e não há outra pela metade).
+func preparar(no: Vector3i) -> void:
+	if _enchendo >= 0 or _regioes.has(no) or chao(no).is_empty():
+		return
+	_enchendo = _n_regioes
+	_n_regioes += 1
+	_regioes[no] = _enchendo
+	_fila = [no]
+	_fila_i = 0
+
+
+## Anda a região que está sendo percorrida por até "usec" microssegundos. true = acabou (ou não havia).
+func avancar(usec: float) -> bool:
+	if _enchendo < 0:
+		return true
+	var t0 := Time.get_ticks_usec()
+	while _fila_i < _fila.size():
+		var atual: Vector3i = _fila[_fila_i]
+		_fila_i += 1
 		for o: Vector3i in ligacoes(atual):
 			if not _regioes.has(o):
-				_regioes[o] = n
-				fila.append(o)
+				_regioes[o] = _enchendo
+				_fila.append(o)
+		if Time.get_ticks_usec() - t0 > usec:
+			return false
+	_completas[_enchendo] = true
+	_enchendo = -1
+	_fila = []
+	return true
 
 
 ## Quantos nós (chãos) há nos pedaços já calculados (medida).

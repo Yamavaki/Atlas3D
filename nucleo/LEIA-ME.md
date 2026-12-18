@@ -74,6 +74,12 @@ espessuras) vira chanfro. Lado A da parede = à esquerda de quem anda de `de` pa
 - `Caminho.achar(bloqueios, grade, de, para, tamanho, cota)`: A* nas 8 vizinhas; diagonal não espreme entre
   duas paredes; token grande confere todas as casas que ocupa. `Caminho.casas(grade, caminho)` segue a regra
   de diagonal da grade ("1" ou "1-2-1").
+- `Superficies.de(bloqueios, grade)` (grade de superfícies, como no BG3): em cada casa, os chãos onde se fica
+  em pé (terreno, piso, degrau, telhado) com altura, andar, dono e livre; `ligacoes(no)` com as 8 vizinhas e a
+  escada; `regiao`/`ligados` (sem A*), `preparar` + `avancar(usec)` para percorrer aos poucos. Um nó é
+  `Vector3i(x, y, índice do chão)`. As regras de passo (degrau, encosta, pulo para o telhado) moram aqui.
+- `Caminho.achar_andares(...)`: A* sobre os chãos (`achar_chaos`); `Caminho.superficies(bl, grade)` guarda a
+  grade de superfícies do último par.
 
 ## Jogo (`jogo/`)
 

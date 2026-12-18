@@ -32,6 +32,7 @@ var _escada := ""  ## id da escada debaixo do mouse
 const LIMITE_PREVIA := 8000  ## casas visitadas pelo A* da prévia do mouse
 const MARCA_MOUSE := Color(1, 1, 1, 0.45)  ## casa debaixo do mouse (pintada na grade do chão)
 const MARCA_CAMINHO := Color(0.45, 1.0, 0.55, 0.22)  ## casas por onde o token passa
+const REGIAO_US := 2000.0  ## microssegundos por quadro para conhecer a região do token (_preparar_regiao)
 const PREVIA_MS := 60  ## intervalo mínimo entre dois A* da prévia (mouse correndo pelo mapa não trava)
 var _ultima_previa_ms := -100000
 var _previa_pendente := false
@@ -514,9 +515,21 @@ func _casa_contorno(casa: Vector2i, tamanho: int, cor: Color, y_mundo := NAN) ->
 
 
 func _process(_d: float) -> void:
+	_preparar_regiao()
 	if _previa_pendente and ativa() and Time.get_ticks_msec() - _ultima_previa_ms >= PREVIA_MS:
 		if escolhido != "" and editor.estado and editor.estado.tokens.has(escolhido) and _porta.is_empty():
 			_achar_previa()
 			_refazer_previa()
 		else:
 			_previa_pendente = false
+
+
+## Com um token escolhido, percorre aos poucos (REGIAO_US por quadro) a região do chão dele: depois disso a
+## prévia para um lugar sem caminho (o outro lado do rio, o telhado alto) responde na hora, sem A*.
+func _preparar_regiao() -> void:
+	if not ativa() or escolhido == "" or editor.estado == null or not editor.estado.tokens.has(escolhido):
+		return
+	var tk: Dictionary = editor.estado.tokens[escolhido]
+	var s := Caminho.superficies(editor.bloqueios(), editor.grade)
+	s.preparar(s.no_em(tk.casa, float(tk.cota), Caminho.ALCANCE))
+	s.avancar(REGIAO_US)
