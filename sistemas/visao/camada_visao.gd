@@ -87,6 +87,28 @@ func _acertar_foco() -> void:
 
 
 var _foco := RecorteParedes.SEM_FOCO
+const SEM_FOCO_LONGE := Vector3(1e9, 0, 1e9)  ## foco fora de qualquer cômodo: nada corta
+const RAIO_TOKEN_TELA := 90.0  ## px: mouse tão perto de um token no telhado conta como em cima dele
+
+
+## O mouse está perto (na tela) de um token que está em cima de um telhado?
+func _mouse_perto_de_token_no_telhado(cam: Camera3D, tela: Vector2) -> bool:
+	if editor.estado == null or construtor == null:
+		return false
+	var bl := editor.bloqueios()
+	if bl == null or bl.telhados.is_empty():
+		return false
+	for id in editor.estado.tokens:
+		var tk: Dictionary = editor.estado.tokens[id]
+		var c := construtor.grade.centro(tk.casa, int(tk.get("tamanho", 1)))
+		if not bl.no_telhado(c, float(tk.cota)):
+			continue
+		var p := Vector3(c.x, float(tk.cota) + 0.9, c.y)
+		if cam.is_position_behind(p):
+			continue
+		if cam.unproject_position(p).distance_to(tela) < RAIO_TOKEN_TELA:
+			return true
+	return false
 
 
 ## Onde está o foco do recorte (x, altura do piso, z): o token seguido ou o chão do andar ativo debaixo
@@ -99,6 +121,10 @@ func foco(cam: Camera3D) -> Vector3:
 	if get_viewport().gui_get_hovered_control() != null:
 		return _foco
 	var tela := get_viewport().get_mouse_position()
+	if _mouse_perto_de_token_no_telhado(cam, tela):
+		# mouse em cima de um token que está no telhado: a casa fica inteira (o token não some)
+		editor.mouse_no_chao(Vector2(1e9, 1e9))
+		return SEM_FOCO_LONGE
 	var o := cam.project_ray_origin(tela)
 	var d := cam.project_ray_normal(tela)
 	var y := editor.altura_ativa()
