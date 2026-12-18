@@ -36,6 +36,7 @@ func _ready() -> void:
 	camera.fov = 40.0
 	camera.near = 0.1
 	camera.far = 200.0
+	camera.cull_mask = 0xFFFFF & ~OlhoVisao.CAMADA_PROF  # o quadro que mede a distância do olho é só das câmeras dele
 	add_child(camera)
 	camera.make_current()
 	_giro_v = giro

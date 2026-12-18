@@ -14,6 +14,8 @@ var nevoa: Nevoa
 var com_nevoa := false
 var com_luz := false
 var poligono_visao := PackedVector2Array()  ## o último polígono de visão (para testes e para o painel)
+var olho: OlhoVisao  ## visão 3D do token (parede de fora, telhado, outros andares): cubo de distâncias
+var refeitas := 0  ## quantas vezes a névoa foi refeita (medidas e testes: parado não deve refazer)
 
 var _quadro: MeshInstance3D
 var _mat: ShaderMaterial
@@ -43,7 +45,11 @@ func _ready() -> void:
 	_mat.render_priority = Material.RENDER_PRIORITY_MIN  # antes dos outros transparentes: prévias e vidros ficam por cima
 	_quadro.material_override = _mat
 	_quadro.visible = false
+	_quadro.layers = OlhoVisao.CAMADA_TELA  # só a câmera do jogo (as do olho não desenham a névoa)
 	add_child(_quadro)
+	olho = OlhoVisao.new()
+	olho.name = "Olho"
+	add_child(olho)
 	if construtor:
 		construtor.mapa_construido.connect(func(_i): marcar(true))
 	if editor:
@@ -137,6 +143,7 @@ func foco(cam: Camera3D) -> Vector3:
 ## Refaz névoa e luz agora (os testes chamam direto).
 func refazer() -> void:
 	_sujo = false
+	refeitas += 1
 	if construtor == null or construtor.dados.is_empty():
 		return
 	var dados := construtor.dados
@@ -183,6 +190,9 @@ func refazer() -> void:
 		# em cima do telhado: só o que é mais alto que o olho tapa (prédio vizinho mais alto)
 		poligono_visao = Visao.poligono(bl, centro, _visao_m(quem), Bloqueios.VISAO, andar, float(tk.cota) + Visao.OLHO if no_telhado or no_terreno else NAN)
 		_trocar_andar_nevoa(ANDAR_TERRENO if no_terreno else andar)
+		olho.resolucao = int(construtor.ajustes().get("resolucao_olho", 256))
+		olho.olhar(Vector3(centro.x, float(tk.cota) + Visao.OLHO, centro.y), _visao_m(quem))
+		olho.ligar_no(_mat)
 		nevoa.ver([poligono_visao])
 		_subir("visivel", nevoa.imagem_visivel())
 		_subir("explorado", nevoa.imagem_explorado())
@@ -199,6 +209,7 @@ func refazer() -> void:
 	_bl = bl
 	_esconder_tokens(quem)
 	_mat.set_shader_parameter("com_nevoa", com_nevoa)
+	_mat.set_shader_parameter("visao3d", com_nevoa)
 	_mat.set_shader_parameter("com_luz", com_luz)
 	_mat.set_shader_parameter("com_coberto", com_coberto)
 	_mat.set_shader_parameter("origem", nevoa.origem)

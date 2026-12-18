@@ -33,6 +33,54 @@ uniform float explorado_brilho = 0.4;
 uniform vec3 explorado_cor : source_color = vec3(0.62, 0.66, 0.8);
 uniform float ganho_luz = 0.75;
 uniform vec2 luz_y = vec2(-1.0e5, 1.0e5);  // a luz pintada vale só entre estas alturas (o andar que se vê)
+// visão 3D (OlhoVisao): distância até a primeira coisa vista em cada lado de um cubo em volta do olho
+uniform bool visao3d = false;
+uniform vec3 olho = vec3(0.0);
+uniform float alcance3d = 24.0;
+uniform sampler2D lado0 : filter_nearest, repeat_disable;
+uniform sampler2D lado1 : filter_nearest, repeat_disable;
+uniform sampler2D lado2 : filter_nearest, repeat_disable;
+uniform sampler2D lado3 : filter_nearest, repeat_disable;
+uniform sampler2D lado4 : filter_nearest, repeat_disable;
+uniform sampler2D lado5 : filter_nearest, repeat_disable;
+uniform mat4 vp0;
+uniform mat4 vp1;
+uniform mat4 vp2;
+uniform mat4 vp3;
+uniform mat4 vp4;
+uniform mat4 vp5;
+const float FOLGA3D = 0.3;  // m: a própria superfície vista não se tapa (erro da profundidade)
+
+// 1 se o olho enxerga o ponto p (nada na frente até ele e dentro do alcance), 0 se não.
+float visto3d(vec3 p) {
+	vec3 d = p - olho;
+	float dist = length(d);
+	if (dist > alcance3d) {
+		return 0.0;
+	}
+	vec3 a = abs(d);
+	mat4 m;
+	int i;
+	if (a.x >= a.y && a.x >= a.z) {
+		i = d.x > 0.0 ? 0 : 1;
+	} else if (a.y >= a.z) {
+		i = d.y > 0.0 ? 2 : 3;
+	} else {
+		i = d.z > 0.0 ? 4 : 5;
+	}
+	m = i == 0 ? vp0 : (i == 1 ? vp1 : (i == 2 ? vp2 : (i == 3 ? vp3 : (i == 4 ? vp4 : vp5))));
+	vec4 c = m * vec4(p, 1.0);
+	vec2 uv = vec2(c.x / c.w * 0.5 + 0.5, 0.5 - c.y / c.w * 0.5);
+	float guardada;
+	if (i == 0) guardada = texture(lado0, uv).r;
+	else if (i == 1) guardada = texture(lado1, uv).r;
+	else if (i == 2) guardada = texture(lado2, uv).r;
+	else if (i == 3) guardada = texture(lado3, uv).r;
+	else if (i == 4) guardada = texture(lado4, uv).r;
+	else guardada = texture(lado5, uv).r;
+	guardada = (guardada - 0.4) / 0.6;  // OlhoVisao.BASE
+	return dist <= guardada * alcance3d + FOLGA3D + dist * 0.04 ? 1.0 : 0.0;
+}
 
 void vertex() {
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
@@ -85,6 +133,11 @@ void fragment() {
 		} else if (camadas > 3 && y >= faixa3.x && y < faixa3.y) {
 			v = texture(tex_visivel3, uv).r;
 			e = texture(tex_explorado3, uv).r;
+		}
+		if (visao3d) {
+			// o que o olho enxerga de verdade (parede de fora, telhado, outro andar); o explorado segue por andar
+			v = fundo ? 0.0 : visto3d(mundo);
+			e = max(e, v);
 		}
 		v *= dentro;
 		e *= dentro;

@@ -49,7 +49,9 @@ vec4 triplanar(sampler2D s, vec3 w, vec3 p) {
 
 void fragment() {
 	bool aresta = false;  // beirada do corte: uma linha escura marca o topo do toco
-	if (!IN_SHADOW_PASS && corte_y < 1.0e5) {
+	// as câmeras do olho do token (OlhoVisao, camada 13) veem a parede inteira: o recorte é só da tela
+	bool olho_token = (CAMERA_VISIBLE_LAYERS & 4096u) != 0u;
+	if (!IN_SHADOW_PASS && !olho_token && corte_y < 1.0e5) {
 		float y = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).y;
 		if (y > corte_y) {
 			discard;

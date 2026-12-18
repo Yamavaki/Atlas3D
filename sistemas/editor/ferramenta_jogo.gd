@@ -30,6 +30,9 @@ var _cota := NAN  ## andar (m) da casa do mouse: o que se vê, ou a outra ponta 
 var _cota_para := NAN
 var _escada := ""  ## id da escada debaixo do mouse
 const LIMITE_PREVIA := 8000  ## casas visitadas pelo A* da prévia do mouse
+const PREVIA_MS := 60  ## intervalo mínimo entre dois A* da prévia (mouse correndo pelo mapa não trava)
+var _ultima_previa_ms := -100000
+var _previa_pendente := false
 const PASSOS_TERRENO := 3  ## pedaços da linha do caminho entre duas casas no relevo
 const PASSOS_TELHADO := 6  ## pedaços da linha do caminho entre duas casas em cima do telhado
 
@@ -224,12 +227,22 @@ func _ao_mover() -> void:
 		caminho = []
 		cotas = []
 	elif _casa != _caminho_para or not is_equal_approx(_cota, _cota_para):
-		var r := _achar(_casa, _cota, LIMITE_PREVIA)
-		caminho.assign(r.get("casas", []))
-		cotas.assign(r.get("cotas", []))
-		_caminho_para = _casa
-		_cota_para = _cota
+		# o A* no mapa grande custa alguns ms: no máximo um a cada PREVIA_MS (o resto fica para o _process)
+		if Time.get_ticks_msec() - _ultima_previa_ms >= PREVIA_MS:
+			_achar_previa()
+		else:
+			_previa_pendente = true
 	_refazer_previa()
+
+
+func _achar_previa() -> void:
+	_ultima_previa_ms = Time.get_ticks_msec()
+	_previa_pendente = false
+	var r := _achar(_casa, _cota, LIMITE_PREVIA)
+	caminho.assign(r.get("casas", []))
+	cotas.assign(r.get("cotas", []))
+	_caminho_para = _casa
+	_cota_para = _cota
 
 
 ## A escada debaixo do mouse (o raio da câmera bate num degrau ou patamar de um andar que aparece):
@@ -492,3 +505,12 @@ func _casa_contorno(casa: Vector2i, tamanho: int, cor: Color, y_mundo := NAN) ->
 	var y := editor.altura_ativa() if is_nan(y_mundo) else y_mundo
 	for i in P.size():
 		_linha_y(P[i], P[(i + 1) % P.size()], y, y, cor)
+
+
+func _process(_d: float) -> void:
+	if _previa_pendente and ativa() and Time.get_ticks_msec() - _ultima_previa_ms >= PREVIA_MS:
+		if escolhido != "" and editor.estado and editor.estado.tokens.has(escolhido) and _porta.is_empty():
+			_achar_previa()
+			_refazer_previa()
+		else:
+			_previa_pendente = false

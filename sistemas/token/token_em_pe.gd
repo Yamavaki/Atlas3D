@@ -16,6 +16,13 @@ var figura: Sprite3D
 
 
 func _ready() -> void:
+	_montar()
+	# token não tapa a visão de outro (nem a dele mesmo): fica fora das câmeras do olho (OlhoVisao)
+	for f in find_children("*", "VisualInstance3D", true, false):
+		(f as VisualInstance3D).layers = OlhoVisao.CAMADA_TOKENS
+
+
+func _montar() -> void:
 	var base := MeshInstance3D.new()
 	var cil := CylinderMesh.new()
 	cil.top_radius = raio_base_m
