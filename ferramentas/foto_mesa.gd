@@ -67,5 +67,6 @@ func _initialize() -> void:
 	img.save_png(saida)
 	var A: Dictionary = Receita.resolver(ed.dados, ed.andar)
 	var fj: FerramentaJogo = cena.get_node("Jogo")
+	fj.em_outro_nucleo = false  # a foto lê o caminho logo depois do mouse
 	print("foto: %s  paredes %d  aberturas %d  tokens %d  caminho %d casas  desenhos %d" % [saida, A.trechos.size(), A.aberturas.size(), ed.estado.tokens.size(), Caminho.casas(ed.grade, fj.caminho), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])
 	quit()

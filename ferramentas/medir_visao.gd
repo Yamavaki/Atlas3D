@@ -15,6 +15,7 @@ func _initialize() -> void:
 	await process_frame
 	ed.trocar_modo("jogar")
 	var fj: FerramentaJogo = cena.get_node("Jogo")
+	fj.em_outro_nucleo = false  # a foto lê o caminho logo depois do mouse
 	var bl := ed.bloqueios()
 	var casa := ed.grade.casa_de(Vector2(30, 40))
 	var id := fj.por_token(casa, bl.chao_em(ed.grade.centro(casa)))

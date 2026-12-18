@@ -22,6 +22,7 @@ func _initialize() -> void:
 	var m := MouseSimulado.new(root)
 	m.tecla(KEY_T)
 	var fj: FerramentaJogo = cena.get_node("Jogo")
+	fj.em_outro_nucleo = false  # a foto lê o caminho logo depois do mouse
 	var bl := ed.bloqueios()
 	var de := ed.grade.casa_de(Vector2(30.5, 62.5))
 	var t1 := Time.get_ticks_msec()

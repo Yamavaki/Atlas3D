@@ -38,6 +38,16 @@ const CLIQUE_US := 40000.0  ## o A* do clique não leva mais que isso (mapa gran
 const PREVIA_MS := 60  ## intervalo mínimo entre dois A* da prévia (mouse correndo pelo mapa não trava)
 var _ultima_previa_ms := -100000
 var _previa_pendente := false
+## A prévia do caminho (A*) e a região do token rodam em outro núcleo (WorkerThreadPool): o quadro não
+## espera. Enquanto uma conta roda, a linha principal não toca na Superficies (os pedaços dela são feitos
+## aos poucos e não aguentam duas threads); quem precisa dela na hora (o clique) espera a conta acabar.
+## false = tudo na hora, na linha principal (fotos e medidas que leem o caminho logo depois do mouse).
+var em_outro_nucleo := true
+const PREVIA_NUCLEO_US := 30000.0  ## em outro núcleo a prévia pode procurar mais longe sem travar
+const REGIAO_NUCLEO_US := 4000.0  ## região por conta em outro núcleo
+var _tarefa := -1
+var _tarefa_r := {}
+var _pedido := []  ## [casa, cota] (do mouse, antes de ajustar) da última prévia pedida
 const PASSOS_TERRENO := 3  ## pedaços da linha do caminho entre duas casas no relevo
 const PASSOS_TELHADO := 6  ## pedaços da linha do caminho entre duas casas em cima do telhado
 
@@ -52,6 +62,7 @@ func cancelar() -> void:
 	cotas = []
 	_porta = {}
 	_caminho_para = Vector2i(1 << 30, 0)
+	_pedido = []
 
 
 func dica() -> String:
@@ -70,6 +81,7 @@ func dica() -> String:
 func andar_ate(casa: Vector2i, cota := NAN) -> bool:
 	if escolhido == "" or not editor.estado.tokens.has(escolhido):
 		return false
+	_esperar_conta()
 	if is_nan(cota):
 		cota = editor.altura_ativa()
 	# mirou num chão que não se alcança (o telhado visto de fora): vai para o chão dessa casa que se alcança
@@ -86,6 +98,7 @@ func andar_ate(casa: Vector2i, cota := NAN) -> bool:
 	# o fim pode ser outra casa: clicar no chão embaixo da escada leva ao degrau de cima dela
 	editor.estado.por_token(escolhido, r.casas[-1], r.casas, float(r.cotas[-1]), r.cotas)
 	_caminho_para = Vector2i(1 << 30, 0)
+	_pedido = []
 	caminho = []
 	cotas = []
 	if seguir_visao:  # subiu ou desceu: a vista acompanha (em cima do telhado: o "andar" do telhado)
@@ -258,8 +271,18 @@ func _ao_mover() -> void:
 			_porta = ab
 	if escolhido != "" and not editor.estado.tokens.has(escolhido):
 		escolhido = ""
-	if _escada == "":
+	if em_outro_nucleo:
+		if escolhido == "" or not _porta.is_empty():
+			caminho = []
+			cotas = []
+			_pedido = []
+		elif _pedido != [_casa, _cota]:
+			_previa_pendente = true  # a conta vai para outro núcleo no _process
+	elif _escada == "":
 		_alvo_alcancavel()
+	if em_outro_nucleo:
+		_refazer_previa()
+		return
 	if escolhido == "" or not _porta.is_empty():
 		caminho = []
 		cotas = []
@@ -549,6 +572,9 @@ func _casa_contorno(casa: Vector2i, tamanho: int, cor: Color, y_mundo := NAN) ->
 
 
 func _process(_d: float) -> void:
+	if em_outro_nucleo:
+		_contas_em_outro_nucleo()
+		return
 	_preparar_regiao()
 	if _previa_pendente and ativa() and Time.get_ticks_msec() - _ultima_previa_ms >= PREVIA_MS:
 		if escolhido != "" and editor.estado and editor.estado.tokens.has(escolhido) and _porta.is_empty():
@@ -569,3 +595,86 @@ func _preparar_regiao() -> void:
 	var s := Caminho.superficies(editor.bloqueios(), editor.grade)
 	s.preparar(s.no_em(tk.casa, float(tk.cota), Caminho.ALCANCE))
 	s.avancar(REGIAO_US)
+
+
+# ------------------------------------------------------------------ contas em outro núcleo
+## Recebe a conta pronta e pede a próxima: a prévia do mouse (se mudou) ou mais um pedaço da região.
+func _contas_em_outro_nucleo() -> void:
+	if _tarefa >= 0:
+		if not WorkerThreadPool.is_task_completed(_tarefa):
+			return
+		_receber_conta()
+	if not ativa() or editor.estado == null or editor.estado.tokens.is_empty():
+		return
+	var com_previa := _previa_pendente and escolhido != "" and editor.estado.tokens.has(escolhido) and _porta.is_empty()
+	_previa_pendente = false
+	var id: String = escolhido if editor.estado.tokens.has(escolhido) else String(editor.estado.tokens.keys()[0])
+	var tk: Dictionary = editor.estado.tokens[id].duplicate()
+	var bl := editor.bloqueios()
+	var g := editor.grade
+	var sup := Caminho.superficies(bl, g)  # na linha principal (guarda a última numa variável estática)
+	var pedido := [_casa, _cota] if com_previa else []
+	var escada := _escada
+	if com_previa:
+		_pedido = pedido
+	_tarefa_r = {}
+	_tarefa = WorkerThreadPool.add_task(func(): _tarefa_r = _conta(sup, bl, g, tk, pedido, escada), false, "Caminho do token")
+
+
+## A conta (só dados; roda em outro núcleo): o alvo que se alcança, o A* da prévia e mais um pedaço da
+## região do token. Devolve {pedido, cota, casas, cotas} ({} sem prévia).
+static func _conta(sup: Superficies, bl: Bloqueios, g: Grade, tk: Dictionary, pedido: Array, escada: String) -> Dictionary:
+	var r := {}
+	var ini := sup.no_em(tk.casa, float(tk.cota), Caminho.ALCANCE)
+	if not pedido.is_empty():
+		var cota: float = pedido[1]
+		if escada == "":
+			cota = _cota_alcancavel(sup, ini, pedido[0], cota)
+		var a := Caminho.achar_andares(bl, g, tk.casa, float(tk.cota), pedido[0], cota, int(tk.tamanho), LIMITE_PREVIA, PREVIA_NUCLEO_US)
+		r = {"pedido": pedido, "cota": cota, "casas": a.get("casas", []), "cotas": a.get("cotas", [])}
+	sup.preparar(ini)
+	sup.avancar(REGIAO_NUCLEO_US)
+	return r
+
+
+## O mesmo de _alvo_alcancavel, só com dados: a cota do chão da casa que o token alcança.
+static func _cota_alcancavel(sup: Superficies, ini: Vector3i, casa: Vector2i, cota: float) -> float:
+	var fim := Caminho.destino(sup, casa, cota)
+	if fim != Superficies.SEM and sup.ligados_se_souber(ini, fim) != 0:
+		return cota
+	var lista := sup.chaos(casa)
+	var melhor := NAN
+	for i in lista.size():
+		var y := float(lista[i].y)
+		if sup.ligados_se_souber(ini, Vector3i(casa.x, casa.y, i)) == 1 and (is_nan(melhor) or absf(y - cota) < absf(melhor - cota)):
+			melhor = y
+	return cota if is_nan(melhor) else melhor
+
+
+func _receber_conta() -> void:
+	WorkerThreadPool.wait_for_task_completion(_tarefa)
+	_tarefa = -1
+	var r := _tarefa_r
+	_tarefa_r = {}
+	if r.is_empty() or r.pedido != _pedido or r.pedido[0] != _casa:
+		return  # o mouse já foi para outra casa: a próxima conta resolve
+	_cota = float(r.cota)
+	if escolhido == "" or not _porta.is_empty():
+		return
+	caminho.assign(r.casas)
+	cotas.assign(r.cotas)
+	_caminho_para = _casa
+	_cota_para = _cota
+	_refazer_previa()
+
+
+## Espera a conta que roda em outro núcleo (o clique vai usar a Superficies na linha principal).
+func _esperar_conta() -> void:
+	if _tarefa >= 0:
+		_receber_conta()
+
+
+func _exit_tree() -> void:
+	if _tarefa >= 0:
+		WorkerThreadPool.wait_for_task_completion(_tarefa)
+		_tarefa = -1

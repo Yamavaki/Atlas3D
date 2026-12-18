@@ -15,6 +15,7 @@ func _initialize() -> void:
 	await process_frame
 	ed.ver_tudo = true
 	var fj: FerramentaJogo = cena.get_node("Jogo")
+	fj.em_outro_nucleo = false  # a foto lê o caminho logo depois do mouse
 	ed.trocar_modo("jogar")
 	var bl := ed.bloqueios()
 	var a := Vector2i(1, 1)

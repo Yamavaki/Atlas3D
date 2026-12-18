@@ -17,6 +17,7 @@ func _initialize() -> void:
 	await process_frame
 	ed.trocar_modo("jogar")
 	var fj: FerramentaJogo = cena.get_node("Jogo")
+	fj.em_outro_nucleo = false  # a foto lê o caminho logo depois do mouse
 	var bl := ed.bloqueios()
 	var c1: Dictionary = ed.dados.construcoes[1]
 	var poli: PackedVector2Array = Construcoes.pegada(c1)[0]

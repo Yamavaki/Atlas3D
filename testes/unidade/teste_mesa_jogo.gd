@@ -278,3 +278,31 @@ func teste_escolher_token_mostra_a_visao_dele() -> void:
 	m.tecla(KEY_P)
 	igual(ed.ver_como, "", "fora do modo Jogar a visão volta ao mestre")
 	_fechar(cena)
+
+
+## A prévia do caminho roda em outro núcleo: o mouse pede, a conta volta depois e o caminho aparece.
+func teste_previa_do_caminho_em_outro_nucleo() -> void:
+	var cena := _abrir_cena()
+	var ed: EditorCena = cena.get_node("Editor")
+	var fj: FerramentaJogo = cena.get_node("Jogo")
+	var m := MouseSimulado.new(arvore.root)
+	ed.mudar_grade(1.0)
+	m.tecla(KEY_R)
+	m.arrastar(Vector3(0, 0, 0), Vector3(6, 0, 4))
+	m.tecla(KEY_T)
+	m.mover(Vector3(0.5, 0, 0.5))
+	m.tecla(KEY_N)
+	verdade(fj.escolhido != "", "token posto e escolhido")
+	verdade(fj.em_outro_nucleo, "a prévia vai para outro núcleo por padrão")
+	m.mover(Vector3(4.5, 0, 2.5))
+	fj._contas_em_outro_nucleo()  # pede a conta (o _process faz isso a cada quadro)
+	verdade(fj._tarefa >= 0, "a conta foi para o WorkerThreadPool")
+	fj._esperar_conta()
+	verdade(fj.caminho.size() >= 2, "o caminho da prévia chegou")
+	igual(fj.caminho[-1] if fj.caminho.size() > 0 else Vector2i(-1, -1), Vector2i(4, 2), "até a casa do mouse")
+	# clicar espera a conta que estiver rodando e anda na hora
+	m.mover(Vector3(5.5, 0, 3.5))
+	fj._contas_em_outro_nucleo()
+	verdade(fj.andar_ate(Vector2i(5, 3), 0.0), "anda com uma conta rodando")
+	igual(fj._tarefa, -1, "a conta terminou antes do clique usar o caminho")
+	_fechar(cena)
