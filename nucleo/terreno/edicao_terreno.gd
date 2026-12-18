@@ -169,19 +169,22 @@ static func apagar_agua(dados: Dictionary, id: String) -> Dictionary:
 
 
 # ------------------------------------------------------------------ camadas
-## Camada nova no topo (material, cor). Máximo Terreno.MAX_CAMADAS.
-static func nova_camada(dados: Dictionary, nome: String, material: String, cor := "#ffffff") -> Dictionary:
+## Camada nova no topo (material; cor "" = a do material). Máximo Terreno.MAX_CAMADAS.
+static func nova_camada(dados: Dictionary, nome: String, material: String, cor := "") -> Dictionary:
 	var t := Terreno.de(dados)
 	if t.camadas.size() >= Terreno.MAX_CAMADAS:
 		return _vazio()
 	var ops: Array = []
 	if typeof(dados.get("terreno")) != TYPE_DICTIONARY:
 		ops.append(Operacoes.muda(dados, [], {"terreno": {"lado_m": t.lado, "camadas": t.camadas.duplicate(true), "blocos": [], "aguas": []}}))
-	ops.append(Operacoes.cria(["terreno", "camadas"], {"id": _novo_id(dados, "cm"), "nome": nome, "material": material, "cor": cor}))
+	var cm := {"id": _novo_id(dados, "cm"), "nome": nome, "material": material}
+	if cor != "":
+		cm["cor"] = cor
+	ops.append(Operacoes.cria(["terreno", "camadas"], cm))
 	return {"ops": ops, "nome": "Camada nova"}
 
 
-## Muda campos da camada (nome, material, cor, cor2, visivel).
+## Muda campos da camada (nome, material, cor, cor2, visivel). cor/cor2 null = volta à cor do material.
 static func mudar_camada(dados: Dictionary, id: String, campos: Dictionary) -> Dictionary:
 	var ops: Array = []
 	if typeof(dados.get("terreno")) != TYPE_DICTIONARY:

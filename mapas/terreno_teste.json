@@ -882,10 +882,10 @@
 			}
 		],
 		"camadas": [
-			{ "id": "cm1", "nome": "Grama", "cor": "#ffffff", "material": "grama" },
-			{ "id": "cm2", "nome": "Terra", "cor": "#ffffff", "material": "terra" },
-			{ "id": "cm3", "nome": "Pedra", "cor": "#ffffff", "material": "pedra" },
-			{ "id": "cm4", "nome": "Areia", "cor": "#ffffff", "material": "areia" }
+			{ "id": "cm1", "nome": "Grama", "material": "grama" },
+			{ "id": "cm2", "nome": "Terra", "material": "terra" },
+			{ "id": "cm3", "nome": "Pedra", "material": "pedra" },
+			{ "id": "cm4", "nome": "Areia", "material": "areia" }
 		],
 		"lado_m": 1
 	},

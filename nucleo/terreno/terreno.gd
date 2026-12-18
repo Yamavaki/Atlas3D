@@ -21,9 +21,9 @@ const BLOCO := 16
 const N := BLOCO * BLOCO
 const MAX_CAMADAS := 7  ## fundo + 6 máscaras (cor do vértice + UV2 na malha)
 const CAMADAS_PADRAO := [
-	{"id": "cm1", "nome": "Grama", "material": "grama", "cor": "#ffffff"},
-	{"id": "cm2", "nome": "Terra", "material": "terra", "cor": "#ffffff"},
-	{"id": "cm3", "nome": "Pedra", "material": "pedra", "cor": "#ffffff"},
+	{"id": "cm1", "nome": "Grama", "material": "grama"},
+	{"id": "cm2", "nome": "Terra", "material": "terra"},
+	{"id": "cm3", "nome": "Pedra", "material": "pedra"},
 ]
 const MAX_CM := 32000  ## ±320 m
 

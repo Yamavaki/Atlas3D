@@ -146,10 +146,18 @@ static func agua(t: Terreno) -> ArrayMesh:
 	return malha
 
 
-## [cor, cor2] da camada (a "cor" da camada tinge a do material; "cor2" troca a segunda cor).
+## [cor, cor2] da camada: as que o mestre escolheu (campos "cor" e "cor2"), senão as do material.
+## Só "cor" escolhida: a segunda acompanha (a do material com o mesmo desvio de tom e brilho).
 static func cores_da_camada(cm: Dictionary) -> Array:
 	var par: Array = CORES.get(String(cm.get("material", "grama")), CORES.grama)
-	var tinta := Color.from_string(String(cm.get("cor", "#ffffff")), Color.WHITE)
-	var c1 := Color.from_string(par[0], Color.WHITE) * tinta
-	var c2 := Color.from_string(String(cm.cor2), Color.WHITE) if cm.has("cor2") else Color.from_string(par[1], Color.WHITE) * tinta
+	var b1 := Color.from_string(par[0], Color.WHITE)
+	var b2 := Color.from_string(par[1], Color.WHITE)
+	var c1 := b1
+	var c2 := b2
+	if cm.get("cor") is String and String(cm.cor) != "":
+		c1 = Color.from_string(String(cm.cor), b1)
+		# a segunda segue a primeira: mesma diferença que o material tem entre as duas
+		c2 = Color.from_hsv(fposmod(c1.h + (b2.h - b1.h), 1.0), clampf(c1.s + (b2.s - b1.s), 0.0, 1.0), clampf(c1.v + (b2.v - b1.v), 0.0, 1.0))
+	if cm.get("cor2") is String and String(cm.cor2) != "":
+		c2 = Color.from_string(String(cm.cor2), b2)
 	return [c1, c2]

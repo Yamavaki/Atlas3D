@@ -116,9 +116,30 @@ func _roda(lote: Dictionary, sentido: int) -> bool:
 	return true
 
 
+## junta que começa com isto: os lotes se somam num passo só enquanto a junta for a mesma, sem prazo e com
+## alvos diferentes (pincelada no terreno: cada toque mexe em blocos diferentes). Quem pinta troca a junta
+## a cada pincelada nova.
+const ACUMULA := "acumula:"
+
+
 func _guarda(lote: Dictionary) -> void:
 	var u: Dictionary = _feitos[-1] if not _feitos.is_empty() else {}
-	if lote.junta != "" and not u.is_empty() and u.junta == lote.junta and lote.t - int(u.t) < janela_junta_ms and _mesmos_alvos(u.ops, lote.ops):
+	if String(lote.junta).begins_with(ACUMULA) and not u.is_empty() and u.junta == lote.junta:
+		# pincelada: cada toque soma ao mesmo passo (o alvo que já estava fica com o "para" novo; o resto entra)
+		var por_alvo := {}
+		for i in u.ops.size():
+			if u.ops[i].get("op") == "muda":
+				por_alvo[str(u.ops[i].get("alvo"))] = i
+		for o in lote.ops:
+			var k := str(o.get("alvo"))
+			if o.get("op") == "muda" and por_alvo.has(k) and (u.ops[por_alvo[k]].get("para", {}) as Dictionary).keys() == (o.get("para", {}) as Dictionary).keys():
+				u.ops[por_alvo[k]]["para"] = o["para"]
+			else:
+				u.ops.append(o)
+				if o.get("op") == "muda":
+					por_alvo[k] = u.ops.size() - 1
+		u.t = lote.t
+	elif lote.junta != "" and not u.is_empty() and u.junta == lote.junta and lote.t - int(u.t) < janela_junta_ms and _mesmos_alvos(u.ops, lote.ops):
 		for i in u.ops.size():
 			u.ops[i]["para"] = lote.ops[i]["para"]
 		u.t = lote.t

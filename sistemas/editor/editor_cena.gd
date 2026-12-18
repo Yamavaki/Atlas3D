@@ -20,7 +20,8 @@ const MODOS := [
 	["parede", "Parede (P)", KEY_P], ["sala", "Sala (R)", KEY_R], ["mover", "Mover (V)", KEY_V],
 	["apagar", "Apagar (X)", KEY_X], ["porta", "Porta (O)", KEY_O], ["janela", "Janela (J)", KEY_J],
 	["vao", "Vão (B)", KEY_B], ["pilar", "Pilar (I)", KEY_I], ["vazio", "Sem piso (K)", KEY_K],
-	["escada", "Escada (H)", KEY_H], ["telhado", "Telhado (Y)", KEY_Y], ["jogar", "Jogar (T)", KEY_T],
+	["escada", "Escada (H)", KEY_H], ["telhado", "Telhado (Y)", KEY_Y], ["terreno", "Terreno (F2)", KEY_F2],
+	["jogar", "Jogar (T)", KEY_T],
 ]
 
 @export var construtor: ConstrutorMapa
@@ -358,7 +359,7 @@ func ir_para_casa(id_c: String) -> bool:
 ## Clique (fora do painel) nos modos de construção, menos Parede e Sala (essas acham a casa pelo desenho):
 ## a casa debaixo do mouse vira a ativa antes da ferramenta agir.
 func _trocar_casa_pelo_clique(tela: Vector2) -> void:
-	if modo in ["jogar", "parede", "sala"] or historico == null:
+	if modo in ["jogar", "parede", "sala", "terreno"] or historico == null:
 		return
 	if get_viewport().gui_get_hovered_control() != null:
 		return

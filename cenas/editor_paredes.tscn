@@ -14,6 +14,8 @@
 [ext_resource type="Script" path="res://sistemas/editor/ferramenta_andar.gd" id="12_andar"]
 [ext_resource type="Script" path="res://sistemas/editor/guia_andar.gd" id="13_guia"]
 [ext_resource type="Script" path="res://sistemas/editor/ferramenta_telhado.gd" id="14_telhado"]
+[ext_resource type="Script" path="res://sistemas/editor/ferramenta_terreno.gd" id="15_terreno"]
+[ext_resource type="Script" path="res://sistemas/editor/painel_terreno.gd" id="16_painel_terreno"]
 
 [sub_resource type="Environment" id="Environment_editor"]
 background_mode = 1
@@ -74,6 +76,11 @@ script = ExtResource("14_telhado")
 editor = NodePath("../Editor")
 camera = NodePath("../Camera")
 
+[node name="Terreno" type="Node3D" parent="." node_paths=PackedStringArray("editor", "camera")]
+script = ExtResource("15_terreno")
+editor = NodePath("../Editor")
+camera = NodePath("../Camera")
+
 [node name="GuiaAndar" type="MeshInstance3D" parent="." node_paths=PackedStringArray("editor")]
 script = ExtResource("13_guia")
 editor = NodePath("../Editor")
@@ -100,3 +107,8 @@ ferramenta = NodePath("../Ferramenta")
 aberturas = NodePath("../Aberturas")
 ferr_andar = NodePath("../Andar")
 ferr_telhado = NodePath("../Telhado")
+
+[node name="PainelTerreno" type="CanvasLayer" parent="." node_paths=PackedStringArray("editor", "ferramenta")]
+script = ExtResource("16_painel_terreno")
+editor = NodePath("../Editor")
+ferramenta = NodePath("../Terreno")
