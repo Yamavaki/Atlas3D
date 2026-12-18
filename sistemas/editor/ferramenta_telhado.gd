@@ -8,6 +8,8 @@ extends FerramentaBase
 ##   do meio, com outro andar subindo ao lado). Encaixa na grade (Alt solta).
 ##   D: o cômodo do mouse vira pátio descoberto (ou volta a ser coberto); com telhado automático, ele é refeito.
 ##   Delete: tira a chaminé ou o furo debaixo do mouse, senão a ala escolhida. Esc: solta.
+##   Arraste uma chaminé, um furo, uma água-furtada ou um lanternim: muda de lugar (a água-furtada corre ao
+##   longo da parede, o lanternim ao longo da cumeeira). Com um detalhe armado, a prévia segue o mouse.
 ##   Painel (Detalhes): + Água-furtada (depois clique num lado da ala escolhida), + Lanternim (na ala
 ##   escolhida), + Chaminé (depois clique no telhado), material Telha ou Vidro.
 ## Entrada: mouse e teclas. Saída: pedidos de EdicaoTelhado aplicados pelo EditorCena.
@@ -21,6 +23,7 @@ var _p = null  # ponto do mouse no chão do andar (espaço da construção) ou n
 var _arrasto := false
 var _de := Vector2.ZERO
 var _livre := false
+var _movendo := {}  # arrasto de detalhe: {tipo: chamine|furo|ala, telhado, id, y (altura do plano), de, agora}
 
 
 func modos() -> Array:
@@ -33,6 +36,7 @@ func cancelar() -> void:
 	_sob = {}
 	_lado = -1
 	_arrasto = false
+	_movendo = {}
 
 
 func dica() -> String:
@@ -42,6 +46,8 @@ func dica() -> String:
 		return "Clique no telhado onde vai o furo (1 m) · Esc cancela"
 	if armado == "agua_furtada":
 		return "Clique num lado (água) da ala escolhida para a água-furtada · Esc cancela"
+	if not _movendo.is_empty():
+		return "Solte para pôr no lugar novo · Esc cancela"
 	if _arrasto:
 		return "Solte para criar a ala (retângulo) · Esc cancela"
 	if not selecionado.is_empty():
@@ -203,6 +209,10 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func _ao_mover() -> void:
+	if not _movendo.is_empty():
+		var q = _no_plano(mouse_tela, float(_movendo.y))
+		if q != null:
+			_movendo.agora = q
 	_p = _ponto_local(mouse_tela)
 	_sob = ala_na_tela(mouse_tela)
 	_lado = -1
@@ -233,6 +243,8 @@ func _ao_apertar() -> void:
 			armado = ""
 	elif _lado >= 0:
 		alternar_oitao(_lado)
+	elif _pegar_detalhe():
+		pass  # arrastando: solta em _ao_soltar (sem sair do lugar, vale como clique)
 	elif not _sob.is_empty():
 		selecionado = {} if (not selecionado.is_empty() and selecionado.ala == _sob.ala) else {"telhado": _sob.telhado, "ala": _sob.ala}
 	elif _p != null:
@@ -242,6 +254,10 @@ func _ao_apertar() -> void:
 
 
 func _ao_soltar() -> void:
+	if not _movendo.is_empty():
+		_soltar_detalhe()
+		_ao_mover()
+		return
 	if not _arrasto:
 		return
 	_arrasto = false
@@ -288,6 +304,102 @@ func ala_na_tela(tela: Vector2) -> Dictionary:
 	return achou
 
 
+# ------------------------------------------------------------------ mover detalhes
+## Começa a arrastar a chaminé, o furo ou o detalhe de ala (com saia) debaixo do mouse. false se não há.
+func _pegar_detalhe() -> bool:
+	if _sob.is_empty() and furo_na_tela(mouse_tela).is_empty():
+		return false
+	var c := _construcao()
+	var ponto: Vector2 = _sob.ponto if not _sob.is_empty() else Vector2.ZERO
+	var y := NAN
+	if not _sob.is_empty():
+		for t in c.get("telhados", []):
+			if String(t.get("id", "")) == String(_sob.telhado):
+				y = Telhado.altura_em(Telhado.pecas(t, 4), ponto)
+	var ch := EdicaoTelhado.chamine_em(c, ponto) if not _sob.is_empty() else {}
+	var fu := furo_na_tela(mouse_tela)
+	if not ch.is_empty():
+		_movendo = {"tipo": "chamine", "telhado": ch.telhado, "id": ch.chamine}
+	elif not fu.is_empty():
+		_movendo = {"tipo": "furo", "telhado": fu.telhado, "id": fu.furo}
+		var F := _furo_contorno(String(fu.telhado), String(fu.furo))
+		var t := _telhado(String(fu.telhado))
+		y = Telhado.altura_em(Telhado.visiveis(Telhado.alas_de(t, 4)), Vetor2D.caixa(F).get_center())
+	elif not _sob.is_empty() and float(_ala_da_receita(String(_sob.telhado), String(_sob.ala)).get("saia_m", 0.0)) > 0.01:
+		_movendo = {"tipo": "ala", "telhado": _sob.telhado, "id": _sob.ala}
+	else:
+		return false
+	if is_nan(y):
+		_movendo = {}
+		return false
+	_movendo.y = y
+	_movendo.de = _no_plano(mouse_tela, y) if _no_plano(mouse_tela, y) != null else ponto
+	_movendo.agora = _movendo.de
+	return true
+
+
+func _soltar_detalhe() -> void:
+	var m := _movendo
+	_movendo = {}
+	var delta: Vector2 = m.agora - m.de
+	if delta.length() < 0.05:
+		if m.tipo == "ala":  # não saiu do lugar: é um clique (escolhe a ala)
+			selecionado = {} if (not selecionado.is_empty() and selecionado.ala == m.id) else {"telhado": m.telhado, "ala": m.id}
+		return
+	match String(m.tipo):
+		"chamine":
+			var ch: Dictionary = _detalhe(String(m.telhado), "chamines", String(m.id))
+			var p0 := Vector2(float(ch.p[0]), float(ch.p[1]))
+			editor.aplicar(EdicaoTelhado.mover_chamine(editor.dados, editor.andar, String(m.telhado), String(m.id), p0 + delta))
+		"furo":
+			editor.aplicar(EdicaoTelhado.mover_furo(editor.dados, editor.andar, String(m.telhado), String(m.id), delta))
+		"ala":
+			editor.aplicar(EdicaoTelhado.mover_ala(editor.dados, editor.andar, String(m.telhado), String(m.id), delta))
+			selecionado = {"telhado": m.telhado, "ala": m.id}
+
+
+## Ponto (planta da construção) onde o raio do mouse corta a altura y (espaço da construção), ou null.
+func _no_plano(tela: Vector2, y: float) -> Variant:
+	var cam := get_viewport().get_camera_3d()
+	var c := _construcao()
+	if cam == null or c.is_empty():
+		return null
+	var pos: Array = c.get("pos", [0, 0, 0])
+	var xc := Transform3D(Basis(Vector3.UP, deg_to_rad(float(c.get("giro", 0)))), Vector3(float(pos[0]), float(pos[1]), float(pos[2])))
+	var inv := xc.affine_inverse()
+	var o := inv * cam.project_ray_origin(tela)
+	var d := inv.basis * cam.project_ray_normal(tela)
+	if absf(d.y) < 1e-6:
+		return null
+	var tt := (y - o.y) / d.y
+	if tt <= 0.0:
+		return null
+	return Vector2(o.x + d.x * tt, o.z + d.z * tt)
+
+
+func _telhado(id_telhado: String) -> Dictionary:
+	for t in _construcao().get("telhados", []):
+		if String(t.get("id", "")) == id_telhado:
+			return t
+	return {}
+
+
+func _detalhe(id_telhado: String, lista: String, id: String) -> Dictionary:
+	for x in _telhado(id_telhado).get(lista, []):
+		if String(x.get("id", "")) == id:
+			return x
+	return {}
+
+
+func _ala_da_receita(id_telhado: String, id_ala: String) -> Dictionary:
+	return _detalhe(id_telhado, "alas", id_ala)
+
+
+func _furo_contorno(id_telhado: String, id_furo: String) -> PackedVector2Array:
+	var um := Telhado.furos_de({"furos": [_detalhe(id_telhado, "furos", id_furo)]})
+	return um[0] if not um.is_empty() else PackedVector2Array()
+
+
 # ------------------------------------------------------------------ prévia (no espaço da construção, na altura de cada ala)
 func _refazer_previa() -> void:
 	if not _comecar_previa():
@@ -305,6 +417,7 @@ func _refazer_previa() -> void:
 			if _lado >= 0:
 				_lado_ala(A.P, _lado, A.base - cota, CORES.ok)
 				medida = "oitão" if _lado in A.oitoes else "água"
+	_previa_detalhes(cota)
 	if _arrasto and _p != null:
 		var a := _de
 		var b := _encaixa(_p)
@@ -334,3 +447,126 @@ func _linha3(a: Vector2, b: Vector2, y: float, cor: Color) -> void:
 	_linhas.surface_add_vertex(Vector3(a.x, y + 0.02, a.y))
 	_linhas.surface_set_color(cor)
 	_linhas.surface_add_vertex(Vector3(b.x, y + 0.02, b.y))
+
+
+# ------------------------------------------------------------------ prévia dos detalhes (onde vai cair)
+func _previa_detalhes(cota: float) -> void:
+	var cor := CORES.ok
+	if not _movendo.is_empty():
+		var delta: Vector2 = _movendo.agora - _movendo.de
+		match String(_movendo.tipo):
+			"chamine":
+				var ch := _detalhe(String(_movendo.telhado), "chamines", String(_movendo.id))
+				if not ch.is_empty():
+					_caixa_chamine(String(_movendo.telhado), Vector2(float(ch.p[0]), float(ch.p[1])) + delta, float(ch.get("tam_m", 0.8)), float(ch.get("altura_m", 1.2)), cota, cor)
+			"furo":
+				var F := _furo_contorno(String(_movendo.telhado), String(_movendo.id))
+				var G := PackedVector2Array()
+				for q in F:
+					G.append(q + delta)
+				_contorno_no_telhado(String(_movendo.telhado), G, cota, cor)
+			"ala":
+				var a := _ala_da_receita(String(_movendo.telhado), String(_movendo.id))
+				var trilho := EdicaoTelhado.trilho_da_ala(a)
+				if trilho != Vector2.ZERO:
+					delta = trilho * delta.dot(trilho)
+				_arame_ala(a, delta, cota, cor)
+		return
+	if armado == "" or _sob.is_empty():
+		return
+	match armado:
+		"chamine":
+			_caixa_chamine(String(_sob.telhado), _sob.ponto, 0.8, 1.2, cota, cor)
+		"furo":
+			var r := 0.5
+			var p: Vector2 = _sob.ponto
+			_contorno_no_telhado(String(_sob.telhado), PackedVector2Array([p + Vector2(-r, -r), p + Vector2(r, -r), p + Vector2(r, r), p + Vector2(-r, r)]), cota, cor)
+		"agua_furtada":
+			if _lado >= 0 and not selecionado.is_empty():
+				var P: PackedVector2Array = _sob.contorno
+				var a := P[_lado]
+				var b := P[(_lado + 1) % P.size()]
+				var t := clampf((_sob.ponto - a).dot(b - a) / maxf(a.distance_squared_to(b), 1e-6), 0.0, 1.0)
+				var r := EdicaoTelhado.agua_furtada(editor.dados, editor.andar, String(selecionado.telhado), String(selecionado.ala), _lado, t)
+				for op in r.get("ops", []):
+					if op.get("item") is Dictionary and (op.item as Dictionary).has("contorno"):
+						_arame_ala(op.item, Vector2.ZERO, cota, cor)
+
+
+## Caixa de arame da chaminé: do telhado (no centro) até o topo.
+func _caixa_chamine(id_telhado: String, p: Vector2, tam: float, alt: float, cota: float, cor: Color) -> void:
+	var h := Telhado.altura_em(Telhado.pecas(_telhado(id_telhado), 4), p)
+	if is_nan(h):
+		return
+	var r := tam * 0.5
+	var Q := PackedVector2Array([p + Vector2(-r, -r), p + Vector2(r, -r), p + Vector2(r, r), p + Vector2(-r, r)])
+	for i in 4:
+		_linha3(Q[i], Q[(i + 1) % 4], h - cota, cor)
+		_linha3(Q[i], Q[(i + 1) % 4], h + alt - cota, cor)
+		_vertical(Q[i], h - cota, h + alt - cota, cor)
+
+
+## Contorno em cima do telhado (cada lado em pedacinhos, na altura do telhado inteiro).
+func _contorno_no_telhado(id_telhado: String, P: PackedVector2Array, cota: float, cor: Color) -> void:
+	var vis := Telhado.visiveis(Telhado.alas_de(_telhado(id_telhado), 4))
+	for i in P.size():
+		var a := P[i]
+		var b := P[(i + 1) % P.size()]
+		var n := maxi(1, ceili(a.distance_to(b) / 0.25))
+		for k in n:
+			var p := a.lerp(b, float(k) / n)
+			var q := a.lerp(b, float(k + 1) / n)
+			var hp := Telhado.altura_em(vis, p)
+			var hq := Telhado.altura_em(vis, q)
+			if is_nan(hp) or is_nan(hq):
+				continue
+			_seg(p, hp + 0.05 - cota, q, hq + 0.05 - cota, cor)
+
+
+## Arame da ala (água-furtada, lanternim): contorno na base, as quinas descendo pela saia e a cumeeira.
+func _arame_ala(a: Dictionary, delta: Vector2, cota: float, cor: Color) -> void:
+	var A := Telhado._ala(a, 1, "")
+	if A == null:
+		return
+	var P := PackedVector2Array()
+	for q in A.P:
+		P.append(q + delta)
+	var base := A.base - cota
+	var saia := float(a.get("saia_m", 0.0))
+	for i in P.size():
+		_linha3(P[i], P[(i + 1) % P.size()], base, cor)
+		if saia > 0.01:
+			_vertical(P[i], base - saia, base, cor)
+	# cumeeira: o ponto mais alto de cada peça da ala
+	var topo := -INF
+	var pontos: Array[Vector2] = []
+	for pc: Dictionary in A.pecas:
+		for q: Vector2 in pc.poli:
+			var y := Telhado.altura_plano(pc.plano, q)
+			if y > topo + 0.01:
+				topo = y
+				pontos = [q]
+			elif absf(y - topo) <= 0.01:
+				pontos.append(q)
+	if pontos.size() >= 2:
+		var ini: Vector2 = pontos[0]
+		var fim: Vector2 = pontos[0]
+		for q in pontos:
+			if q.distance_to(pontos[0]) > fim.distance_to(pontos[0]):
+				fim = q
+		_linha3(ini + delta, fim + delta, topo - cota, cor)
+		_vertical(ini + delta, base, topo - cota, cor)
+		_vertical(fim + delta, base, topo - cota, cor)
+
+
+func _vertical(p: Vector2, y0: float, y1: float, cor: Color) -> void:
+	_seg(p, y0, p, y1, cor)
+
+
+## Linha de (a, ya) até (b, yb), alturas relativas ao andar ativo (a altura da prévia).
+func _seg(a: Vector2, ya: float, b: Vector2, yb: float, cor: Color) -> void:
+	_tem_linha = true
+	_linhas.surface_set_color(cor)
+	_linhas.surface_add_vertex(Vector3(a.x, ya + 0.02, a.y))
+	_linhas.surface_set_color(cor)
+	_linhas.surface_add_vertex(Vector3(b.x, yb + 0.02, b.y))

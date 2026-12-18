@@ -671,3 +671,77 @@ func teste_lanternim_no_encontro_de_duas_alas() -> void:
 		var t: Dictionary = Receita.resolver(k.dados, k.cam.slice(0, 2)).telhados[0]
 		_pe_colado(t, "lanternim em %s: pé da saia colado no telhado" % a.id)
 		k.h.desfazer()
+
+
+## Prévia do detalhe armado e arrastar chaminé, furo e água-furtada para outro lugar (com desfazer).
+func teste_previa_e_mover_detalhes_pelo_mouse() -> void:
+	const ARQ := "user://teste_mover_detalhes.json"
+	if FileAccess.file_exists(ARQ):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(ARQ))
+	var cena: Node = load("res://cenas/editor_paredes.tscn").instantiate()
+	var ed: EditorCena = cena.get_node("Editor")
+	ed.arquivo = ARQ
+	arvore.root.add_child(cena)
+	ed.abrir()
+	var cam: CameraMesa = cena.get_node("Camera")
+	cam.centralizar(Vector3(6, 3, 4))
+	cam.giro = 0.0
+	cam.inclinacao = 70.0
+	cam.distancia = 22.0
+	cam._atualizar(1.0)
+	var m := MouseSimulado.new(arvore.root)
+	ed.mudar_grade(1.0)
+	m.tecla(KEY_R)
+	m.arrastar(Vector3(0, 0, 0), Vector3(12, 0, 8))
+	ed.aplicar(EdicaoTelhado.automatico(ed.dados, ed.andar))
+	m.tecla(KEY_Y)
+	var ft: FerramentaTelhado = cena.get_node("Telhado")
+	var tel := func() -> Dictionary: return Receita.resolver(ed.dados, ed.andar.slice(0, 2)).telhados[0]
+	var alt := func(p: Vector2) -> float: return Telhado.altura_em(Telhado.pecas(tel.call(), 4), p)
+	# chaminé: armada, a prévia aparece onde o mouse está; o clique põe
+	ft.armado = "chamine"
+	m.mover(Vector3(3, alt.call(Vector2(3, 2)), 2))
+	verdade(ft._tem_linha, "prévia da chaminé no mouse")
+	m.clicar(Vector3(3, alt.call(Vector2(3, 2)), 2))
+	igual(tel.call().get("chamines", []).size(), 1, "chaminé posta")
+	# arrastar a chaminé para x = 8
+	var y_ch: float = alt.call(Vector2(3, 2))
+	m.botao(Vector3(3, y_ch, 2), true)
+	m.mover(Vector3(8, y_ch, 2))
+	verdade(not ft._movendo.is_empty(), "arrastando a chaminé")
+	m.botao(Vector3(8, y_ch, 2), false)
+	var ch: Dictionary = tel.call().chamines[0]
+	perto(float(ch.p[0]), 8.0, 0.05, "chaminé foi para x = 8")
+	perto(float(ch.p[1]), 2.0, 0.05)
+	m.tecla(KEY_Z, true)
+	perto(float(tel.call().chamines[0].p[0]), 3.0, 0.05, "Ctrl+Z volta a chaminé")
+	# furo: arrastar
+	ed.aplicar(EdicaoTelhado.furo(ed.dados, ed.andar, String(tel.call().id), Vector2(9, 6), 1.0))
+	var y_f: float = alt.call(Vector2(9.6, 6))
+	m.botao(Vector3(9, y_f, 6), true)
+	m.mover(Vector3(7, y_f, 6))
+	m.botao(Vector3(7, y_f, 6), false)
+	var F: PackedVector2Array = Telhado.furos_de(tel.call())[0]
+	perto(Vetor2D.caixa(F).get_center().x, 7.0, 0.1, "furo arrastado")
+	# água-furtada: corre só ao longo da parede (z não muda)
+	var c0: Dictionary = tel.call()
+	var A := Telhado._ala(c0.alas[0], 1, "")
+	var lado := EdicaoTelhado.lado_perto(A.P, Vector2(4, 8), 0.5)
+	ed.aplicar(EdicaoTelhado.agua_furtada(ed.dados, ed.andar, String(c0.id), String(c0.alas[0].id), lado, 0.3))
+	var af: Dictionary = tel.call().alas[-1]
+	var cont0: Array = af.contorno.duplicate(true)
+	var meio0 := Vector2.ZERO
+	for q in cont0:
+		meio0 += Vector2(float(q[0]), float(q[1])) / cont0.size()
+	var y_af: float = alt.call(meio0)
+	m.botao(Vector3(meio0.x, y_af, meio0.y), true)
+	m.mover(Vector3(meio0.x + 3, y_af, meio0.y - 1.5))
+	verdade(ft._movendo.get("tipo", "") == "ala", "arrastando a água-furtada")
+	m.botao(Vector3(meio0.x + 3, y_af, meio0.y - 1.5), false)
+	var cont1: Array = tel.call().alas[-1].contorno
+	var meio1 := Vector2.ZERO
+	for q in cont1:
+		meio1 += Vector2(float(q[0]), float(q[1])) / cont1.size()
+	perto(meio1.x - meio0.x, 3.0, 0.1, "andou 3 m ao longo da parede")
+	perto(meio1.y - meio0.y, 0.0, 1e-3, "não saiu da parede")
+	cena.queue_free()

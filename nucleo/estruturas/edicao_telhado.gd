@@ -310,6 +310,59 @@ static func apagar_furo(dados: Dictionary, cam: Array, id_telhado: String, id_fu
 	return {"ops": [op] if not op.is_empty() else [], "nome": "Tirar furo do telhado"}
 
 
+# ------------------------------------------------------------------ mover detalhes
+## Leva a chaminé para p (planta da construção).
+static func mover_chamine(dados: Dictionary, cam: Array, id_telhado: String, id_chamine: String, p: Vector2) -> Dictionary:
+	var op := Operacoes.muda(dados, cam.slice(0, 2) + ["telhados", id_telhado, "chamines", id_chamine], {"p": [snappedf(p.x, 0.01), snappedf(p.y, 0.01)]})
+	return {"ops": [op] if not op.is_empty() else [], "nome": "Mover chaminé"}
+
+
+## Arrasta o furo por delta (planta da construção).
+static func mover_furo(dados: Dictionary, cam: Array, id_telhado: String, id_furo: String, delta: Vector2) -> Dictionary:
+	var f = Receita.resolver(dados, cam.slice(0, 2) + ["telhados", id_telhado, "furos", id_furo])
+	if typeof(f) != TYPE_DICTIONARY:
+		return _vazio()
+	var cont: Array = f.get("contorno", []).map(func(q: Array) -> Array: return [snappedf(float(q[0]) + delta.x, 0.01), snappedf(float(q[1]) + delta.y, 0.01)])
+	var op := Operacoes.muda(dados, cam.slice(0, 2) + ["telhados", id_telhado, "furos", id_furo], {"contorno": cont})
+	return {"ops": [op] if not op.is_empty() else [], "nome": "Mover furo"}
+
+
+## Direção em que um detalhe de ala (água-furtada, lanternim) anda: a água-furtada corre ao longo da
+## parede (o lado da janela, senão o oitão mais comprido); o lanternim ao longo da cumeeira (lado mais
+## comprido). Vector2.ZERO = anda livre (ala comum).
+static func trilho_da_ala(a: Dictionary) -> Vector2:
+	var A := Telhado._ala(a, 1, "")
+	if A == null or float(a.get("saia_m", 0.0)) <= 0.01:
+		return Vector2.ZERO
+	var j: Dictionary = a.get("janela", {})
+	var i := -1
+	if not j.is_empty():
+		i = int(j.get("lado", -1))  # água-furtada: ao longo da frente (a parede)
+	elif String(a.get("saia_material", "")) != "vidro" and not A.oitoes.is_empty():
+		i = A.oitoes[0]  # água-furtada antiga sem janela: frente e fundo são os oitões
+	if i < 0 or i >= A.P.size():
+		i = Telhado._lado_maior(A.P)  # lanternim: ao longo da cumeeira
+	return (A.P[(i + 1) % A.P.size()] - A.P[i]).normalized()
+
+
+## Arrasta a ala por delta (planta da construção). Detalhe (água-furtada, lanternim) anda só no trilho dele.
+static func mover_ala(dados: Dictionary, cam: Array, id_telhado: String, id_ala: String, delta: Vector2) -> Dictionary:
+	var cc := cam.slice(0, 2)
+	var a = Receita.resolver(dados, cc + ["telhados", id_telhado, "alas", id_ala])
+	if typeof(a) != TYPE_DICTIONARY:
+		return _vazio()
+	var trilho := trilho_da_ala(a)
+	if trilho != Vector2.ZERO:
+		delta = trilho * delta.dot(trilho)
+	if delta.length() < 0.005:
+		return _vazio()
+	var cont: Array = a.get("contorno", []).map(func(q: Array) -> Array: return [snappedf(float(q[0]) + delta.x, 0.001), snappedf(float(q[1]) + delta.y, 0.001)])
+	var r := mudar_ala_a_mao(dados, cam, id_telhado, id_ala, {"contorno": cont})
+	r.nome = "Mover " + ("água-furtada" if a.has("janela") else ("lanternim" if String(a.get("saia_material", "")) == "vidro" else "ala"))
+	r.erase("junta")
+	return r
+
+
 ## O furo no ponto p (planta da construção): {telhado, furo} ou {}.
 static func furo_em(c: Dictionary, p: Vector2) -> Dictionary:
 	for t in c.get("telhados", []):
