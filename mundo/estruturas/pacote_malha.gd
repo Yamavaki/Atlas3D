@@ -25,7 +25,8 @@ func _init(pedaco_m: float) -> void:
 func chave(p: Vector2) -> Vector2i:
 	return Vector2i(floori(p.x / pedaco), floori(p.y / pedaco))
 
-func st(ch: Vector2i, mat: String) -> SurfaceTool:
+## O SurfaceTool do pedaço ch para o material mat (criado na primeira vez).
+func superficie(ch: Vector2i, mat: String) -> SurfaceTool:
 	if not _sts.has(ch):
 		_sts[ch] = {}
 	var por_mat: Dictionary = _sts[ch]
@@ -76,12 +77,12 @@ static func parede(st: SurfaceTool, a: Vector2, b: Vector2, y0: float, y1: float
 
 ## Polígono horizontal na altura y, virado para cima ou para baixo.
 static func tampa(st: SurfaceTool, P: PackedVector2Array, y: float, para_cima: bool) -> void:
-	var tri := Geometry2D.triangulate_polygon(P)
+	var ids := Geometry2D.triangulate_polygon(P)
 	var n := Vector3.UP if para_cima else Vector3.DOWN
-	for i in range(0, tri.size(), 3):
-		var a := P[tri[i]]
-		var b := P[tri[i + 1]]
-		var c := P[tri[i + 2]]
+	for i in range(0, ids.size(), 3):
+		var a := P[ids[i]]
+		var b := P[ids[i + 1]]
+		var c := P[ids[i + 2]]
 		tri(st, Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3(c.x, y, c.y), n, a, b, c)
 
 
@@ -187,11 +188,11 @@ static func caixa_em_pe(st: SurfaceTool, P: PackedVector2Array, y0: float, y1: f
 		var L := a.distance_to(b)
 		tri(st, Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), nf, Vector2(0, h), Vector2(L, h), Vector2(L, 0))
 		tri(st, Vector3(a.x, y0, a.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y), nf, Vector2(0, h), Vector2(L, 0), Vector2(0, 0))
-	var tri := Geometry2D.triangulate_polygon(P)
-	for i in range(0, tri.size(), 3):
-		var q0 := P[tri[i]]
-		var q1 := P[tri[i + 1]]
-		var q2 := P[tri[i + 2]]
+	var ids := Geometry2D.triangulate_polygon(P)
+	for i in range(0, ids.size(), 3):
+		var q0 := P[ids[i]]
+		var q1 := P[ids[i + 1]]
+		var q2 := P[ids[i + 2]]
 		tri(st, Vector3(q0.x, y1, q0.y), Vector3(q1.x, y1, q1.y), Vector3(q2.x, y1, q2.y), Vector3.UP, q0, q1, q2)
 
 

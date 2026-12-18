@@ -142,3 +142,22 @@ func teste_atalhos_com_campo_em_foco_e_espessura_depois() -> void:
 	m.tecla(KEY_Z, true)
 	perto(fe.espessura_selecionada(), 0.2, 1e-6, "ajustes seguidos da espessura desfazem num passo só")
 	cena.free()
+
+
+func teste_salvar_como_e_abrir_outro_mapa() -> void:
+	var cena := _abrir_cena()
+	var ed: EditorCena = cena.get_node("Editor")
+	var outro := "user://teste_salvar_como.json"
+	if FileAccess.file_exists(outro):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(outro))
+	ed.aplicar(EdicaoParedes.sala(ed.dados, ed.andar, Vector2(0, 0), Vector2(4, 3)))
+	ed.gravar_como("user://teste_salvar_como")
+	verdade(FileAccess.file_exists(outro), "salvar como grava no arquivo novo (.json no fim)")
+	igual(ed.arquivo, outro, "o editor continua no arquivo novo")
+	verdade(not ed.sujo, "gravado")
+	ed.abrir_arquivo("res://mapas/casa_teste.json")
+	igual(ed.arquivo, "res://mapas/casa_teste.json", "abrir troca o arquivo")
+	verdade(ed.dados.get("construcoes", []).size() > 0, "casa de teste aberta")
+	ed.abrir_arquivo(outro)
+	igual(_comodos(ed), 1, "o mapa salvo volta com a sala")
+	cena.queue_free()

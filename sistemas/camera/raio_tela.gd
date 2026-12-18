@@ -24,4 +24,6 @@ static func no_plano(cam: Camera3D, tela: Vector2, y: float, xf := Transform3D.I
 ## O mesmo, só x e z (planta). null se não corta.
 static func no_plano_2d(cam: Camera3D, tela: Vector2, y: float, xf := Transform3D.IDENTITY) -> Variant:
 	var p = no_plano(cam, tela, y, xf)
-	return null if p == null else Vector2(p.x, p.z)
+	if p == null:
+		return null
+	return Vector2(p.x, p.z)

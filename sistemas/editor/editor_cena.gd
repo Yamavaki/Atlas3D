@@ -6,6 +6,8 @@ extends Node
 ## Também guarda o modo (qual ferramenta age) e o estado da partida (portas abertas, tokens),
 ## que fica fora da receita e fora do histórico: abrir porta e andar com token não é editar o mapa.
 
+## Ctrl+O e Ctrl+Shift+S: o painel mostra a janela de escolher arquivo ("abrir" ou "gravar_como").
+signal pedir_arquivo(modo: String)
 signal mudou  ## a receita mudou (o painel e a grade se atualizam)
 signal gravado(caminho: String)
 signal modo_mudou(modo: String)
@@ -107,6 +109,18 @@ func abrir() -> void:
 	mudou.emit()
 	if sala and sala.papel == "mestre":
 		_mandar_tudo(0)
+
+
+## Abre outro mapa: ele passa a ser o arquivo da cena (Ctrl+S grava nele).
+func abrir_arquivo(caminho: String) -> void:
+	arquivo = caminho
+	abrir()
+
+
+## Grava com outro nome e continua editando o arquivo novo.
+func gravar_como(caminho: String) -> void:
+	arquivo = caminho if caminho.ends_with(".json") else caminho + ".json"
+	gravar()
 
 
 func _comecar(d: Dictionary) -> void:
@@ -644,9 +658,12 @@ func _input(e: InputEvent) -> void:
 		KEY_Y:
 			refazer()
 		KEY_S:
-			gravar()
+			if k.shift_pressed:
+				pedir_arquivo.emit("gravar_como")
+			else:
+				gravar()
 		KEY_O:
-			abrir()
+			pedir_arquivo.emit("abrir")
 		_:
 			return
 	get_viewport().set_input_as_handled()

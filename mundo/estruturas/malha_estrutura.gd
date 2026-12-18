@@ -193,16 +193,16 @@ static func _paredes(pac: PacoteMalha, pl: Dictionary, lim: Limites, vaos: Dicti
 			# topo: o polígono da parede recortado na faixa do pedaço
 			var faixa := PackedVector2Array([ini + d * s0 - nE * larg, ini + d * s1 - nE * larg, ini + d * s1 + nE * larg, ini + d * s0 + nE * larg])
 			for parte in Geometry2D.intersect_polygons(poli, faixa):
-				PacoteMalha.tampa(pac.st(chave, mat_a), parte, alt, true)
+				PacoteMalha.tampa(pac.superficie(chave, mat_a), parte, alt, true)
 			# lados A e B
 			var furos: Array = vaos.get(id, [])
-			_lado(pac.st(chave, mat_a), g.a[0], g.a[1], ini, d, s0, s1, y0, alt, Vector3(nE.x, 0, nE.y), furos)
-			_lado(pac.st(chave, mat_b), g.b[0], g.b[1], ini, d, s0, s1, y0, alt, Vector3(-nE.x, 0, -nE.y), furos)
+			_lado(pac.superficie(chave, mat_a), g.a[0], g.a[1], ini, d, s0, s1, y0, alt, Vector3(nE.x, 0, nE.y), furos)
+			_lado(pac.superficie(chave, mat_b), g.b[0], g.b[1], ini, d, s0, s1, y0, alt, Vector3(-nE.x, 0, -nE.y), furos)
 			# tampas das pontas soltas
 			if k == 0 and g.ponta_de:
-				PacoteMalha.parede(pac.st(chave, mat_a), g.a[0], g.b[0], y0, alt, Vector3(-d.x, 0, -d.y), 0.0)
+				PacoteMalha.parede(pac.superficie(chave, mat_a), g.a[0], g.b[0], y0, alt, Vector3(-d.x, 0, -d.y), 0.0)
 			if k == n - 1 and g.ponta_para:
-				PacoteMalha.parede(pac.st(chave, mat_a), g.b[1], g.a[1], y0, alt, Vector3(d.x, 0, d.y), 0.0)
+				PacoteMalha.parede(pac.superficie(chave, mat_a), g.b[1], g.a[1], y0, alt, Vector3(d.x, 0, d.y), 0.0)
 	PacoteMalha.centro = null
 	# a espessura dentro de cada buraco: batentes dos lados, peitoril embaixo e verga em cima
 	for id in vaos:
@@ -211,7 +211,7 @@ static func _paredes(pac: PacoteMalha, pl: Dictionary, lim: Limites, vaos: Dicti
 		var alt := lim.altura(t)
 		PacoteMalha.indice = int(indices.get(id, 0))
 		for v in vaos[id]:
-			_batentes(pac.st(pac.chave(v.ini + v.dir * (v.s0 + v.s1) * 0.5), mat), v, alt)
+			_batentes(pac.superficie(pac.chave(v.ini + v.dir * (v.s0 + v.s1) * 0.5), mat), v, alt)
 	# miolos (onde 3 ou mais paredes se encontram): só o topo, os lados são as pontas das paredes
 	for id_no in em.miolos:
 		var m: Dictionary = em.miolos[id_no]
@@ -224,7 +224,7 @@ static func _paredes(pac: PacoteMalha, pl: Dictionary, lim: Limites, vaos: Dicti
 		PacoteMalha.indice = 0
 		if _reg:
 			PacoteMalha.indice = _reg.miolo(id_c, cota_mundo, m.trechos.map(func(tid): return int(indices.get(tid, 0))))
-		PacoteMalha.tampa(pac.st(pac.chave(pl.nos[id_no]), mat), m.poli, alt, true)
+		PacoteMalha.tampa(pac.superficie(pac.chave(pl.nos[id_no]), mat), m.poli, alt, true)
 	PacoteMalha.indice = 0
 
 
@@ -244,9 +244,9 @@ static func _enfeites(pac: PacoteMalha, t: Dictionary, g: Dictionary, ini: Vecto
 	var chave := pac.chave(ini + d * comp * 0.5)
 	if perfil == "ameia":
 		for dente: Vector2 in dentes_da_ameia(Lp, s0, comp):
-			PacoteMalha.caixa_em_pe(pac.st(chave, mat_a), PacoteMalha.retangulo(ini + d * (dente.x - s0), ini + d * (dente.y - s0), esp), alt, alt + AMEIA_ALTURA)
+			PacoteMalha.caixa_em_pe(pac.superficie(chave, mat_a), PacoteMalha.retangulo(ini + d * (dente.x - s0), ini + d * (dente.y - s0), esp), alt, alt + AMEIA_ALTURA)
 	elif perfil == "balaustrada":
-		var st := pac.st(chave, mat_a)
+		var st := pac.superficie(chave, mat_a)
 		PacoteMalha.caixa_em_pe(st, PacoteMalha.retangulo(ini, ini + d * comp, esp), y0, 0.15)  # base
 		PacoteMalha.caixa_em_pe(st, PacoteMalha.retangulo(ini, ini + d * comp, esp + 0.04), alt - 0.1, alt)  # corrimão
 		var x := 0.15
@@ -270,7 +270,7 @@ static func _enfeites(pac: PacoteMalha, t: Dictionary, g: Dictionary, ini: Vecto
 			var linha: Array = g.a if qual == "a" else g.b
 			var n := nA if qual == "a" else -nA
 			var mat := String(ac.get("material", mat_a if qual == "a" else mat_b))
-			_faixa_perfil(pac.st(chave, mat), linha[0], linha[1], ini, d, n, _perfil_acabamento(ac, y0, alt), furos, liso_de, liso_para)
+			_faixa_perfil(pac.superficie(chave, mat), linha[0], linha[1], ini, d, n, _perfil_acabamento(ac, y0, alt), furos, liso_de, liso_para)
 
 
 ## Dentes da ameia num pedaço [s0, s0 + comp] de uma parede de comprimento Lp: intervalos (início, fim)
@@ -522,7 +522,7 @@ static func _pilares(pac: PacoteMalha, a: Dictionary, lim: Limites) -> void:
 	for pil in a.get("pilares", []):
 		var P := EdicaoAndares.contorno_pilar(pil)
 		var mat := String(pil.get("material", "parede"))
-		var st := pac.st(pac.chave(Vector2(float(pil.p[0]), float(pil.p[1]))), mat)
+		var st := pac.superficie(pac.chave(Vector2(float(pil.p[0]), float(pil.p[1]))), mat)
 		var u := 0.0
 		for i in P.size():
 			var p := P[i]
@@ -547,11 +547,11 @@ static func _borda_laje(pac: PacoteMalha, contorno: PackedVector2Array, mat: Str
 		if p.distance_to(q) < 1e-4:
 			continue
 		var d := (q - p).normalized()
-		PacoteMalha.parede(pac.st(pac.chave((p + q) * 0.5), mat), p, q, -LAJE, PISO_Y, Vector3(d.y, 0, -d.x) * sentido, 0.0)
+		PacoteMalha.parede(pac.superficie(pac.chave((p + q) * 0.5), mat), p, q, -LAJE, PISO_Y, Vector3(d.y, 0, -d.x) * sentido, 0.0)
 	# fundo da laje com os mesmos furos do piso (buraco da escada): sem isso o fundo tampava o buraco
 	var c := Vetor2D.caixa(contorno)
 	for limpo in _sem_furos(contorno, furos, 0):
-		PacoteMalha.tampa(pac.st(pac.chave(c.get_center()), mat), limpo, -LAJE, false)
+		PacoteMalha.tampa(pac.superficie(pac.chave(c.get_center()), mat), limpo, -LAJE, false)
 ## Buracos no piso deste andar: o contorno das escadas (de qualquer andar da construção) que chegam nele.
 static func _buracos_de_escada(c: Dictionary, a: Dictionary) -> Array:
 	var saida: Array = []
@@ -571,7 +571,7 @@ static func _borda_buraco(pac: PacoteMalha, B: PackedVector2Array, contorno: Pac
 		if p.distance_to(q) < 1e-4 or not Geometry2D.is_point_in_polygon((p + q) * 0.5, contorno):
 			continue
 		var d := (q - p).normalized()
-		PacoteMalha.parede(pac.st(pac.chave((p + q) * 0.5), mat), p, q, -LAJE, PISO_Y, Vector3(-d.y, 0, d.x) * sentido, 0.0)
+		PacoteMalha.parede(pac.superficie(pac.chave((p + q) * 0.5), mat), p, q, -LAJE, PISO_Y, Vector3(-d.y, 0, d.x) * sentido, 0.0)
 
 
 # ---------------------------------------------------------------- escadas
@@ -594,7 +594,7 @@ static func _escadas_malha(pac: PacoteMalha, c: Dictionary, a: Dictionary) -> vo
 		for i in lista.size():
 			var dg: Dictionary = lista[i]
 			var P: PackedVector2Array = dg.poligono if dg.has("poligono") else PackedVector2Array([dg.a, dg.b, dg.c, dg.d])
-			var st := pac.st(pac.chave(Vetor2D.caixa(P).get_center()), mat)
+			var st := pac.superficie(pac.chave(Vetor2D.caixa(P).get_center()), mat)
 			if caracol:
 				PacoteMalha.bloco(st, P, float(dg.y1) - 0.06, float(dg.y1))
 			else:
@@ -603,7 +603,7 @@ static func _escadas_malha(pac: PacoteMalha, c: Dictionary, a: Dictionary) -> vo
 			var centro := EdicaoEscadas._v(esc.get("centro", [0, 0]))
 			var pilar := {"p": [centro.x, centro.y], "tam_m": minf(0.24, float(esc.get("raio_m", 1.0)) * 0.4), "forma": "redondo"}
 			var P := EdicaoAndares.contorno_pilar(pilar)
-			PacoteMalha.bloco(pac.st(pac.chave(centro), mat), P, 0.0, alt)
+			PacoteMalha.bloco(pac.superficie(pac.chave(centro), mat), P, 0.0, alt)
 
 
 ## Piso (ou teto) de um cômodo, cortado nos pedaços do mapa, com furo onde há ilha de paredes dentro.
@@ -631,7 +631,7 @@ static func _plano(pac: PacoteMalha, contorno: PackedVector2Array, furos: Array,
 				if Geometry2D.is_polygon_clockwise(parte) != Geometry2D.is_polygon_clockwise(contorno):
 					continue  # furo devolvido pelo recorte
 				for limpo in _sem_furos(parte, meus, 0):
-					PacoteMalha.tampa(pac.st(Vector2i(ix, iz), mat), limpo, y, para_cima)
+					PacoteMalha.tampa(pac.superficie(Vector2i(ix, iz), mat), limpo, y, para_cima)
 
 
 ## Tira os furos do polígono. Quando o furo fica inteiro dentro (o Godot devolveria um contorno com

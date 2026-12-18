@@ -100,7 +100,34 @@ func _acoes(v: VBoxContainer) -> void:
 	_gravar = UI.botao("Gravar", acoes)
 	_gravar.pressed.connect(func(): editor.gravar())
 	UI.botao("Limpar", acoes, "Apaga paredes, tokens e luzes para começar do zero (Ctrl+Z desfaz; o arquivo só muda ao gravar)").pressed.connect(func(): editor.limpar())
-	UI.botao("Reabrir", acoes, "Abre de novo o arquivo gravado (Ctrl+O)").pressed.connect(func(): editor.abrir())
+	var arq := UI.linha(v, "Mapa")
+	UI.botao("Abrir...", arq, "Abre outro mapa (.json) da pasta mapas (Ctrl+O)").pressed.connect(func(): _escolher_arquivo("abrir"))
+	UI.botao("Salvar como...", arq, "Grava com outro nome e continua nele (Ctrl+Shift+S)").pressed.connect(func(): _escolher_arquivo("gravar_como"))
+	UI.botao("Reabrir", arq, "Abre de novo o arquivo gravado, sem o que não foi gravado").pressed.connect(func(): editor.abrir())
+	editor.pedir_arquivo.connect(_escolher_arquivo)
+
+
+## Janela de escolher arquivo. Rodando pelo Godot mostra o projeto (res://mapas); no jogo exportado, user://.
+func _escolher_arquivo(modo: String) -> void:
+	var fd := FileDialog.new()
+	fd.file_mode = FileDialog.FILE_MODE_OPEN_FILE if modo == "abrir" else FileDialog.FILE_MODE_SAVE_FILE
+	fd.access = FileDialog.ACCESS_RESOURCES if OS.has_feature("editor") else FileDialog.ACCESS_USERDATA
+	fd.filters = PackedStringArray(["*.json ; Mapas da Mesa 3D"])
+	fd.title = "Abrir mapa" if modo == "abrir" else "Salvar mapa como"
+	fd.current_dir = editor.arquivo.get_base_dir() if OS.has_feature("editor") else "user://mapas"
+	fd.current_file = editor.arquivo.get_file() if modo != "abrir" else ""
+	fd.size = Vector2i(760, 480)
+	fd.file_selected.connect(func(c): _arquivo_escolhido(modo, c); fd.queue_free())
+	fd.canceled.connect(fd.queue_free)
+	add_child(fd)
+	fd.popup_centered()
+
+
+func _arquivo_escolhido(modo: String, caminho: String) -> void:
+	if modo == "abrir":
+		editor.abrir_arquivo(caminho)
+	else:
+		editor.gravar_como(caminho)
 
 
 func _linha_rede(v: VBoxContainer) -> void:

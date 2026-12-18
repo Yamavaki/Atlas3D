@@ -26,7 +26,7 @@ static func montar(raiz: Node3D, c: Dictionary, t: Dictionary, mats: Dictionary,
 		if tri.is_empty():
 			continue
 		var cp: Vector3 = pc.plano
-		var st := pac.st(pac.chave(Vetor2D.caixa(poli).get_center()), String(pc.material) + "@uv")
+		var st := pac.superficie(pac.chave(Vetor2D.caixa(poli).get_center()), String(pc.material) + "@uv")
 		var n := Vector3(-cp.y, 1.0, -cp.z).normalized()
 		var baixo := Vector3(0, -esp, 0)
 		for i in range(0, tri.size(), 3):
@@ -73,13 +73,13 @@ static func montar(raiz: Node3D, c: Dictionary, t: Dictionary, mats: Dictionary,
 			var t0 := pe[k].x
 			var t1 := pe[k + 1].x
 			if vidro:
-				PacoteMalha.faixa(pac.st(chave, mat_parede), a2, b2, t0, t1, pe[k].y, pe[k + 1].y, meio, meio, nf)
-				PacoteMalha.faixa(pac.st(chave, mat_s), a2, b2, t0, t1, maxf(pe[k].y, meio), maxf(pe[k + 1].y, meio), y1, y1, nf)
+				PacoteMalha.faixa(pac.superficie(chave, mat_parede), a2, b2, t0, t1, pe[k].y, pe[k + 1].y, meio, meio, nf)
+				PacoteMalha.faixa(pac.superficie(chave, mat_s), a2, b2, t0, t1, maxf(pe[k].y, meio), maxf(pe[k + 1].y, meio), y1, y1, nf)
 			else:
-				PacoteMalha.faixa(pac.st(chave, mat_s), a2, b2, t0, t1, pe[k].y, pe[k + 1].y, y1, y1, nf)
+				PacoteMalha.faixa(pac.superficie(chave, mat_s), a2, b2, t0, t1, pe[k].y, pe[k + 1].y, y1, y1, nf)
 		if vidro:
 			# montantes: um em cada ponta e a cada ~0,9 m, e uma travessa em cima e embaixo do vidro
-			var st_m := pac.st(chave, "madeira")
+			var st_m := pac.superficie(chave, "madeira")
 			var L := a2.distance_to(b2)
 			var n_vaos := maxi(1, roundi(L / 0.9))
 			var nv := Vector2(nf.x, nf.z)
@@ -91,7 +91,7 @@ static func montar(raiz: Node3D, c: Dictionary, t: Dictionary, mats: Dictionary,
 	# furos: moldura de madeira em volta, que acompanha o telhado (amostras a cada 0,2 m: o furo pode
 	# pegar duas águas ou uma água-furtada) e desce a espessura do telhado
 	for F: PackedVector2Array in Telhado.furos_de(t):
-		var st_f := pac.st(pac.chave(Vetor2D.caixa(F).get_center()), "madeira")
+		var st_f := pac.superficie(pac.chave(Vetor2D.caixa(F).get_center()), "madeira")
 		for i in F.size():
 			var p := F[i]
 			var q := F[(i + 1) % F.size()]
@@ -122,7 +122,7 @@ static func montar(raiz: Node3D, c: Dictionary, t: Dictionary, mats: Dictionary,
 	# chaminés: caixa do material das paredes de cima
 	for ch: Dictionary in Telhado.chamines(t, vis):
 		var P: PackedVector2Array = ch.poli
-		var st_c := pac.st(pac.chave(Vetor2D.caixa(P).get_center()), MalhaEstrutura.material_parede(c, Telhado.base_min(t)))
+		var st_c := pac.superficie(pac.chave(Vetor2D.caixa(P).get_center()), MalhaEstrutura.material_parede(c, Telhado.base_min(t)))
 		PacoteMalha.caixa_em_pe(st_c, P, float(ch.y0), float(ch.y1))
 	# oitões: material das paredes do andar onde a ala apoia
 	for o: Dictionary in Telhado.oitoes(alas):
@@ -130,7 +130,7 @@ static func montar(raiz: Node3D, c: Dictionary, t: Dictionary, mats: Dictionary,
 		var a: Vector2 = o.a
 		var b: Vector2 = o.b
 		var ni: Vector2 = o.n
-		var st := pac.st(pac.chave((a + b) * 0.5), mat)
+		var st := pac.superficie(pac.chave((a + b) * 0.5), mat)
 		_oitao(st, a, b, float(o.base), o.fora, Vector3(-ni.x, 0, -ni.y))
 		var dentro := ni * float(o.espessura)
 		_oitao(st, a + dentro, b + dentro, float(o.base), o.dentro, Vector3(ni.x, 0, ni.y))
