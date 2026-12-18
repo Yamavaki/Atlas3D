@@ -39,7 +39,7 @@ func teste_com_objetos_troca_so_eles() -> void:
 	var bl := Bloqueios.da_receita(d)
 	var n := bl.segmentos.size()
 	d.objetos[0].pos = [10.5, 0, 10.5]
-	var novo := bl.com_objetos(d)
+	var novo: Bloqueios = bl.com_objetos(d)
 	verdade(bl.cruza(Vector2(4.5, 5.5), Vector2(6.5, 5.5)), "os de antes não mudam")
 	verdade(not novo.cruza(Vector2(4.5, 5.5), Vector2(6.5, 5.5)), "saiu de lá")
 	verdade(novo.cruza(Vector2(9.5, 10.5), Vector2(11.5, 10.5)), "barra no lugar novo")
@@ -47,7 +47,7 @@ func teste_com_objetos_troca_so_eles() -> void:
 	var cx: Rect2 = novo.get_meta("caixa_mudou")
 	verdade(cx.has_point(Vector2(5.5, 5.5)) and cx.has_point(Vector2(10.5, 10.5)), "caixa cobre o lugar velho e o novo")
 	d.objetos = []
-	var vazio := novo.com_objetos(d)
+	var vazio: Bloqueios = novo.com_objetos(d)
 	verdade(not vazio.cruza(Vector2(9.5, 10.5), Vector2(11.5, 10.5)), "apagado não barra")
 	verdade(novo.cruza(Vector2(9.5, 10.5), Vector2(11.5, 10.5)), "a cópia de antes continua")
 

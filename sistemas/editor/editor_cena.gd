@@ -680,7 +680,7 @@ func _trocar_objetos() -> void:
 	for f in ferramentas:
 		if is_instance_valid(f):
 			f.esperar_contas()
-	var novo := _bloqueios.com_objetos(dados)
+	var novo: Bloqueios = _bloqueios.com_objetos(dados)
 	var caixa: Rect2 = novo.get_meta("caixa_mudou")
 	if caixa.has_area():  # nada barrava antes nem agora (tapete, cadeira): fica o que estava
 		Caminho.trocar_bloqueios(_bloqueios, novo, caixa)
