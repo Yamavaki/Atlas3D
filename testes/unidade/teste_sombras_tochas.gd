@@ -37,10 +37,10 @@ func teste_longe_demais_sem_sombra() -> void:
 	var s := SombrasTochas.new()
 	s.tochas = _tochas(3)
 	s.maximo = 3
-	s.alcance_m = 5.0
+	s.alcance_m = 15.0
 	s.aplicar(Vector3(0, 0, 0))
-	verdade(s.tochas[0].shadow_enabled and s.tochas[1].shadow_enabled, "dentro de alcance + raio da tocha")
-	verdade(not s.tochas[2].shadow_enabled, "a 20 m (alcance 5 + raio 8): sem sombra")
+	verdade(s.tochas[0].shadow_enabled and s.tochas[1].shadow_enabled, "dentro do alcance")
+	verdade(not s.tochas[2].shadow_enabled, "a 20 m (alcance 15): sem sombra")
 	for t in s.tochas:
 		t.free()
 	s.free()

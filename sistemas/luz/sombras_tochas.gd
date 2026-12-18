@@ -1,10 +1,11 @@
 class_name SombrasTochas
 extends Node
-## Quais tochas fazem sombra: só as mais perto da câmera, no máximo VAGAS, e dentro de alcance_m.
+## Quais tochas fazem sombra: só as mais perto da câmera, no máximo "maximo", e a até alcance_m dela.
 ## Por quê: no Compatibility do Godot, cada tocha com sombra precisa de uma vaga no atlas de sombras. Se a
 ## primeira tocha que ilumina uma malha fica sem vaga, o Godot pula a pintura normal da malha (só o sol é
-## somado por cima do fundo): casas inteiras ficavam da cor do céu. Com no máximo VAGAS tochas com sombra
-## e um atlas com pelo menos isso de vagas em cada quadrante, nenhuma fica sem lugar.
+## somado por cima do fundo): casas inteiras ficavam da cor do céu. Acontecia com a sombra apagada pela
+## distância (distance_fade_shadow): a tocha continua "com sombra" mas sem vaga. Aqui a sombra é desligada
+## de verdade fora do alcance (que fica abaixo do distance_fade_shadow) e o atlas tem vaga para todas.
 ## Entrada: as tochas, o máximo, o alcance e a câmera do viewport. Saída: shadow_enabled de cada tocha.
 
 const INTERVALO := 0.15  ## s entre revisões (e sempre que a câmera anda mais que MEXEU_M)
@@ -60,7 +61,7 @@ func aplicar(p: Vector3) -> void:
 			continue
 		var n3 := t as Node3D
 		var d := (n3.global_position if n3.is_inside_tree() else n3.position).distance_to(p)
-		if d <= alcance_m + (t as OmniLight3D).omni_range:
+		if d <= alcance_m:
 			perto.append([d, t])
 	perto.sort_custom(func(a, b): return a[0] < b[0])
 	var ligar := {}
