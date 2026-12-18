@@ -16,7 +16,7 @@ var _no: Node3D  ## "Terreno": pedaços TP_x_y e "Agua"
 var _area := Rect2()
 var _pedacos := {}  ## Vector2i -> MeshInstance3D
 var _fundacoes := {}  ## id da construção -> MeshInstance3D
-var _mat_fundacao: StandardMaterial3D
+var _mat_fundacao: ShaderMaterial
 var _mascaras: MascarasTerreno  ## pintura numa textura (pintar não refaz malha)
 
 

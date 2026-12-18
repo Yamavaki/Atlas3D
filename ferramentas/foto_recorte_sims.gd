@@ -18,7 +18,7 @@ func _initialize() -> void:
 	await process_frame
 	var painel := cena.find_children("*", "PainelEditor", true, false)
 	for p in painel:
-		(p as CanvasItem).visible = false
+		(p as CanvasLayer).visible = false
 	var cam: CameraMesa = cena.get_node("Camera")
 	await _foto(cam, Vector3(6, 0, 4.5), 30.0, 50.0, 20.0, prefixo + "_a.png")
 	await _foto(cam, Vector3(6, 0, 4.5), 210.0, 50.0, 20.0, prefixo + "_b.png")

@@ -1,7 +1,7 @@
 // Material das paredes, pisos e escadas da Mesa 3D: o mesmo que o StandardMaterial3D fazia
 // (cor e normal em triplanar no mundo, aspereza), mais o recorte das paredes como no The Sims: a parede
 // inteira que a câmera olha de frente, com cômodo atrás, fica um toco (RecorteParedes decide, por índice
-// de parede no UV2.x, e manda a altura do corte numa textura). O avesso e o topo do toco aparecem escuros.
+// de parede no UV2.x, e manda a altura do corte numa textura). O avesso faz a tampa do toco (deitada, mais escura) e uma linha fina marca a beirada.
 // A sombra não muda (no passe de sombra nada é cortado). Funciona no Compatibility.
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx;
@@ -56,11 +56,22 @@ void fragment() {
 		if (y > corte_y) {
 			discard;
 		}
-		aresta = y > corte_y - 0.04;
+		aresta = y > corte_y - 0.02;
 	}
-	if (!FRONT_FACING || aresta) {
-		// o avesso (dentro da parede cortada): escuro e fosco, marca onde a parede está
-		ALBEDO = tinta.rgb * 0.06;
+	if (!FRONT_FACING && parede > 0.5) {
+		// parede cortada vista por cima: o avesso faz de "tampa" do toco, deitada e um pouco mais
+		// escura que a parede (como no The Sims), em vez de um buraco preto
+		// o avesso fica dentro da sombra da própria parede (no passe de sombra nada é cortado):
+		// um pouco de brilho próprio para a tampa não sumir no escuro
+		vec3 tampa = tinta.rgb * triplanar(textura_cor, vec3(0.0, 1.0, 0.0), pos_tri).rgb;
+		ALBEDO = tampa * 0.5;
+		EMISSION = tampa * 0.22;
+		NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+		ROUGHNESS = 1.0;
+		SPECULAR = 0.0;
+	} else if (!FRONT_FACING || aresta) {
+		// avesso de outras peças, ou a beirada fina do corte: escuro e fosco
+		ALBEDO = tinta.rgb * (aresta ? 0.3 : 0.06);
 		ROUGHNESS = 1.0;
 		SPECULAR = 0.0;
 	} else {

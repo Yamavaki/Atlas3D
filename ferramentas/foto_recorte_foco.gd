@@ -18,7 +18,8 @@ func _initialize() -> void:
 	await process_frame
 	await process_frame
 	for p in cena.find_children("*", "PainelEditor", true, false):
-		(p as CanvasItem).visible = false
+		(p as CanvasLayer).visible = false
+	ed.trocar_modo("jogar")
 	for c in cm.recorte._comodos:
 		print("cômodo ", c.poli)
 	var cam: CameraMesa = cena.get_node("Camera")

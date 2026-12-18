@@ -7,7 +7,6 @@ extends RefCounted
 const PASSO := 0.5  ## m entre amostras ao longo da borda
 const ENTERRA := 0.25  ## m: a saia entra no chão (o pincel mexe o chão sem abrir fresta)
 const MINIMO := 0.05  ## m: abaixo disto de vão, não faz fundação
-const COR := Color(0.42, 0.40, 0.37)
 
 
 static func malha(c: Dictionary, t: Terreno) -> ArrayMesh:
@@ -57,12 +56,10 @@ static func malha(c: Dictionary, t: Terreno) -> ArrayMesh:
 	return st.commit()
 
 
-static func material() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = COR
-	m.roughness = 1.0
-	m.uv1_triplanar = true
-	m.uv1_scale = Vector3(0.5, 0.5, 0.5)
+## Pedra em fiadas, feita no shader (fundacao.gdshader): não precisa de textura de arquivo.
+static func material() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://mundo/terreno/fundacao.gdshader")
 	return m
 
 
