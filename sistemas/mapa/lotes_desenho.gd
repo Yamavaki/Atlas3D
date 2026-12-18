@@ -96,7 +96,7 @@ func cortar(k: int, cortado: bool) -> void:
 
 ## true se a camada k está cortada (só sombra).
 func cortada(k: int) -> bool:
-	return k > 0 and _imagem.get_pixel(k % LARGURA, k / LARGURA).r < 0.5
+	return k > 0 and _imagem.get_pixel(k % LARGURA, floori(k / float(LARGURA))).r < 0.5
 
 
 ## Refaz as regiões que mudaram. Devolve quantas superfícies (desenhos) os lotes têm no total.
@@ -156,7 +156,7 @@ func _camada(cid: String, nome: String) -> int:
 
 
 func _por_pixel(k: int, visivel: bool) -> void:
-	var y := k / LARGURA
+	var y := floori(k / float(LARGURA))
 	if y >= _imagem.get_height():
 		var maior := Image.create(LARGURA, maxi(y + 1, _imagem.get_height() * 2), false, Image.FORMAT_R8)
 		maior.fill(Color.WHITE)
@@ -203,7 +203,7 @@ func _tomar(mi: MeshInstance3D, raiz: Node3D, k: int, lista: Array) -> void:
 			U2.resize(V.size())
 		U2 = uv2_camada * U2
 		var caixa := AABB(V[0], Vector3.ZERO)
-		for i in range(0, V.size(), maxi(1, V.size() / 16)):
+		for i in range(0, V.size(), maxi(1, floori(V.size() / 16.0))):
 			caixa = caixa.expand(V[i])
 		var c := caixa.get_center()
 		var reg := Vector2i(floori(c.x / regiao), floori(c.z / regiao))
