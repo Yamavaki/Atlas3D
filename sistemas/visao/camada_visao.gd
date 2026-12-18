@@ -109,6 +109,8 @@ func _process(_d: float) -> void:
 		_explorar_3d()
 	if _tarefa >= 0 and WorkerThreadPool.is_task_completed(_tarefa):
 		_receber_visao()
+	if _tarefa_luz >= 0 and WorkerThreadPool.is_task_completed(_tarefa_luz):
+		_receber_luz()
 	if _sujo:
 		refazer(_andou)
 		_andou = false
@@ -180,6 +182,12 @@ func foco(cam: Camera3D) -> Vector3:
 	if p == null:
 		return _foco
 	editor.mouse_no_chao(Vector2(p.x, p.z))
+	# a casa debaixo do mouse pode ter outra base (ou outro andar à vista): o mouse de novo, no piso dela
+	var y2 := construtor.andar_de_cima_visivel(editor.casa_do_mouse()) if editor.casa_do_mouse() != "" else NAN
+	if not is_nan(y2) and absf(y2 - y) > 0.05:
+		var p2 = RaioTela.no_plano(cam, tela, y2)
+		if p2 != null:
+			return Vector3(p2.x, y2, p2.z)
 	return Vector3(p.x, y, p.z)
 
 
@@ -206,26 +214,26 @@ func refazer(andando := false) -> void:
 	var visto := bl.andar_de(editor.altura_ativa() if editor else 0.0)
 	if com_nevoa:
 		var tq := _token_agora(quem)
-		visto = bl.andar_do_token(construtor.grade.centro(tq.casa, int(tq.tamanho)), float(tq.cota))
+		var cq := construtor.grade.centro(tq.casa, int(tq.tamanho))
+		# no terreno a cota muda a cada passo: a luz pintada é a "de fora" (uma só), não a de cada altura
+		visto = ANDAR_TERRENO if bl.no_terreno(cq, float(tq.cota)) else bl.andar_do_token(cq, float(tq.cota))
 	if not is_equal_approx(visto, _luz_andar):
 		_luz_andar = visto
 		_luz_suja = true
 	com_coberto = construtor.ajustes().luz_pintada
 	if _luz_suja:
 		_luz_suja = false
-		if com_coberto:
-			nevoa.pintar_coberto(_cobertos(dados, visto))
-			_subir("coberto", nevoa.imagem_coberto())
-		if com_luz:
-			var luzes := Luz.da_receita(dados).filter(func(l): return absf(float(l.cota) - visto) < 0.5)
-			nevoa.pintar_luz(luzes, Luz.poligonos(bl, luzes))
-			_subir("luz", nevoa.imagem_luz())
-		# só ilumina (e só tira o sol) entre o piso deste andar e a laje do de cima
-		var teto := visto + _pe_direito(dados, visto) - 0.05  # o telhado (acima) não escurece
-		for n in bl.niveis():
-			if float(n) > visto + 0.5:
-				teto = minf(teto, float(n) - 0.2)
-		_mat.set_shader_parameter("luz_y", Vector2(visto - 0.25, teto))
+		if com_coberto or com_luz:
+			_pedir_luz(bl, dados, visto, com_coberto, com_luz)
+		if visto == ANDAR_TERRENO:
+			_mat.set_shader_parameter("luz_y", Vector2(-1.0e4, 1.0e4))
+		else:
+			# só ilumina (e só tira o sol) entre o piso deste andar e a laje do de cima
+			var teto := visto + _pe_direito(dados, visto) - 0.05  # o telhado (acima) não escurece
+			for n in bl.niveis():
+				if float(n) > visto + 0.5:
+					teto = minf(teto, float(n) - 0.2)
+			_mat.set_shader_parameter("luz_y", Vector2(visto - 0.25, teto))
 	if com_nevoa:
 		var tk := _token_agora(quem)
 		_olho_em = Vector3i(tk.casa.x, tk.casa.y, roundi(float(tk.cota) * 10.0))
@@ -252,6 +260,11 @@ func refazer(andando := false) -> void:
 		olho.ligar_no(_mat)
 		_ler_olho_apos = Engine.get_frames_drawn()
 		_lado_lendo = 0
+		if em_outro_nucleo:
+			# a conta vai para outro núcleo (numa cidade custa dezenas de ms) e a névoa troca quando ela
+			# chegar, um ou dois quadros depois (ao escolher o token, a vista anterior fica até lá)
+			_pedir_visao(bl, p)
+			return
 		_aplicar_visao(p, calcular_visao(bl, p))
 	else:
 		poligono_visao = PackedVector2Array()
@@ -262,6 +275,8 @@ func refazer(andando := false) -> void:
 
 
 var _andou := false
+## Contas da visão em outro núcleo quando já há uma vista (false: tudo na hora; as fotos e alguns testes)
+var em_outro_nucleo := true
 var _tarefa := -1  ## WorkerThreadPool: contas da visão andando (-1 = nenhuma)
 var _tarefa_p := {}
 var _tarefa_r := {}
@@ -297,6 +312,67 @@ func _exit_tree() -> void:
 	if _tarefa >= 0:
 		WorkerThreadPool.wait_for_task_completion(_tarefa)
 		_tarefa = -1
+	if _tarefa_luz >= 0:
+		WorkerThreadPool.wait_for_task_completion(_tarefa_luz)
+		_tarefa_luz = -1
+
+
+# ------------------------------------------------------------------ luz pintada (nível baixo)
+var _tarefa_luz := -1  ## WorkerThreadPool: luz pintada e "coberto" do andar visto (-1 = nenhuma)
+var _luz_r := {}
+var _luz_de_novo: Array = []  ## pedido feito enquanto a tarefa rodava (vale o último)
+
+
+## A luz pintada e o "coberto" de um andar: numa cidade com 30 tochas no terreno custavam ~180 ms na
+## linha principal; vão para outro núcleo e as texturas trocam quando a conta chega.
+func _pedir_luz(bl: Bloqueios, dados: Dictionary, visto: float, cob: bool, luz: bool) -> void:
+	if not em_outro_nucleo:
+		_aplicar_luz(calcular_luz(bl, dados, visto, cob, luz, nevoa))
+		return
+	if _tarefa_luz >= 0:
+		_luz_de_novo = [bl, dados, visto, cob, luz]
+		return
+	var nv := nevoa
+	_luz_r = {}
+	_tarefa_luz = WorkerThreadPool.add_task(func(): _luz_r = calcular_luz(bl, dados, visto, cob, luz, nv), false, "Luz pintada")
+
+
+func _receber_luz() -> void:
+	WorkerThreadPool.wait_for_task_completion(_tarefa_luz)
+	_tarefa_luz = -1
+	if not _luz_de_novo.is_empty():
+		var q := _luz_de_novo
+		_luz_de_novo = []
+		_pedir_luz(q[0], q[1], q[2], q[3], q[4])
+		return  # a conta que chegou ficou velha
+	_aplicar_luz(_luz_r)
+
+
+## Contas da luz pintada (só dados; roda em outro núcleo): uma névoa irmã (mesma grade) com luz e coberto.
+static func calcular_luz(bl: Bloqueios, dados: Dictionary, visto: float, cob: bool, luz: bool, nv: Nevoa) -> Dictionary:
+	var irma := nv.irma()
+	if cob:
+		irma.pintar_coberto(_cobertos(dados, visto))
+	if luz:
+		var luzes := Luz.da_receita(dados).filter(func(l): return _luz_do_andar(bl, l, visto))
+		irma.pintar_luz(luzes, Luz.poligonos(bl, luzes))
+	return {"nevoa": nv, "irma": irma, "cob": cob, "luz": luz}
+
+
+func _aplicar_luz(r: Dictionary) -> void:
+	if r.is_empty():
+		return
+	if r.nevoa != nevoa:
+		_luz_suja = true  # a grade da névoa foi refeita enquanto contava: conta de novo
+		_sujo = true
+		return
+	var irma: Nevoa = r.irma
+	if r.cob:
+		nevoa.coberto = irma.coberto
+		_subir("coberto", nevoa.imagem_coberto())
+	if r.luz:
+		nevoa.luz = irma.luz
+		_subir("luz", nevoa.imagem_luz())
 
 
 ## Contas da visão de um lugar (só dados, sem tocar na cena: roda em outro núcleo). p: {centro, alcance,
@@ -383,9 +459,12 @@ static func _cobertos(dados: Dictionary, visto: float) -> Array:
 		var xf := Construcoes.xf(c)
 		var andares: Array = c.get("andares", [])
 		var tem_telhado: bool = not c.get("telhados", []).is_empty()
+		var terreo := INF  # visto do terreno (fora): vale o andar de baixo de cada casa
+		for a in andares:
+			terreo = minf(terreo, Construcoes.cota_mundo(c, a))
 		for a in andares:
 			var cota := Construcoes.cota_mundo(c, a)
-			if absf(cota - visto) > 0.5:
+			if absf(cota - (terreo if visto == ANDAR_TERRENO else visto)) > 0.5:
 				continue
 			var em_cima: bool = andares.any(func(b): return float(b.get("cota_m", 0)) > float(a.get("cota_m", 0)) + 0.5)
 			if not em_cima and not tem_telhado:
@@ -394,6 +473,15 @@ static func _cobertos(dados: Dictionary, visto: float) -> Array:
 				if not q.descoberto:
 					saida.append(xf * PackedVector2Array(q.contorno))
 	return saida
+
+
+## A tocha l acende o andar "visto"? No terreno (ANDAR_TERRENO): as que estão perto do chão (fora de casa
+## ou no térreo), não as dos andares de cima.
+static func _luz_do_andar(bl: Bloqueios, l: Dictionary, visto: float) -> bool:
+	if visto != ANDAR_TERRENO:
+		return absf(float(l.cota) - visto) < 0.5
+	var chao := bl.chao_em(l.p)
+	return is_nan(chao) or float(l.y) - chao < 3.0
 
 
 ## A névoa cobre construções, tokens e luzes; se a área mudar de tamanho, a grade é refeita.
@@ -543,19 +631,21 @@ func _visao_m(id: String) -> float:
 ## Vendo como um token: os outros só aparecem se estiverem na visão dele.
 func _esconder_tokens(quem: String) -> void:
 	var g := construtor.grade
+	var meu := NAN  # o andar de quem vê (uma vez só)
+	if com_nevoa and editor.estado.tokens.has(quem):
+		var tq: Dictionary = editor.estado.tokens[quem]
+		meu = _bl.andar_do_token(g.centro(tq.casa, int(tq.tamanho)), float(tq.cota)) if _bl else float(tq.cota)
 	for id in construtor.ids_tokens():
 		var no: Node3D = construtor.token_no(id)
 		if no == null:
 			continue
 		var no_corte := construtor.token_no_corte(id)  # andar de cima cortado: some
-		if not com_nevoa or id == quem or not editor.estado.tokens.has(id):
+		if not com_nevoa or id == quem or not editor.estado.tokens.has(id) or is_nan(meu):
 			no.visible = no_corte
 		else:
 			var tk: Dictionary = editor.estado.tokens[id]
 			var p := g.centro(tk.casa, int(tk.tamanho))
-			var tq: Dictionary = editor.estado.tokens[quem]
 			var dele := _bl.andar_do_token(p, float(tk.cota)) if _bl else float(tk.cota)
-			var meu := _bl.andar_do_token(g.centro(tq.casa, int(tq.tamanho)), float(tq.cota)) if _bl else float(tq.cota)
 			var visto := nevoa.visivel_em(p) if absf(dele - meu) < 0.05 else nevoa.visivel_na_camada(dele, p)
 			no.visible = no_corte and visto
 

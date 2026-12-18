@@ -86,6 +86,7 @@ func teste_ver_como_e_luz_pintada_na_cena() -> void:
 	var ed: EditorCena = cena.get_node("Editor")
 	var co: ConstrutorMapa = cena.get_node("Construtor")
 	var vis: CamadaVisao = cena.get_node("Visao")
+	vis.em_outro_nucleo = false  # a troca de token é conferida logo em seguida
 	ed.arquivo = "user://teste_visao.json"
 	if FileAccess.file_exists(ed.arquivo):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(ed.arquivo))

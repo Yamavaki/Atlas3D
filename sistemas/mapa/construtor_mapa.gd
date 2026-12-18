@@ -90,6 +90,7 @@ func construir() -> void:
 ## Monta a partir de uma receita já carregada (o editor e os testes usam esta).
 func montar(receita_v2: Dictionary) -> void:
 	dados = receita_v2
+	_casa_do_token.clear()
 	grade = Grade.de_receita(dados)
 	if is_instance_valid(_raiz):
 		remove_child(_raiz)
@@ -149,6 +150,7 @@ var _escondidas := {}  ## peças de grupos desligados (Grupos.escondidas): não 
 ## Refaz só o que um lote do Histórico mexeu. Construções: só as tocadas; o resto: tudo.
 func atualizar(lote: Dictionary, _sentido := 1) -> void:
 	var al := Historico.alcance(lote)
+	_casa_do_token.clear()
 	if al.tudo or al.secoes.any(func(x): return not x in ["construcoes", "tokens_iniciais", "terreno", "grupos"]):
 		montar(dados)
 		return
@@ -435,22 +437,28 @@ func recortar(olhar: Vector2, ligado: bool, foco := RecorteParedes.SEM_FOCO) -> 
 	var pode := {}
 	if ligado:
 		for id in _construcoes:
-			var no: Node3D = _construcoes[id]
-			if not is_instance_valid(no):
-				continue
-			var topo := -INF
-			var com_telhado := false
-			for filho in no.get_children():
-				if filho.name.begins_with("Andar_") and not bool(filho.get_meta("cortado", false)):
-					topo = maxf(topo, no.position.y + (filho as Node3D).position.y)
-				elif filho.name.begins_with("Telhado_") and not bool(filho.get_meta("cortado", false)):
-					com_telhado = true
-			if topo > -INF and not com_telhado:
+			var topo := andar_de_cima_visivel(id)
+			if not is_nan(topo):
 				pode[id] = topo
 	foco_ligado = ligado
 	if recorte.decidir(olhar, pode, ligado, foco) or _cortes_sujos:
 		_cortes_sujos = false
 		_subir_cortes()
+
+
+## Cota (mundo) do andar mais alto que aparece na construção id; NAN se o telhado aparece (nada corta) ou
+## não há andar à vista.
+func andar_de_cima_visivel(id: String) -> float:
+	var no: Node3D = _construcoes.get(id)
+	if not is_instance_valid(no):
+		return NAN
+	var topo := -INF
+	for filho in no.get_children():
+		if filho.name.begins_with("Andar_") and not bool(filho.get_meta("cortado", false)):
+			topo = maxf(topo, no.position.y + (filho as Node3D).position.y)
+		elif filho.name.begins_with("Telhado_") and not bool(filho.get_meta("cortado", false)):
+			return NAN
+	return topo if topo > -INF else NAN
 
 
 var recorte := RecorteParedes.new()
@@ -506,8 +514,18 @@ func _criar_objeto(o: Dictionary) -> bool:
 	inst.rotation_degrees.y = float(o.get("giro", 0.0))
 	inst.scale = Vector3.ONE * float(o.get("escala", 1.0))
 	_raiz.add_child(inst)
+	_camadas_de_objeto(inst)
 	folhas_lote.registrar_no(inst.name, inst)
 	return true
+
+
+## Objeto e chama de tocha não tapam a visão do token (as câmeras do olho não os desenham).
+static func _camadas_de_objeto(no: Node3D) -> void:
+	var lista: Array = no.find_children("*", "VisualInstance3D", true, false)
+	lista.append(no)
+	for v in lista:
+		if v is VisualInstance3D and not v is Light3D:
+			(v as VisualInstance3D).layers = OlhoVisao.CAMADA_OBJETOS
 
 
 # ---------- luzes ----------
@@ -530,6 +548,7 @@ func _criar_luz(l: Dictionary) -> void:
 	t.pintada = _luz_pintada
 	_raiz.add_child(t)
 	_tochas.append(t)
+	_camadas_de_objeto(t)
 	folhas_lote.registrar_no(t.name, t)
 
 
@@ -623,11 +642,24 @@ func _corte_token(id: String) -> void:
 
 
 ## O token está abaixo do corte (da casa onde ele está; fora de casa, do corte geral)?
+var _casa_do_token := {}  ## id -> [lugar, construção]: procurar entre 140 casas custava ~1,4 ms por token
+
+
+## A construção sob o token (guardada enquanto ele não sai da casa da grade e a receita não muda).
+func _construcao_do_token(id: String, e: Dictionary) -> String:
+	var lugar := Vector3i(e.casa.x, e.casa.y, int(e.tamanho))
+	var c: Array = _casa_do_token.get(id, [])
+	if c.is_empty() or c[0] != lugar:
+		c = [lugar, EdicaoAndares.construcao_em(dados, grade.centro(e.casa, int(e.tamanho)))]
+		_casa_do_token[id] = c
+	return c[1]
+
+
 func token_no_corte(id: String) -> bool:
 	if estado == null or not estado.tokens.has(id):
 		return true
 	var e: Dictionary = estado.tokens[id]
-	var casa := EdicaoAndares.construcao_em(dados, grade.centro(e.casa, int(e.tamanho)))
+	var casa := _construcao_do_token(id, e)
 	var corte := corte_de(casa) if casa != "" else corte_m
 	var cota := float(e.cota)
 	if cota <= corte + FOLGA_CORTE:

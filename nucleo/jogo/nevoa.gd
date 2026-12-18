@@ -39,6 +39,18 @@ static func cobrindo(caixa: Rect2, passo_m := 0.25, folga := 4.0) -> Nevoa:
 	return n
 
 
+## Uma névoa da mesma grade, só com luz e coberto (para pintar em outro núcleo e trocar depois).
+func irma() -> Nevoa:
+	var n := Nevoa.new()
+	n.passo = passo
+	n.origem = origem
+	n.largura = largura
+	n.altura = altura
+	n.luz.resize(largura * altura * 3)
+	n.coberto.resize(largura * altura)
+	return n
+
+
 ## Marca o que fica debaixo de laje ou telhado (polígonos no mundo).
 func pintar_coberto(poligonos: Array) -> void:
 	coberto.fill(0)

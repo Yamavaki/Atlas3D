@@ -22,6 +22,7 @@ static func da_receita(dados: Dictionary) -> Array:
 		saida.append({
 			"id": String(l.get("id", "")),
 			"p": Vector2(float(pos[0]), float(pos[2])),
+			"y": float(pos[1]),
 			"cota": cota,
 			"alcance": float(l.get("alcance_m", 8.0)),
 			"cor": Color.from_string(String(l.get("cor", "#ffad5c")), Color.ORANGE),

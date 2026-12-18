@@ -12,6 +12,9 @@ extends Node3D
 const CAMADA_TOKENS := 1 << 10
 const CAMADA_TELA := 1 << 11
 const CAMADA_PROF := 1 << 12
+## Objetos (barril, mesa) e chamas: a câmera do jogo desenha, as do olho não (não tapam a visão do token;
+## só parede, porta, telhado e terreno tapam)
+const CAMADA_OBJETOS := 1 << 13
 const VISTO_PELO_OLHO := 1 | CAMADA_PROF  ## o que as câmeras do olho desenham
 const PERTO := 0.1
 static var SEM_PLACA := DisplayServer.get_name() == "headless"

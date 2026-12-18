@@ -48,6 +48,7 @@ static func achar(bl: Bloqueios, grade: Grade, de: Vector2i, para: Vector2i, tam
 			return saida
 		visitadas += 1
 		if visitadas > limite:
+			parou_no_tempo = true
 			break
 		for dv in VIZINHAS:
 			var prox: Vector2i = atual + dv
@@ -66,7 +67,7 @@ static func achar(bl: Bloqueios, grade: Grade, de: Vector2i, para: Vector2i, tam
 ## Grade de superfícies do último par (bloqueios, grade): refeita quando os bloqueios mudam (receita, portas).
 static var _sup: Superficies = null
 static var visitadas_ultimo := 0  ## nós que o último achar_chaos abriu (medida)
-static var parou_no_tempo := false  ## o último achar parou por tempo (não se sabe se há caminho)
+static var parou_no_tempo := false  ## o último achar parou por tempo ou pelo limite de casas (não se sabe se há caminho)
 ## Até quanto a altura pedida pode ficar do chão da casa (um degrau e um pouco).
 const ALCANCE := Bloqueios.DEGRAU + 0.1
 
@@ -151,6 +152,7 @@ static func achar_chaos(s: Superficies, ini: Vector3i, fim: Vector3i, tamanho :=
 			return {"casas": lista, "cotas": cotas, "custo": custo[atual]}
 		visitadas += 1
 		if visitadas > limite:
+			parou_no_tempo = true
 			break
 		if visitadas % 32 == 0 and Time.get_ticks_usec() - t0 > limite_us:
 			parou_no_tempo = true

@@ -64,16 +64,21 @@ func comodo(construcao: String, cota: float, poli: PackedVector2Array) -> void:
 	_comodos.append({"construcao": construcao, "cota": cota, "poli": poli, "caixa": Vetor2D.caixa(poli).grow(0.01)})
 
 
-## O cômodo onde está o ponto p (x = x, y = altura do piso, z = z), ou {}.
-func comodo_em(p: Vector3) -> Dictionary:
+## O cômodo onde está o ponto p (x = x, y = altura do piso, z = z), ou {}. pode = {construção: cota do
+## andar à vista}: o cômodo do andar à vista da casa debaixo do ponto vale primeiro, seja qual for a altura
+## de p (casa com base mais alta ou mais baixa, andar de cima de outra casa).
+func comodo_em(p: Vector3, pode := {}) -> Dictionary:
 	var q := Vector2(p.x, p.z)
 	var melhor := {}
+	var visto := {}
 	for c: Dictionary in _comodos:
-		if absf(float(c.cota) - p.y) > 0.6 or not (c.caixa as Rect2).has_point(q):
+		if not (c.caixa as Rect2).has_point(q) or not Geometry2D.is_point_in_polygon(q, c.poli):
 			continue
-		if Geometry2D.is_point_in_polygon(q, c.poli) and (melhor.is_empty() or float(c.cota) > float(melhor.cota)):
+		if pode.has(c.construcao) and absf(float(pode[c.construcao]) - float(c.cota)) < 0.01:
+			visto = c
+		if absf(float(c.cota) - p.y) <= 0.6 and (melhor.is_empty() or float(c.cota) > float(melhor.cota)):
 			melhor = c
-	return melhor
+	return visto if not visto.is_empty() else melhor
 
 
 ## A parede (pontas a, b) fica entre a câmera e o cômodo P? A "sombra" da parede (o trecho de chão que
@@ -142,7 +147,7 @@ func decidir(olhar: Vector2, pode: Dictionary, ligado: bool, foco := SEM_FOCO) -
 	var novas := {}
 	var alvo := {}
 	if ligado and foco != SEM_FOCO:
-		alvo = comodo_em(foco)
+		alvo = comodo_em(foco, pode)
 		ligado = not alvo.is_empty()
 	if ligado:
 		for i in _itens:

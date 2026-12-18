@@ -82,8 +82,12 @@ func teste_so_corta_o_que_tapa_o_foco() -> void:
 	verdade(not r.cortada(sul), "a parede longe do foco fica de pé")
 	r.decidir(olhar, pode, true, Vector3(30, 0, 2))
 	igual(r.cortadas().size(), 0, "foco fora de casa: nada corta")
+	# o mouse do mestre fica no plano do andar ativo: a casa debaixo dele pode ter outra base ou outro
+	# andar à vista (pedido do Gustavo, cidade): vale o cômodo do andar à vista dela
 	r.decidir(olhar, pode, true, Vector3(5, 3, 7))
-	igual(r.cortadas().size(), 0, "foco em outro andar: nada corta")
+	verdade(r.cortada(sul) and not r.cortada(meio), "foco em outra altura: o andar à vista da casa corta")
+	r.decidir(olhar, {}, true, Vector3(5, 3, 7))
+	igual(r.cortadas().size(), 0, "casa sem andar que possa cortar: nada corta")
 	# de lado: parede que não cobre o cômodo do foco não corta
 	r.comodo("c1", 0.0, PackedVector2Array([Vector2(10, 5), Vector2(20, 5), Vector2(20, 10), Vector2(10, 10)]))
 	var outra := r.parede("c1", 0.0, Vector2(0, 1), false, true, Vector2(10, 10), Vector2(20, 10))

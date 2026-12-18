@@ -48,6 +48,7 @@ const REGIAO_NUCLEO_US := 4000.0  ## região por conta em outro núcleo
 var _tarefa := -1
 var _tarefa_r := {}
 var _pedido := []  ## [casa, cota] (do mouse, antes de ajustar) da última prévia pedida
+var _incerto := false  ## a última prévia parou antes de saber (tempo/limite): não mostra "sem caminho"
 const PASSOS_TERRENO := 3  ## pedaços da linha do caminho entre duas casas no relevo
 const PASSOS_TELHADO := 6  ## pedaços da linha do caminho entre duas casas em cima do telhado
 
@@ -86,13 +87,17 @@ func andar_ate(casa: Vector2i, cota := NAN) -> bool:
 		cota = editor.altura_ativa()
 	# mirou num chão que não se alcança (o telhado visto de fora): vai para o chão dessa casa que se alcança
 	# (se a região do token já é conhecida; o clique nunca espera ela: num mapa grande seriam segundos)
-	if casa == _casa and is_equal_approx(cota, _cota):
+	# a prévia do mouse já achou este caminho (em outro núcleo, com a altura já acertada): o clique não
+	# refaz as contas
+	var r := _previa_para(casa, cota)
+	if r.is_empty() and casa == _casa and is_equal_approx(cota, _cota):
 		_alvo_alcancavel()
 		cota = _cota
 	var outro := editor.estado.token_na_casa(editor.grade, casa, cota)
 	if outro != "" and outro != escolhido:
 		return false  # casa ocupada
-	var r := _achar(casa, cota)
+	if r.is_empty():
+		r = _achar(casa, cota)
 	if r.get("casas", []).size() < 2:
 		return false
 	# o fim pode ser outra casa: clicar no chão embaixo da escada leva ao degrau de cima dela
@@ -312,10 +317,26 @@ func _ao_mover() -> void:
 	_refazer_previa()
 
 
+## O caminho da prévia, se ela foi para esta casa e altura e começa onde o token está; {} se não.
+func _previa_para(casa: Vector2i, cota: float) -> Dictionary:
+	if caminho.size() < 2 or cotas.size() != caminho.size() or casa != _caminho_para or not is_equal_approx(cota, _cota_para):
+		return {}
+	var tk: Dictionary = editor.estado.tokens[escolhido]
+	if caminho[0] != tk.casa or absf(cotas[0] - float(tk.cota)) > 0.05:
+		return {}
+	return {"casas": caminho.duplicate(), "cotas": cotas.duplicate()}
+
+
+## A prévia já respondeu para a casa debaixo do mouse (enquanto a conta roda, nada de "sem caminho").
+func _pedido_respondido() -> bool:
+	return _caminho_para == _casa
+
+
 func _achar_previa() -> void:
 	_ultima_previa_ms = Time.get_ticks_msec()
 	_previa_pendente = false
 	var r := _achar(_casa, _cota, LIMITE_PREVIA, PREVIA_US)
+	_incerto = Caminho.parou_no_tempo
 	caminho.assign(r.get("casas", []))
 	cotas.assign(r.get("cotas", []))
 	_caminho_para = _casa
@@ -523,7 +544,7 @@ func _refazer_previa() -> void:
 			# cópia transparente do token onde ele vai parar
 			_por_fantasma(Vector3(fim.x, _cota_i(caminho.size() - 1), fim.y))
 			com_fantasma = true
-		elif _tem_casa and _casa != tk.casa and _porta.is_empty() and editor.estado.token_na_casa(g, _casa, _cota) == "":
+		elif _tem_casa and _casa != tk.casa and _porta.is_empty() and not _incerto and _pedido_respondido() and editor.estado.token_na_casa(g, _casa, _cota) == "":
 			var c := _local_de_mundo(g.centro(_casa))
 			var r := lado * 0.3
 			var y := _cota if not is_nan(_cota) else editor.altura_ativa()
@@ -648,7 +669,8 @@ static func _conta(sup: Superficies, bl: Bloqueios, g: Grade, tk: Dictionary, pe
 		if escada == "":
 			cota = _cota_alcancavel(sup, ini, pedido[0], cota)
 		var a := Caminho.achar_andares(bl, g, tk.casa, float(tk.cota), pedido[0], cota, int(tk.tamanho), LIMITE_PREVIA, PREVIA_NUCLEO_US)
-		r = {"pedido": pedido, "cota": cota, "casas": a.get("casas", []), "cotas": a.get("cotas", [])}
+		r = {"pedido": pedido, "cota": cota, "casas": a.get("casas", []), "cotas": a.get("cotas", []),
+			"incerto": Caminho.parou_no_tempo}
 	sup.preparar(ini)
 	sup.avancar(REGIAO_NUCLEO_US)
 	return r
@@ -680,6 +702,7 @@ func _receber_conta() -> void:
 		return
 	caminho.assign(r.casas)
 	cotas.assign(r.cotas)
+	_incerto = bool(r.incerto)
 	_caminho_para = _casa
 	_cota_para = _cota
 	_refazer_previa()

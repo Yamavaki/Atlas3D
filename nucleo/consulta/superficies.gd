@@ -32,8 +32,9 @@ var _fila: Array[Vector3i] = []
 var _fila_i := 0
 var _degraus := {}  ## casa -> [{y, escada, construcao}] (montado uma vez)
 var _cadeias: Array = []  ## por escada: [[casa, y, tolerância], ...] do pé ao topo
-var _pulos := {}  ## nó -> [nó]: ligações pela escada (resolvidas na primeira pergunta)
-var _pulos_prontos := false
+var _cadeias_em := {}  ## casa -> [índice da cadeia]: as escadas que passam pela casa
+var _pulos := {}  ## nó -> [nó]: ligações pela escada (cada cadeia resolvida quando uma casa dela é perguntada)
+var _cadeia_feita := {}  ## índice da cadeia -> true
 
 
 static func de(bloqueios: Bloqueios, g: Grade) -> Superficies:
@@ -106,7 +107,7 @@ func invalidar(caixa: Rect2) -> void:
 	_enchendo = -1
 	_fila = []
 	_pulos.clear()
-	_pulos_prontos = false
+	_cadeia_feita.clear()
 
 
 ## Cópia para outros Bloqueios que só mudaram dentro da caixa (porta abriu): fica o que foi calculado
@@ -120,6 +121,7 @@ func para(novo: Bloqueios, caixa: Rect2) -> Superficies:
 	s._niveis = _niveis
 	s._degraus = _degraus
 	s._cadeias = _cadeias
+	s._cadeias_em = _cadeias_em
 	s._pedacos = _pedacos.duplicate()
 	s._ligacoes = _ligacoes.duplicate()
 	s.invalidar(caixa)
@@ -195,12 +197,22 @@ func _montar_escadas() -> void:
 			_degraus[d.casa].append({"y": float(d.cota), "escada": String(lg.id), "construcao": String(lg.get("construcao", ""))})
 			cadeia.append([d.casa, float(d.cota), MESMO])
 		cadeia.append([ct, float(lg.cota_topo), PULO])
+		for c in cadeia:
+			if not _cadeias_em.has(c[0]):
+				_cadeias_em[c[0]] = []
+			if not _cadeias_em[c[0]].has(_cadeias.size()):
+				_cadeias_em[c[0]].append(_cadeias.size())
 		_cadeias.append(cadeia)
 
 
-func _resolver_pulos() -> void:
-	_pulos_prontos = true
-	for cadeia in _cadeias:
+## Liga os nós das escadas que passam pela casa (só elas: numa cidade, resolver todas de uma vez custava
+## centenas de ms no primeiro clique).
+func _resolver_pulos(casa: Vector2i) -> void:
+	for i: int in _cadeias_em.get(casa, []):
+		if _cadeia_feita.has(i):
+			continue
+		_cadeia_feita[i] = true
+		var cadeia: Array = _cadeias[i]
 		var nos: Array = []
 		for c in cadeia:
 			var no := no_em(c[0], c[1], c[2])
@@ -225,8 +237,7 @@ func _pular(a: Vector3i, b: Vector3i) -> void:
 func ligacoes(no: Vector3i) -> Array:
 	if _ligacoes.has(no):
 		return _ligacoes[no]
-	if not _pulos_prontos:
-		_resolver_pulos()
+	_resolver_pulos(Vector2i(no.x, no.y))
 	var saida: Array = []
 	var A := chao(no)
 	if not A.is_empty() and A.tipo != "degrau":

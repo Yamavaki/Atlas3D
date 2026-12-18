@@ -43,7 +43,13 @@ static func poligono(bl: Bloqueios, origem: Vector2, alcance: float, mascara := 
 			angulos.append(ang)
 			angulos.append(fposmod(ang + DESVIO, TAU))
 	angulos.sort()
-	var n := pa.size()
+	var cestos := _cestos(pa, pe)
+	# morro: o relevo é contado só nos raios do anel (passo regular); o raio de uma ponta de parede usa o
+	# menor dos dois raios do anel em volta dele (amostrar o chão em milhares de raios custava ~0,2 s)
+	var morros := PackedFloat32Array()
+	if bl and bl.terreno:
+		for i in anel:
+			morros.append(_morro(bl.terreno, origem, Vector2.from_angle(TAU * i / anel), alcance, olho_y))
 	var saida := PackedVector2Array()
 	var ultimo := Vector2.INF
 	var ang_ant := -1.0
@@ -53,7 +59,8 @@ static func poligono(bl: Bloqueios, origem: Vector2, alcance: float, mascara := 
 		ang_ant = ang
 		var d := Vector2.from_angle(ang)
 		var t_min := alcance
-		for k in n:
+		# só as paredes da fatia de ângulo do raio (numa cidade, de milhares para poucas dezenas)
+		for k: int in cestos[mini(floori(ang / TAU * FATIAS), FATIAS - 1)]:
 			# raio origem + t·d contra o segmento pa + u·pe (produto vetorial 2D)
 			var e := pe[k]
 			var den := d.x * e.y - d.y * e.x
@@ -66,13 +73,46 @@ static func poligono(bl: Bloqueios, origem: Vector2, alcance: float, mascara := 
 			var u := (w.x * d.y - w.y * d.x) / den
 			if u >= 0.0 and u <= 1.0:
 				t_min = t
-		if bl and bl.terreno:
-			t_min = _morro(bl.terreno, origem, d, t_min, olho_y)
+		if not morros.is_empty():
+			var f := ang / TAU * anel
+			var i0 := floori(f) % anel
+			var exato := absf(f - roundf(f)) < 1e-4
+			t_min = minf(t_min, morros[roundi(f) % anel] if exato else minf(morros[i0], morros[(i0 + 1) % anel]))
 		var p := origem + d * t_min
 		if p.distance_squared_to(ultimo) > 1e-8:
 			saida.append(p)
 			ultimo = p
 	return saida
+
+
+const FATIAS := 720  ## fatias de ângulo do índice das paredes (meio grau cada)
+
+
+## Índice das paredes por fatia de ângulo vista da origem: para cada fatia, as paredes (índice em pa/pe)
+## que algum raio dela pode cruzar. Parede que passa pela origem entra em todas.
+static func _cestos(pa: PackedVector2Array, pe: PackedVector2Array) -> Array:
+	var cestos: Array = []
+	cestos.resize(FATIAS)
+	for i in FATIAS:
+		cestos[i] = PackedInt32Array()
+	var escala := FATIAS / TAU
+	for k in pa.size():
+		var a := pa[k]
+		var b := a + pe[k]
+		var ia := 0
+		var varre := FATIAS - 1
+		if a.length_squared() > 1e-10 and b.length_squared() > 1e-10:
+			var aa := fposmod(a.angle(), TAU)
+			var giro := wrapf(b.angle() - a.angle(), -PI, PI)
+			if absf(giro) < PI - 1e-4:  # (quase meia volta: a parede passa pela origem, vai em todas)
+				var ini := aa if giro >= 0.0 else fposmod(aa + giro, TAU)
+				ia = floori(ini * escala)
+				varre = floori((ini + absf(giro)) * escala) - ia + 1
+		for j in mini(varre + 1, FATIAS):
+			var c: PackedInt32Array = cestos[(ia + j) % FATIAS]
+			c.append(k)
+			cestos[(ia + j) % FATIAS] = c
+	return cestos
 
 
 ## Até onde o raio (origem + t·d, no plano) vê por cima do relevo: para no primeiro ponto em que um alvo

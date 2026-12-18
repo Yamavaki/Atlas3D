@@ -56,3 +56,30 @@ func teste_andar_cortado_some_do_lote() -> void:
 	xf = LotesInstancias._xf(it)
 	verdade(not xf.basis.get_scale().is_zero_approx(), "corte tirado: volta")
 	cm.queue_free()
+
+
+## A chama da tocha (como os objetos) não tapa a visão do token: o lote dela fica na camada que só a
+## câmera do jogo desenha; a porta continua na camada do mundo (porta fechada tapa).
+func teste_objeto_e_chama_nao_tapam_o_olho() -> void:
+	var cm := ConstrutorMapa.new()
+	cm.receita = ""
+	arvore.root.add_child(cm)
+	cm.estado = EstadoMesa.new()
+	var d: Dictionary = Receita.ler(SOBRADO).dados
+	d["luzes"] = [{"id": "l1", "tipo": "tocha", "pos": [2, 2, 2]}]
+	cm.estado.sincronizar(d)
+	cm.montar(d)
+	cm.folhas_lote.atualizar()
+	var chama := _item(cm, "l1")
+	verdade(not chama.is_empty(), "a chama está num lote")
+	var porta := _item(cm, "b1")
+	var camadas := {}
+	for k in cm.folhas_lote._lotes:
+		var lote: Dictionary = cm.folhas_lote._lotes[k]
+		for it in lote.itens:
+			camadas[it.folha] = (lote.no as MultiMeshInstance3D).layers
+	igual(camadas.get("l1"), OlhoVisao.CAMADA_OBJETOS, "lote da chama: só a câmera do jogo")
+	igual(camadas.get("b1"), 1, "lote da porta: o olho vê (tapa)")
+	verdade(OlhoVisao.VISTO_PELO_OLHO & OlhoVisao.CAMADA_OBJETOS == 0, "as câmeras do olho não desenham objetos")
+	verdade(not porta.is_empty(), "porta no lote")
+	cm.queue_free()

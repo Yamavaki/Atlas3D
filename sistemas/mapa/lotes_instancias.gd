@@ -74,14 +74,17 @@ func _por_no(id: String, no: Node3D) -> bool:
 			continue
 		var caixa := m.mesh is BoxMesh
 		var malha: Mesh = _caixa if caixa else m.mesh
-		var chave := [_regiao(m.global_position), malha, m.material_override, m.cast_shadow]
+		# as camadas da peça seguem no lote (objeto e chama não tapam a visão do token: OlhoVisao.CAMADA_OBJETOS)
+		var camadas: int = m.layers if m.layers != 0 else int(m.get_meta("camadas", 1))
+		var chave := [_regiao(m.global_position), malha, m.material_override, m.cast_shadow, camadas]
 		if not _lotes.has(chave):
-			_lotes[chave] = {"no": null, "itens": [], "mat": m.material_override, "sombra": m.cast_shadow, "reg": chave[0], "malha": malha}
+			_lotes[chave] = {"no": null, "itens": [], "mat": m.material_override, "sombra": m.cast_shadow, "reg": chave[0], "malha": malha, "camadas": camadas}
 		var lote: Dictionary = _lotes[chave]
 		var item := {"mi": m, "tamanho": (m.mesh as BoxMesh).size if caixa else Vector3.ONE, "folha": id}
 		lote.itens.append(item)
 		lote["refazer"] = true
 		lista.append(item)
+		m.set_meta("camadas", camadas)
 		m.layers = 0  # não desenha sozinha (nem nas câmeras do olho): o lote desenha
 	if lista.is_empty():
 		return false
@@ -184,6 +187,7 @@ func _montar(k: Variant, lote: Dictionary) -> void:
 		no.name = "Lote_%d_%d" % [reg.x, reg.y]
 		no.material_override = lote.mat
 		no.cast_shadow = lote.sombra
+		no.layers = lote.camadas
 		no.multimesh = MultiMesh.new()
 		no.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		no.multimesh.mesh = lote.malha
