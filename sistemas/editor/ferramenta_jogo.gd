@@ -114,6 +114,23 @@ func andar_ate(casa: Vector2i, cota := NAN) -> bool:
 	return true
 
 
+## Alcance da visão (m) do token escolhido: o campo visao_m dele na receita (sem campo: o padrão da
+## CamadaVisao). NAN sem token escolhido.
+func visao_do_escolhido() -> float:
+	for t in editor.dados.get("tokens_iniciais", []):
+		if String(t.get("id", "")) == escolhido and escolhido != "":
+			return float(t.get("visao_m", CamadaVisao.VISAO_PADRAO_M))
+	return NAN
+
+
+## Muda o alcance da visão do token escolhido (entra no Desfazer e no arquivo).
+func mudar_visao(metros: float) -> bool:
+	if escolhido == "" or is_nan(visao_do_escolhido()):
+		return false
+	var op := Operacoes.muda(editor.dados, ["tokens_iniciais", escolhido], {"visao_m": snappedf(clampf(metros, 1.0, 500.0), 0.5)})
+	return not op.is_empty() and editor.aplicar({"ops": [op], "nome": "Visão do token"})
+
+
 ## O mestre leva o token escolhido direto para a casa (sem caminho: Shift+clique). Serve para tirar
 ## token preso (fora do andar, em cima do nada) e para pôr onde quiser.
 func levar_token(casa: Vector2i, cota: float) -> bool:

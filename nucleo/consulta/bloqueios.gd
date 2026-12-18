@@ -244,7 +244,8 @@ func niveis() -> Array:
 ## Os níveis (como niveis()) que têm piso dentro da caixa (mundo). Chão sem piso (mapa sem terreno) conta
 ## sempre. Serve para a névoa entre andares não olhar o andar de uma casa a 50 m (custava 100-400 ms por
 ## casa andada dentro de casa no mapa com várias casas).
-func niveis_perto(caixa: Rect2) -> Array:
+## construcao: só os pisos dessa construção (a casa do token; as outras o olho 3D já vê).
+func niveis_perto(caixa: Rect2, construcao := "") -> Array:
 	var saida: Array = []
 	for n in niveis():
 		var k := _chave_cota(float(n))
@@ -252,6 +253,8 @@ func niveis_perto(caixa: Rect2) -> Array:
 			saida.append(n)
 			continue
 		for pz in _pisos[k]:
+			if construcao != "" and String(pz.get("construcao", "")) != construcao:
+				continue
 			if (pz.caixa as Rect2).intersects(caixa):
 				saida.append(n)
 				break
@@ -291,6 +294,14 @@ func tem_piso(p: Vector2, cota := 0.0) -> bool:
 	if _chao.has(k) or (_pisos.is_empty() and absf(cota) < 0.05 and terreno == null):
 		return true
 	return not piso_em(p, cota).is_empty()
+
+
+## A construção do piso do andar "cota" em p, contando os furos (escada) como dele; "" fora de casa.
+func construcao_em(p: Vector2, cota := 0.0) -> String:
+	for pz in _pisos.get(_chave_cota(cota), []):
+		if pz.caixa.has_point(p) and Geometry2D.is_point_in_polygon(p, pz.poli):
+			return String(pz.get("construcao", ""))
+	return ""
 
 
 ## O piso de um andar de cima debaixo de p (fora dos furos): {caixa, poli, furos, construcao}; {} se não há.

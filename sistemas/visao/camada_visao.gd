@@ -5,7 +5,7 @@ extends Node3D
 ## Entrada: o construtor (receita e nível), o editor (estado, bloqueios, ver_como) se houver.
 ## Saída: um quadro de tela com o shader nevoa_tela e tokens escondidos fora da visão. Conta tudo com Visao/Luz/Nevoa.
 
-const VISAO_PADRAO_M := 24.0
+const VISAO_PADRAO_M := 60.0  ## mapa aberto (pedido do Gustavo); cada token pode ter a sua (visao_m)
 
 @export var construtor: ConstrutorMapa
 @export var editor: EditorCena  ## opcional: sem editor não há "ver como", só a luz pintada
@@ -238,7 +238,7 @@ func refazer(andando := false) -> void:
 		# (parede de casa, telhado) e o morro (Visao._morro). A névoa de fora é uma camada só, a do terreno.
 		var no_terreno := bl.no_terreno(centro, float(tk.cota))
 		var p := {"centro": centro, "alcance": _visao_m(quem), "andar": andar, "cota": float(tk.cota),
-			"no_telhado": no_telhado, "no_terreno": no_terreno}
+			"no_telhado": no_telhado, "no_terreno": no_terreno, "nevoa": nevoa}
 		olho.resolucao = int(construtor.ajustes().get("resolucao_olho", 256))
 		olho.ler_pontos = AMOSTRAS_OLHO if explorado3d else 0
 		var de := Vector3(centro.x, float(tk.cota) + Visao.OLHO, centro.y)
@@ -308,17 +308,29 @@ static func calcular_visao(bl: Bloqueios, p: Dictionary) -> Dictionary:
 	# em cima do telhado ou no terreno: só o que é mais alto que o olho tapa (prédio vizinho, morro)
 	var olho_y: float = p.cota + Visao.OLHO if p.no_telhado or p.no_terreno else NAN
 	var poli := Visao.poligono(bl, centro, alcance, Bloqueios.VISAO, andar, olho_y)
-	var r := {"poligono": poli, "niveis": bl.niveis(), "outros": [], "vistos": {}}
+	var nv: Nevoa = p.get("nevoa")
+	# as faixas de texels da névoa também saem daqui (só leem a grade): a linha principal só pinta
+	var r := {"poligono": poli, "niveis": bl.niveis(), "outros": [], "vistos": {}, "nevoa": nv,
+		"faixas": nv.faixas(poli) if nv else [], "faixas_outros": {}}
 	if p.no_terreno:
 		return r
-	# só andares com piso ao alcance da vista (os das outras casas, longe, não contam)
-	var perto := bl.niveis_perto(Rect2(centro - Vector2.ONE * alcance, Vector2.ONE * alcance * 2.0))
+	# só andares com piso ao alcance da vista e, dentro de uma casa, só os andares dela: o que se vê das
+	# outras casas (parede, telhado, janela de cima) o olho 3D já mostra; contar os andares delas custava
+	# até 900 ms por passo com a visão de 60 m
+	var dono := bl.construcao_em(centro, andar)
+	var perto := bl.niveis_perto(Rect2(centro - Vector2.ONE * alcance, Vector2.ONE * alcance * 2.0), dono)
 	var outros: Array = perto.filter(func(n): return absf(float(n) - andar) > 0.05)
 	outros.sort_custom(func(a, b): return absf(float(a) - andar) < absf(float(b) - andar))
 	outros = outros.slice(0, CAMADAS - 1)
 	var pe_do_olho: float = p.cota if p.no_telhado else andar
 	r.outros = outros
 	r.vistos = Visao.entre_andares(bl, centro, pe_do_olho, alcance, poli, outros)
+	if nv:
+		for L in r.vistos:
+			var todas: Array = []
+			for pv in r.vistos[L]:
+				todas.append_array(nv.faixas(pv))
+			r.faixas_outros[L] = todas
 	return r
 
 
@@ -326,7 +338,11 @@ static func calcular_visao(bl: Bloqueios, p: Dictionary) -> Dictionary:
 func _aplicar_visao(p: Dictionary, r: Dictionary) -> void:
 	poligono_visao = r.poligono
 	_trocar_andar_nevoa(ANDAR_TERRENO if p.no_terreno else float(p.andar))
-	nevoa.ver([poligono_visao])
+	var mesma: bool = r.get("nevoa") == nevoa  # a grade da névoa pode ter sido refeita enquanto contava
+	if mesma:
+		nevoa.ver_faixas(r.faixas)
+	else:
+		nevoa.ver([poligono_visao])
 	_subir("visivel", nevoa.imagem_visivel())
 	_subir("explorado", nevoa.imagem_explorado())
 	if p.no_terreno:
@@ -334,7 +350,7 @@ func _aplicar_visao(p: Dictionary, r: Dictionary) -> void:
 		_mat.set_shader_parameter("faixa0", Vector2(-1.0e5, 1.0e5))
 		_mat.set_shader_parameter("camadas", 1)
 	else:
-		_outros_andares(r.niveis, float(p.andar), r.outros, r.vistos)
+		_outros_andares(r.niveis, float(p.andar), r.outros, r.vistos, r.faixas_outros if mesma else {})
 
 
 func _fim_refazer() -> void:
@@ -476,7 +492,7 @@ func _trocar_andar_nevoa(cota: float) -> void:
 
 ## Os outros andares que o token vê pelos vãos (escada, mezanino, janela para fora): até 3 camadas, as mais
 ## perto do andar dele. O shader escolhe a camada pela altura de cada pixel (faixa de cada andar).
-func _outros_andares(niv: Array, andar: float, outros: Array, vistos: Dictionary) -> void:
+func _outros_andares(niv: Array, andar: float, outros: Array, vistos: Dictionary, faixas := {}) -> void:
 	var antigas := {}
 	for c in nevoa.camadas:
 		antigas[roundi(float(c.cota) * 10.0)] = c
@@ -493,7 +509,10 @@ func _outros_andares(niv: Array, andar: float, outros: Array, vistos: Dictionary
 			if ex == null or ex.get_width() != nevoa.largura or ex.get_height() != nevoa.altura:
 				ex = nevoa.imagem_vazia()
 			c = {"cota": L, "vis": nevoa.imagem_vazia(), "exp": ex}
-		nevoa.ver_camada(c.vis, c.exp, vistos.get(L, []))
+		if faixas.has(L):
+			nevoa.ver_camada_faixas(c.vis, c.exp, faixas[L])
+		else:
+			nevoa.ver_camada(c.vis, c.exp, vistos.get(L, []))
 		_explorados[k] = c.exp
 		nevoa.camadas.append(c)
 		_subir("visivel%d" % i, c.vis)

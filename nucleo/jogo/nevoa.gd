@@ -53,26 +53,39 @@ func imagem_coberto() -> Image:
 
 ## Troca o que está visível agora (e soma ao explorado).
 func ver(poligonos: Array) -> void:
+	var todas: Array = []
+	for poli in poligonos:
+		todas.append_array(faixas(poli))
+	ver_faixas(todas)
+
+
+## O mesmo de ver, com as faixas já contadas (faixas(), que pode rodar em outro núcleo).
+func ver_faixas(lista: Array) -> void:
 	# pinta faixas inteiras numa imagem (fill_rect é nativo): texel por texel levava ~7 ms por passo
 	var vis := Image.create_empty(largura, altura, false, Image.FORMAT_L8)
 	var expl := Image.create_from_data(largura, altura, false, Image.FORMAT_L8, explorado)
-	for poli in poligonos:
-		for f in _faixas(poli):
-			var r := Rect2i(f.y, f.x, f.z - f.y + 1, 1)
-			vis.fill_rect(r, Color.WHITE)
-			expl.fill_rect(r, Color.WHITE)
+	for f in lista:
+		var r := Rect2i(f.y, f.x, f.z - f.y + 1, 1)
+		vis.fill_rect(r, Color.WHITE)
+		expl.fill_rect(r, Color.WHITE)
 	visivel = vis.get_data()
 	explorado = expl.get_data()
 
 
 ## Pinta uma camada de outro andar: vis = só o de agora; expl (o explorado daquele andar) soma.
 func ver_camada(vis: Image, expl: Image, poligonos: Array) -> void:
-	vis.fill(Color.BLACK)
+	var todas: Array = []
 	for poli in poligonos:
-		for f in _faixas(poli):
-			var r := Rect2i(f.y, f.x, f.z - f.y + 1, 1)
-			vis.fill_rect(r, Color.WHITE)
-			expl.fill_rect(r, Color.WHITE)
+		todas.append_array(faixas(poli))
+	ver_camada_faixas(vis, expl, todas)
+
+
+func ver_camada_faixas(vis: Image, expl: Image, lista: Array) -> void:
+	vis.fill(Color.BLACK)
+	for f in lista:
+		var r := Rect2i(f.y, f.x, f.z - f.y + 1, 1)
+		vis.fill_rect(r, Color.WHITE)
+		expl.fill_rect(r, Color.WHITE)
 
 
 func imagem_vazia() -> Image:
@@ -148,8 +161,10 @@ func _dentro(t: Vector2i) -> bool:
 	return t.x >= 0 and t.y >= 0 and t.x < largura and t.y < altura
 
 
-## Faixas de texels dentro do polígono: [Vector3i(linha, x0, x1)].
-func _faixas(poli: PackedVector2Array) -> Array[Vector3i]:
+## Faixas de texels dentro do polígono: [Vector3i(linha, x0, x1)]. Só lê a grade (origem, passo, tamanho):
+## pode rodar em outro núcleo. Cada aresta é vista uma vez (cai nas linhas que cruza); antes cada linha
+## olhava todas as arestas (polígono de visão de 60 m: centenas de linhas × centenas de arestas).
+func faixas(poli: PackedVector2Array) -> Array[Vector3i]:
 	var saida: Array[Vector3i] = []
 	var n := poli.size()
 	if n < 3:
@@ -159,21 +174,43 @@ func _faixas(poli: PackedVector2Array) -> Array[Vector3i]:
 		caixa = caixa.expand(p)
 	var y0 := maxi(0, floori((caixa.position.y - origem.y) / passo))
 	var y1 := mini(altura - 1, ceili((caixa.end.y - origem.y) / passo))
-	for ty in range(y0, y1 + 1):
-		var z := origem.y + (ty + 0.5) * passo
-		var cortes: Array[float] = []
-		for k in n:
-			var a := poli[k]
-			var b := poli[(k + 1) % n]
-			if (a.y <= z and b.y > z) or (b.y <= z and a.y > z):
-				cortes.append(a.x + (z - a.y) / (b.y - a.y) * (b.x - a.x))
-		cortes.sort()
-		for c in range(0, cortes.size() - 1, 2):
-			var x0 := maxi(0, ceili((cortes[c] - origem.x) / passo - 0.5))
-			var x1 := mini(largura - 1, floori((cortes[c + 1] - origem.x) / passo - 0.5))
+	if y1 < y0:
+		return saida
+	var cortes: Array = []
+	cortes.resize(y1 - y0 + 1)
+	for i in cortes.size():
+		cortes[i] = []  # Array (referência): PackedFloat32Array dentro de Array é cópia e o append se perdia
+	var ip := 1.0 / passo
+	for k in n:
+		var a := poli[k]
+		var b := poli[(k + 1) % n]
+		if is_equal_approx(a.y, b.y):
+			continue
+		var lo := minf(a.y, b.y)
+		var hi := maxf(a.y, b.y)
+		# linhas cujo centro z = origem + (ty + 0,5) × passo fica em [lo, hi)
+		var t0 := maxi(y0, ceili((lo - origem.y) * ip - 0.5))
+		var t1 := mini(y1, ceili((hi - origem.y) * ip - 0.5) - 1)
+		var inv := (b.x - a.x) / (b.y - a.y)
+		for ty in range(t0, t1 + 1):
+			var z := origem.y + (ty + 0.5) * passo
+			(cortes[ty - y0] as Array).append(a.x + (z - a.y) * inv)
+	for i in cortes.size():
+		var c: Array = cortes[i]
+		if c.size() < 2:
+			continue
+		c.sort()
+		var ty := y0 + i
+		for j in range(0, c.size() - 1, 2):
+			var x0 := maxi(0, ceili((c[j] - origem.x) * ip - 0.5))
+			var x1 := mini(largura - 1, floori((c[j + 1] - origem.x) * ip - 0.5))
 			if x1 >= x0:
 				saida.append(Vector3i(ty, x0, x1))
 	return saida
+
+
+func _faixas(poli: PackedVector2Array) -> Array[Vector3i]:
+	return faixas(poli)
 
 
 ## Chama faz(índice, centro do texel) para cada texel cujo centro está dentro do polígono.

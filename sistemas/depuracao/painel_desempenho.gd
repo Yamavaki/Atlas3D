@@ -17,6 +17,20 @@ var _meta: Label
 var _vp: RID
 var _soma := {"cpu": 0.0, "gpu": 0.0, "n": 0, "pior": 0.0, "scripts": 0.0, "desenho": 0.0, "real_pior": 0.0}
 var _ultimo_us := 0
+var _marca_inicio: _Marca
+var _marca_fim: _Marca
+
+
+## Marca a hora em que roda: um no começo de todos os _process (prioridade mais baixa) e outro no fim.
+## A diferença é o tempo dos scripts neste quadro (Performance.TIME_PROCESS é o PIOR do último segundo).
+class _Marca extends Node:
+	var us := 0
+	var inicio: _Marca  ## no do fim: o do começo (para medir o quadro)
+	var dur_ms := 0.0  ## no do fim: scripts do último quadro
+	func _process(_d: float) -> void:
+		us = Time.get_ticks_usec()
+		if inicio:
+			dur_ms = (us - inicio.us) / 1000.0
 var _t := 0.0
 ## Última medida (média): {desenhos, triangulos, vram_mb, quadro_ms, cpu_ms, gpu_ms}. Os testes leem daqui.
 var medidas: Dictionary = {}
@@ -30,6 +44,13 @@ func _ready() -> void:
 	_rotulo = _novo_rotulo(caixa, Color(1, 1, 1))
 	_meta = _novo_rotulo(caixa, COR_OK)
 	_novo_rotulo(caixa, Color(1, 1, 1)).text = "Botão direito: girar   meio ou WASD: mover   roda: zoom   Q/E: girar"
+	_marca_inicio = _Marca.new()
+	_marca_inicio.process_priority = -1000000
+	_marca_fim = _Marca.new()
+	_marca_fim.process_priority = 1000000
+	_marca_fim.inicio = _marca_inicio
+	add_child(_marca_inicio)
+	add_child(_marca_fim)
 	_vp = get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(_vp, true)
 	if construtor:
@@ -51,7 +72,8 @@ func _ao_construir(info: Dictionary) -> void:
 
 
 func _process(d: float) -> void:
-	var scripts := Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+	# scripts do quadro anterior (início e fim dele já passaram): do primeiro ao último _process
+	var scripts := _marca_fim.dur_ms
 	var desenho := RenderingServer.get_frame_setup_time_cpu() + RenderingServer.viewport_get_measured_render_time_cpu(_vp)
 	var cpu_agora := scripts + desenho
 	_soma.cpu += cpu_agora
@@ -98,7 +120,7 @@ func _process(d: float) -> void:
 	}
 	var nivel := construtor.nivel if construtor else "medio"
 	var gpu_txt := "GPU %s" % _ms(gpu) if gpu > 0.0 else "GPU sem medida"
-	_rotulo.text = "FPS %d (pior intervalo %s ms)   quadro %s ms (CPU %s = scripts %s + desenho %s, pior %s · %s)   desenhos %d (+%d da interface)   triângulos %d   VRAM %.0f MB\nMáquina fraca (%d núcleos, ×%s): CPU ≈ %s ms, pior ≈ %s ms · este PC: %d núcleos\nNível: %s (1 baixo, 2 médio, 3 alto) · feito para %s" % [Engine.get_frames_per_second(), _ms(real_pior), _ms(medidas.quadro_ms), _ms(cpu), _ms(parte_scripts), _ms(parte_desenho), _ms(pior), gpu_txt, medidas.desenhos, medidas.desenhos_tela, medidas.triangulos, medidas.vram_mb, MaquinaFraca.NUCLEOS, _ms(MaquinaFraca.fator()), _ms(medidas.fraca_ms), _ms(medidas.fraca_pior_ms), OS.get_processor_count(), nivel, Qualidade.de(nivel).aparelho]
+	_rotulo.text = "FPS %d (pior intervalo %s ms)   quadro %s ms (CPU %s = scripts %s + desenho %s, pior %s · %s)   desenhos %d (+%d da interface)   triângulos %d   VRAM %.0f MB\nNo %s (%d núcleos/%d threads): CPU ≈ %s ms (×%s), pior ≈ %s ms, placa HD 620 ≈ %s ms (×%s) · este PC: %d threads\nNível: %s (1 baixo, 2 médio, 3 alto) · feito para %s" % [Engine.get_frames_per_second(), _ms(real_pior), _ms(medidas.quadro_ms), _ms(cpu), _ms(parte_scripts), _ms(parte_desenho), _ms(pior), gpu_txt, medidas.desenhos, medidas.desenhos_tela, medidas.triangulos, medidas.vram_mb, MaquinaFraca.NOME, MaquinaFraca.NUCLEOS, MaquinaFraca.THREADS, _ms(medidas.fraca_ms), _ms(MaquinaFraca.fator()), _ms(medidas.fraca_pior_ms), _ms(MaquinaFraca.estimar_gpu(gpu)), _ms(MaquinaFraca.fator_gpu()), OS.get_processor_count(), nivel, Qualidade.de(nivel).aparelho]
 	_mostrar_meta(nivel)
 
 
@@ -108,10 +130,12 @@ func _mostrar_meta(nivel: String) -> void:
 	# baixo e médio são para máquina simples: a meta confere o quadro estimado nela, não o deste PC
 	var conta := medidas.duplicate()
 	if q.get("estimar_fraca", false):
-		conta.quadro_ms = maxf(float(medidas.fraca_ms), float(medidas.gpu_ms))
+		var gpu_alvo := MaquinaFraca.estimar_gpu(float(medidas.gpu_ms)) if q.get("estimar_gpu", false) else float(medidas.gpu_ms)
+		# estável: vale o pior quadro (a engasgada), não a média
+		conta.quadro_ms = maxf(float(medidas.fraca_pior_ms), gpu_alvo)
 	var fora := Qualidade.estouros(nivel, conta)
 	var uso := Qualidade.uso(nivel, conta)
-	var linha := "Meta: até %d desenhos, %s triângulos, %s ms por quadro%s" % [meta.desenhos, _milhar(meta.triangulos), _ms(meta.quadro_ms), " (na máquina fraca)" if q.get("estimar_fraca", false) else ""]
+	var linha := "Meta: até %d desenhos, %s triângulos, %s ms por quadro%s" % [meta.desenhos, _milhar(meta.triangulos), _ms(meta.quadro_ms), (" (no %s)" % MaquinaFraca.NOME) if q.get("estimar_fraca", false) else ""]
 	if fora.is_empty():
 		linha += "   ok, usando %d%% da meta" % roundi(uso * 100.0)
 	else:

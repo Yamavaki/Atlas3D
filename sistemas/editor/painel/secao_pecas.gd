@@ -19,6 +19,8 @@ var _folhas: OptionButton
 var _largura: SpinBox
 var _altura: SpinBox
 var _peitoril: SpinBox
+var _linha_token: Control
+var _visao: SpinBox
 
 
 func montar() -> void:
@@ -56,6 +58,12 @@ func montar() -> void:
 	_peitoril.value_changed.connect(func(x): _medidas({"peitoril_m": x}))
 	_linhas_abertura.assign([lm, la, lp])
 
+	# Jogar com um token escolhido: até onde ele enxerga
+	_linha_token = UI.linha(self, "Visão")
+	_visao = UI.numero(_linha_token, 1.0, 500.0, 1.0, CamadaVisao.VISAO_PADRAO_M, " m")
+	_visao.tooltip_text = "Até onde o token escolhido enxerga (metros)"
+	_visao.value_changed.connect(func(x): if not mudando() and _jogo(): _jogo().mudar_visao(x))
+
 
 func atualizar() -> void:
 	var de_pilar := ferr_andar != null and editor.modo == "pilar"
@@ -70,6 +78,14 @@ func atualizar() -> void:
 		c.visible = de_abertura
 	if de_abertura:
 		_mostrar_medidas()
+	var v := _jogo().visao_do_escolhido() if _jogo() else NAN
+	_linha_token.visible = not is_nan(v)
+	if not is_nan(v):
+		_visao.set_value_no_signal(v)
+
+
+func _jogo() -> FerramentaJogo:
+	return editor.ferramenta_ativa() as FerramentaJogo if editor.modo == "jogar" else null
 
 
 func _mudar_pilar(campos: Dictionary) -> void:
