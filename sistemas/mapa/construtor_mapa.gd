@@ -210,20 +210,25 @@ func corte_de(id_construcao: String) -> float:
 	return float(cortes.get(id_construcao, corte_m))
 
 
+const FOLGA_CORTE := 0.08  ## m (ver _aplicar_corte)
+
+
 func _aplicar_corte(no: Node3D) -> void:
 	if not is_instance_valid(no):
 		return
-	var corte := corte_de(String(no.name))
+	# folga: a altura do token vem dos Bloqueios, que guardam os andares de 10 em 10 cm (casa com base 2,13 m:
+	# o andar dela é "2,1"); sem a folga o próprio andar do token ficava cortado e a casa sumia
+	var corte := corte_de(String(no.name)) + FOLGA_CORTE
 	for filho in no.get_children():
 		var andar := filho as Node3D
 		if andar and andar.name.begins_with("Andar_"):
-			var cortado := no.position.y + andar.position.y > corte + 0.01
+			var cortado := no.position.y + andar.position.y > corte
 			andar.set_meta("cortado", cortado)
 			for g in andar.find_children("*", "GeometryInstance3D", true, false):
 				_so_sombra(g as GeometryInstance3D, cortado)
 		elif andar and andar.name.begins_with("Telhado_"):
 			# o telhado some quando o corte fica abaixo do beiral dele (olhando o último andar ou de dentro)
-			var cortado := no.position.y + float(andar.get_meta("cota", 0.0)) > corte + 0.01
+			var cortado := no.position.y + float(andar.get_meta("cota", 0.0)) > corte
 			andar.set_meta("cortado", cortado)
 			for g in andar.find_children("*", "GeometryInstance3D", true, false):
 				_so_sombra(g as GeometryInstance3D, cortado)
@@ -550,7 +555,7 @@ func token_no_corte(id: String) -> bool:
 	var casa := EdicaoAndares.construcao_em(dados, grade.centro(e.casa, int(e.tamanho)))
 	var corte := corte_de(casa) if casa != "" else corte_m
 	var cota := float(e.cota)
-	if cota <= corte + 0.01:
+	if cota <= corte + FOLGA_CORTE:
 		return true
 	# num degrau da escada (entre dois andares): aparece para quem olha o andar de baixo da escada (e o
 	# de cima). Em cima do telhado (acima do último andar) ou num andar cortado: escondido.
@@ -569,7 +574,7 @@ func token_no_corte(id: String) -> bool:
 					abaixo = maxf(abaixo, ya)
 				else:
 					acima = minf(acima, ya)
-			return acima < INF and abaixo <= corte + 0.01
+			return acima < INF and abaixo <= corte + FOLGA_CORTE
 	return false
 
 

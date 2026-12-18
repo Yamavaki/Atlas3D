@@ -33,6 +33,7 @@ var _baldes := {}
 ## cada construção é chão: anda-se em qualquer lugar (dentro e fora da casa).
 var _pisos := {}
 var _chao := {}  ## cotas que são chão
+var _exata := {}  ## chave da cota (10 cm) -> a cota de verdade do andar (casa com base 2,13 m: 2,13, não 2,1)
 var _vazios := {}  ## cota -> [poli (mundo)]: cômodos sem piso (vão de mezanino, pé-direito duplo)
 ## Panos de telhado para a linha de visão 3D: [{inv: Transform2D (mundo -> construção), y: altura da
 ## construção, caixa: Rect2 (mundo), pecas: Telhado.pecas, construcao (id), base (beiral mais baixo, na
@@ -71,11 +72,16 @@ static func da_receita(dados: Dictionary, portas_abertas := {}) -> Bloqueios:
 			mais_baixa = minf(mais_baixa, float(a.get("cota_m", 0)))
 		for a in andares:
 			var cota := Construcoes.cota_mundo(c, a)
+			var de_baixo := float(a.get("cota_m", 0)) <= mais_baixa + 0.01
+			# no relevo, as paredes do andar de baixo descem até o chão (a fundação): não se passa por baixo
+			bl._ate_o_chao = de_baixo and bl.terreno != null
 			bl._andar(a, xf, cota, portas_abertas)
-			if float(a.get("cota_m", 0)) <= mais_baixa + 0.01 and bl.terreno == null:
+			bl._ate_o_chao = false
+			bl._exata[_chave_cota(cota)] = cota
+			if de_baixo and bl.terreno == null:
 				bl._chao[_chave_cota(cota)] = true
 			else:
-				bl._pisos_do_andar(c, a, xf, cota)
+				bl._pisos_do_andar(c, a, xf, cota, de_baixo)
 		for a in andares:  # depois dos pisos: a saída da escada confere se há piso onde ela chega
 			bl._escadas(c, a, xf, base)
 		for t in c.get("telhados", []):
@@ -180,8 +186,12 @@ func terreno_andavel(p: Vector2) -> bool:
 	if not piso_perto(p, 0.01):
 		return true
 	for k in _pisos:
-		var y := float(k) / 10.0
-		if y >= h - DEGRAU and y <= h + CABECA and tem_piso(p, y):
+		var y := float(_exata.get(k, float(k) / 10.0))
+		if y < h - DEGRAU:
+			continue
+		var pz := piso_em(p, y)
+		# debaixo do andar de baixo de uma casa (mesmo alto, numa fundação): é a fundação, não se fica ali
+		if not pz.is_empty() and (y <= h + CABECA or pz.get("de_baixo", false)):
 			return false
 	return true
 
@@ -226,7 +236,7 @@ func niveis() -> Array:
 		vistos[k] = true
 	if vistos.is_empty():
 		vistos[0] = true
-	var saida: Array = vistos.keys().map(func(k): return k / 10.0)
+	var saida: Array = vistos.keys().map(func(k): return float(_exata.get(k, k / 10.0)))
 	saida.sort()
 	return saida
 
@@ -282,7 +292,7 @@ func piso_em(p: Vector2, cota := 0.0) -> Dictionary:
 	return {}
 
 
-func _pisos_do_andar(c: Dictionary, a: Dictionary, xf: Transform2D, cota: float) -> void:
+func _pisos_do_andar(c: Dictionary, a: Dictionary, xf: Transform2D, cota: float, de_baixo := false) -> void:
 	var buracos: Array = []
 	for b in c.get("andares", []):
 		for esc in b.get("escadas", []):
@@ -300,7 +310,7 @@ func _pisos_do_andar(c: Dictionary, a: Dictionary, xf: Transform2D, cota: float)
 		var furos: Array = buracos.duplicate()
 		for f in q.furos:
 			furos.append(xf * PackedVector2Array(f))
-		lista.append({"caixa": Vetor2D.caixa(P), "poli": P, "furos": furos, "construcao": String(c.get("id", ""))})
+		lista.append({"caixa": Vetor2D.caixa(P), "poli": P, "furos": furos, "construcao": String(c.get("id", "")), "de_baixo": de_baixo})
 	_pisos[_chave_cota(cota)] = lista
 
 
@@ -415,11 +425,12 @@ func _andar(a: Dictionary, xf: Transform2D, cota: float, portas_abertas: Diction
 
 
 var _altura := Vector2(0, 3)  ## y0, y1 da próxima peça (quem monta acerta antes de pôr)
+var _ate_o_chao := false  ## peças que começam no piso descem até bem embaixo (andar de baixo no relevo)
 
 
 func _poe(a: Vector2, b: Vector2, tipo: String, id: String, cota: float, so_3d := false) -> void:
 	var s := {"a": a, "b": b, "tipo": tipo, "id": id, "bloqueia": int(POR_TIPO.get(tipo, TUDO)), "cota": cota,
-		"y0": _altura.x, "y1": _altura.y}
+		"y0": -1.0e4 if _ate_o_chao and _altura.x <= cota + 0.01 else _altura.x, "y1": _altura.y}
 	if so_3d:
 		s["so_3d"] = true
 	var i := segmentos.size()
@@ -517,7 +528,7 @@ func cruza_3d(a: Vector3, b: Vector3, mascara := VISAO, so_paredes := false) -> 
 				return true
 	# lajes: a reta passa pela altura de um andar de cima num lugar onde há piso
 	for k in _pisos:
-		var y := float(k) / 10.0
+		var y := float(_exata.get(k, float(k) / 10.0))
 		if (a.y - y) * (b.y - y) >= 0.0:
 			continue
 		var t := (y - a.y) / (b.y - a.y)

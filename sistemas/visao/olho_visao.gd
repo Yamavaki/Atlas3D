@@ -123,6 +123,7 @@ func olhar(p: Vector3, alcance_m: float) -> void:
 func ligar_no(mat: ShaderMaterial) -> void:
 	mat.set_shader_parameter("olho", olho)
 	mat.set_shader_parameter("alcance3d", alcance)
+	mat.set_shader_parameter("res_olho", float(resolucao))
 	for i in 6:
 		mat.set_shader_parameter("lado%d" % i, _vps[i].get_texture())
 		mat.set_shader_parameter("vp%d" % i, matriz(i))

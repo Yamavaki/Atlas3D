@@ -455,11 +455,30 @@ func _atualizar_corte() -> void:
 			# que se vê; com o mouse fora, todas aparecem inteiras (com telhado)
 			# no "andar" do telhado nada corta: o telhado e quem está nele aparecem
 			if _casa_do_mouse != "" and not ver_tudo and not vendo_telhado:
-				novos[_casa_do_mouse] = _altura
+				novos[_casa_do_mouse] = _cota_na_casa(_casa_do_mouse, _altura)
 		elif andar.size() >= 4 and not ver_tudo:  # no "andar" do telhado o corte fica no topo: ele aparece
 			novos[String(andar[1])] = _altura
 	construtor.corte_m = INF
 	construtor.cortes = novos
+
+
+## O andar da casa "cid" que se vê na altura "altura" (mundo): o mais alto que não passa dela; abaixo de
+## todos, o de baixo. Cada casa tem a sua base (no relevo uma fica a -0,8 m, outra a 1,1 m): cortar todas na
+## mesma altura do mundo sumia com a casa mais alta inteira (só sobrava a fundação).
+func _cota_na_casa(cid: String, altura: float) -> float:
+	var melhor := NAN
+	var mais_baixa := INF
+	for c in dados.get("construcoes", []):
+		if String(c.get("id", "")) != cid:
+			continue
+		for a in c.get("andares", []):
+			var y := Construcoes.cota_mundo(c, a)
+			mais_baixa = minf(mais_baixa, y)
+			if y <= altura + 0.5 and (is_nan(melhor) or y > melhor):
+				melhor = y
+	if is_nan(melhor):
+		return altura if mais_baixa == INF else mais_baixa
+	return melhor
 
 
 var _casa_do_mouse := ""

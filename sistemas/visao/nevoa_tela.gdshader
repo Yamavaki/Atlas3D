@@ -56,15 +56,31 @@ uniform vec3 org3 = vec3(0.0);
 uniform vec3 tam3 = vec3(1.0);
 const float FOLGA3D = 0.3;  // m: a própria superfície vista não se tapa (erro da profundidade)
 
-// 1 se o olho enxerga o ponto p (nada na frente até ele e dentro do alcance), 0 se não.
-float visto3d(vec3 p) {
+uniform float res_olho = 256.0;  // pixels de cada lado do cubo (OlhoVisao.resolucao)
+
+float guardada_em(int i, vec2 uv) {
+	uv = clamp(uv, vec2(0.0), vec2(1.0));
+	float g;
+	if (i == 0) g = texture(lado0, uv).r;
+	else if (i == 1) g = texture(lado1, uv).r;
+	else if (i == 2) g = texture(lado2, uv).r;
+	else if (i == 3) g = texture(lado3, uv).r;
+	else if (i == 4) g = texture(lado4, uv).r;
+	else g = texture(lado5, uv).r;
+	return (g - 0.4) / 0.6 * alcance3d;  // OlhoVisao.BASE
+}
+
+// Quanto o olho enxerga o ponto p (0 a 1), de superfície com normal n. Folga cresce com a distância e com
+// o quanto a superfície é vista de raspão (chão longe, visto de 1,6 m): um pixel do cubo cobre ali um
+// pedaço comprido do chão e a distância guardada varia dentro dele (sem isto: dentes e faixas pretas).
+// Quatro leituras em volta (meio pixel) e a média: a borda do que se vê fica lisa.
+float visto3d(vec3 p, vec3 n) {
 	vec3 d = p - olho;
 	float dist = length(d);
 	if (dist > alcance3d) {
 		return 0.0;
 	}
 	vec3 a = abs(d);
-	mat4 m;
 	int i;
 	if (a.x >= a.y && a.x >= a.z) {
 		i = d.x > 0.0 ? 0 : 1;
@@ -73,18 +89,19 @@ float visto3d(vec3 p) {
 	} else {
 		i = d.z > 0.0 ? 4 : 5;
 	}
-	m = i == 0 ? vp0 : (i == 1 ? vp1 : (i == 2 ? vp2 : (i == 3 ? vp3 : (i == 4 ? vp4 : vp5))));
+	mat4 m = i == 0 ? vp0 : (i == 1 ? vp1 : (i == 2 ? vp2 : (i == 3 ? vp3 : (i == 4 ? vp4 : vp5))));
 	vec4 c = m * vec4(p, 1.0);
 	vec2 uv = vec2(c.x / c.w * 0.5 + 0.5, 0.5 - c.y / c.w * 0.5);
-	float guardada;
-	if (i == 0) guardada = texture(lado0, uv).r;
-	else if (i == 1) guardada = texture(lado1, uv).r;
-	else if (i == 2) guardada = texture(lado2, uv).r;
-	else if (i == 3) guardada = texture(lado3, uv).r;
-	else if (i == 4) guardada = texture(lado4, uv).r;
-	else guardada = texture(lado5, uv).r;
-	guardada = (guardada - 0.4) / 0.6;  // OlhoVisao.BASE
-	return dist <= guardada * alcance3d + FOLGA3D + dist * 0.04 ? 1.0 : 0.0;
+	float raspao = max(abs(dot(n, d / max(dist, 1e-4))), 0.08);
+	float pixel = dist * 2.0 / res_olho;  // tamanho de um pixel do cubo nessa distância (m)
+	float folga = FOLGA3D + dist * 0.02 + min(1.5 * pixel / raspao, 2.5);
+	float o = 0.5 / res_olho;
+	float v = 0.0;
+	v += dist <= guardada_em(i, uv + vec2(-o, -o)) + folga ? 0.25 : 0.0;
+	v += dist <= guardada_em(i, uv + vec2(o, -o)) + folga ? 0.25 : 0.0;
+	v += dist <= guardada_em(i, uv + vec2(-o, o)) + folga ? 0.25 : 0.0;
+	v += dist <= guardada_em(i, uv + vec2(o, o)) + folga ? 0.25 : 0.0;
+	return v;
 }
 
 void vertex() {
@@ -141,7 +158,9 @@ void fragment() {
 		}
 		if (visao3d) {
 			// o que o olho enxerga de verdade (parede de fora, telhado, outro andar); o explorado segue por andar
-			v = fundo ? 0.0 : visto3d(mundo);
+			// normal da superfície pelo pixel vizinho (borda de objeto dá normal torta: a folga tem teto)
+			vec3 n = normalize(cross(dFdx(mundo), dFdy(mundo)));
+			v = fundo ? 0.0 : visto3d(mundo, n);
 			e = max(e, v);
 			if (com_exp3d && !fundo) {
 				vec3 q = (mundo - org3) / tam3;

@@ -65,6 +65,8 @@ static func achar(bl: Bloqueios, grade: Grade, de: Vector2i, para: Vector2i, tam
 
 ## Grade de superfícies do último par (bloqueios, grade): refeita quando os bloqueios mudam (receita, portas).
 static var _sup: Superficies = null
+static var visitadas_ultimo := 0  ## nós que o último achar_chaos abriu (medida)
+static var parou_no_tempo := false  ## o último achar parou por tempo (não se sabe se há caminho)
 ## Até quanto a altura pedida pode ficar do chão da casa (um degrau e um pouco).
 const ALCANCE := Bloqueios.DEGRAU + 0.1
 
@@ -78,13 +80,15 @@ static func superficies(bl: Bloqueios, grade: Grade) -> Superficies:
 ## Caminho entre andares, escadas, terreno e telhados: A* sobre os chãos da grade de superfícies
 ## (Superficies). A escada é andada degrau por degrau; o token pode parar no meio dela (cota = altura do
 ## degrau). Devolve {casas: Array[Vector2i], cotas: Array[float], custo: float} ou {} se não há caminho.
-static func achar_andares(bl: Bloqueios, grade: Grade, de: Vector2i, cota_de: float, para: Vector2i, cota_para: float, tamanho := 1, limite := 40000) -> Dictionary:
+## limite_us: tempo máximo (a prévia do mouse não pode travar a tela); estourou = {} e parou_no_tempo.
+static func achar_andares(bl: Bloqueios, grade: Grade, de: Vector2i, cota_de: float, para: Vector2i, cota_para: float, tamanho := 1, limite := 40000, limite_us := INF) -> Dictionary:
 	var s := superficies(bl, grade)
 	var ini := s.no_em(de, cota_de, ALCANCE)
 	var fim := destino(s, para, cota_para)
+	parou_no_tempo = false
 	if ini == Superficies.SEM or fim == Superficies.SEM:
 		return {}
-	return achar_chaos(s, ini, fim, tamanho, limite)
+	return achar_chaos(s, ini, fim, tamanho, limite, limite_us)
 
 
 ## O chão onde se quer chegar: o da casa na altura pedida; embaixo de uma escada (ou no buraco dela, no
@@ -111,7 +115,8 @@ static func destino(s: Superficies, para: Vector2i, cota: float) -> Vector3i:
 ## A* de um chão a outro (nós da Superficies). Regiões já conhecidas respondem "sem caminho" na hora.
 ## Token grande (tamanho x tamanho casas, "de" no canto): cada casa que ocupa tem que ter o mesmo chão e
 ## passar junto (na escada não se confere: ela é estreita para todos, como antes).
-static func achar_chaos(s: Superficies, ini: Vector3i, fim: Vector3i, tamanho := 1, limite := 40000) -> Dictionary:
+static func achar_chaos(s: Superficies, ini: Vector3i, fim: Vector3i, tamanho := 1, limite := 40000, limite_us := INF) -> Dictionary:
+	var t0 := Time.get_ticks_usec()
 	if s.ligados_se_souber(ini, fim) == 0:
 		return {}
 	if tamanho > 1 and not _cabe(s, fim, tamanho):
@@ -125,6 +130,7 @@ static func achar_chaos(s: Superficies, ini: Vector3i, fim: Vector3i, tamanho :=
 	var visitadas := 0
 	while not aberto.vazio():
 		var atual: Vector3i = aberto.tira()
+		visitadas_ultimo = visitadas
 		if atual == fim:
 			var lista: Array[Vector2i] = []
 			var cotas: Array[float] = []
@@ -138,6 +144,9 @@ static func achar_chaos(s: Superficies, ini: Vector3i, fim: Vector3i, tamanho :=
 			return {"casas": lista, "cotas": cotas, "custo": custo[atual]}
 		visitadas += 1
 		if visitadas > limite:
+			break
+		if visitadas % 32 == 0 and Time.get_ticks_usec() - t0 > limite_us:
+			parou_no_tempo = true
 			break
 		var degrau: bool = s.chao(atual).tipo == "degrau"
 		for prox: Vector3i in s.ligacoes(atual):

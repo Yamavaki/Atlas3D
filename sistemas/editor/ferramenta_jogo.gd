@@ -32,7 +32,8 @@ var _escada := ""  ## id da escada debaixo do mouse
 const LIMITE_PREVIA := 8000  ## casas visitadas pelo A* da prévia do mouse
 const MARCA_MOUSE := Color(1, 1, 1, 0.45)  ## casa debaixo do mouse (pintada na grade do chão)
 const MARCA_CAMINHO := Color(0.45, 1.0, 0.55, 0.22)  ## casas por onde o token passa
-const REGIAO_US := 2000.0  ## microssegundos por quadro para conhecer a região do token (_preparar_regiao)
+const PREVIA_US := 8000.0  ## a prévia do caminho não leva mais que isso (sem resposta: não mostra caminho)
+const REGIAO_US := 4000.0  ## microssegundos por quadro para conhecer a região do token (_preparar_regiao)
 const PREVIA_MS := 60  ## intervalo mínimo entre dois A* da prévia (mouse correndo pelo mapa não trava)
 var _ultima_previa_ms := -100000
 var _previa_pendente := false
@@ -70,6 +71,14 @@ func andar_ate(casa: Vector2i, cota := NAN) -> bool:
 		return false
 	if is_nan(cota):
 		cota = editor.altura_ativa()
+	# a região do token agora (o clique pode esperar um pouco): mirou num chão que não se alcança (o telhado
+	# visto de fora), vai para o chão dessa casa que se alcança
+	var tk0: Dictionary = editor.estado.tokens[escolhido]
+	var s := Caminho.superficies(editor.bloqueios(), editor.grade)
+	s.regiao(s.no_em(tk0.casa, float(tk0.cota), Caminho.ALCANCE))
+	if casa == _casa and is_equal_approx(cota, _cota):
+		_alvo_alcancavel()
+		cota = _cota
 	var outro := editor.estado.token_na_casa(editor.grade, casa, cota)
 	if outro != "" and outro != escolhido:
 		return false  # casa ocupada
@@ -110,9 +119,37 @@ func levar_token(casa: Vector2i, cota: float) -> bool:
 
 ## limite: casas que o A* visita. A prévia do mouse usa LIMITE_PREVIA (lugar sem caminho, como o outro lado
 ## do rio, não trava a tela); o clique procura tudo.
-func _achar(casa: Vector2i, cota: float, limite := 40000) -> Dictionary:
+## limite_us: a prévia não espera mais que isso (sem a região conhecida, um lugar sem caminho faria o A*
+## andar o mapa inteiro). O clique primeiro termina a região do token: "sem caminho" sai na hora.
+func _achar(casa: Vector2i, cota: float, limite := 40000, limite_us := INF) -> Dictionary:
 	var tk: Dictionary = editor.estado.tokens[escolhido]
-	return Caminho.achar_andares(editor.bloqueios(), editor.grade, tk.casa, float(tk.cota), casa, cota, int(tk.tamanho), limite)
+	if limite_us == INF:
+		var s := Caminho.superficies(editor.bloqueios(), editor.grade)
+		s.regiao(s.no_em(tk.casa, float(tk.cota), Caminho.ALCANCE))
+	return Caminho.achar_andares(editor.bloqueios(), editor.grade, tk.casa, float(tk.cota), casa, cota, int(tk.tamanho), limite, limite_us)
+
+
+## O mouse está numa casa com vários chãos (chão da casa, telhado) e o apontado não se alcança andando
+## (o telhado alto, visto de fora): o alvo vira o chão dessa casa que se alcança, o mais perto na altura.
+## Só quando a região do token já é conhecida (senão fica como está).
+func _alvo_alcancavel() -> void:
+	if escolhido == "" or not editor.estado.tokens.has(escolhido):
+		return
+	var tk: Dictionary = editor.estado.tokens[escolhido]
+	var s := Caminho.superficies(editor.bloqueios(), editor.grade)
+	var ini := s.no_em(tk.casa, float(tk.cota), Caminho.ALCANCE)
+	var fim := Caminho.destino(s, _casa, _cota)
+	if fim != Superficies.SEM and s.ligados_se_souber(ini, fim) != 0:
+		return
+	var lista := s.chaos(_casa)
+	var melhor := NAN
+	for i in lista.size():
+		var y := float(lista[i].y)
+		if s.ligados_se_souber(ini, Vector3i(_casa.x, _casa.y, i)) == 1 and (is_nan(melhor) or absf(y - _cota) < absf(melhor - _cota)):
+			melhor = y
+	if not is_nan(melhor):
+		_cota = melhor
+		_escada = ""
 
 
 ## Põe um token novo na receita (entra no histórico) e já escolhe. cota: NAN = o andar que se vê
@@ -226,6 +263,8 @@ func _ao_mover() -> void:
 			_porta = ab
 	if escolhido != "" and not editor.estado.tokens.has(escolhido):
 		escolhido = ""
+	if _escada == "":
+		_alvo_alcancavel()
 	if escolhido == "" or not _porta.is_empty():
 		caminho = []
 		cotas = []
@@ -241,7 +280,7 @@ func _ao_mover() -> void:
 func _achar_previa() -> void:
 	_ultima_previa_ms = Time.get_ticks_msec()
 	_previa_pendente = false
-	var r := _achar(_casa, _cota, LIMITE_PREVIA)
+	var r := _achar(_casa, _cota, LIMITE_PREVIA, PREVIA_US)
 	caminho.assign(r.get("casas", []))
 	cotas.assign(r.get("cotas", []))
 	_caminho_para = _casa
@@ -273,7 +312,7 @@ func alvo_escada(tela: Vector2) -> Dictionary:
 		var corte := editor.construtor.corte_de(String(c.get("id", ""))) if editor.construtor else INF
 		for a in c.get("andares", []):
 			var cota := float(a.get("cota_m", 0))
-			if Construcoes.cota_mundo(c, a) > corte + 0.01:
+			if Construcoes.cota_mundo(c, a) > corte + ConstrutorMapa.FOLGA_CORTE:
 				continue  # andar cortado: a escada dele não aparece
 			for e in a.get("escadas", []):
 				for dg in EdicaoEscadas.degraus(e, EdicaoEscadas.altura(c, a, e)):
@@ -335,7 +374,7 @@ func alvo_telhado(tela: Vector2) -> Dictionary:
 	var melhor := INF
 	for tl in bl.telhados:
 		var corte := editor.construtor.corte_de(String(tl.construcao)) if editor.construtor else INF
-		if float(tl.y) + float(tl.base) > corte + 0.01:
+		if float(tl.y) + float(tl.base) > corte + ConstrutorMapa.FOLGA_CORTE:
 			continue  # telhado cortado (olhando de dentro da casa)
 		var inv: Transform2D = tl.inv
 		var lo: Vector2 = inv * Vector2(o.x, o.z)
@@ -527,9 +566,11 @@ func _process(_d: float) -> void:
 ## Com um token escolhido, percorre aos poucos (REGIAO_US por quadro) a região do chão dele: depois disso a
 ## prévia para um lugar sem caminho (o outro lado do rio, o telhado alto) responde na hora, sem A*.
 func _preparar_regiao() -> void:
-	if not ativa() or escolhido == "" or editor.estado == null or not editor.estado.tokens.has(escolhido):
+	if not ativa() or editor.estado == null or editor.estado.tokens.is_empty():
 		return
-	var tk: Dictionary = editor.estado.tokens[escolhido]
+	# o escolhido; sem nenhum, um token qualquer (o mapa quase todo é uma região só)
+	var id: String = escolhido if editor.estado.tokens.has(escolhido) else String(editor.estado.tokens.keys()[0])
+	var tk: Dictionary = editor.estado.tokens[id]
 	var s := Caminho.superficies(editor.bloqueios(), editor.grade)
 	s.preparar(s.no_em(tk.casa, float(tk.cota), Caminho.ALCANCE))
 	s.avancar(REGIAO_US)

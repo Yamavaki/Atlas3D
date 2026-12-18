@@ -129,3 +129,20 @@ func teste_regiao_aos_poucos_e_token_grande() -> void:
 	verdade(not Caminho.achar_andares(b, g, Vector2i(6, 0), 0.0, Vector2i(6, 5), 0.0, 2).is_empty(), "2 x 2 entra pelo vão")
 	verdade(Caminho.achar_andares(b, g, Vector2i(6, 0), 0.0, Vector2i(5, 5), 0.0, 3).is_empty(), "3 x 3 não cabe no vão")
 	verdade(not Caminho.achar_andares(b, g, Vector2i(6, 0), 0.0, Vector2i(5, 5), 0.0, 1).is_empty(), "1 x 1 entra")
+
+
+func teste_casa_alta_na_fundacao_nao_se_passa_por_baixo() -> void:
+	var dados := Receita.nova("Fundação", 1.0)
+	_com_chao(dados, func(_i, _j): return 0.0)
+	var cam := _casa_com_vao(dados)
+	Historico.new(dados).exec([Operacoes.muda(dados, cam.slice(0, 2), {"pos": [0, 3.13, 0]})], "base")
+	var b := Bloqueios.da_receita(dados)
+	var g := Grade.de_receita(dados)
+	verdade(not b.terreno_andavel(g.centro(Vector2i(7, 6))), "debaixo da casa (fundação de 3 m) não se fica")
+	verdade(b.niveis().any(func(n): return absf(float(n) - 3.13) < 1e-4), "o andar guarda a altura exata (3,13, não 3,1)")
+	var r := Caminho.achar_andares(b, g, Vector2i(2, 6), 0.0, Vector2i(14, 6), 0.0)
+	verdade(not r.is_empty(), "dá a volta")
+	var ok := true
+	for i in range(1, r.get("casas", []).size()):
+		ok = ok and not b.cruza(g.centro(r.casas[i - 1]), g.centro(r.casas[i]), Bloqueios.MOV, 3.13)
+	verdade(ok, "não atravessa as paredes por baixo")

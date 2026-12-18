@@ -64,6 +64,24 @@ func _ready() -> void:
 		editor.visao_mudou.connect(func(): marcar(false))
 
 
+var _olho_em := Vector3i(1 << 30, 0, 0)  ## casa e altura (dm) de onde a visão foi feita por último
+
+
+## Onde o token está agora: andando, a casa por onde o boneco passa (a visão vai mudando no caminho); parado,
+## a do estado. {casa, cota, tamanho}.
+func _token_agora(id: String) -> Dictionary:
+	var e: Dictionary = editor.estado.tokens[id]
+	var no := construtor.token_no(id)
+	if no == null or not is_instance_valid(no):
+		return e
+	var tam := int(e.tamanho)
+	var p := no.position
+	var casa := construtor.grade.casa_de(Vector2(p.x, p.z) - Vector2.ONE * construtor.grade.lado_m * (tam - 1) * 0.5)
+	if casa == e.casa and absf(p.y - float(e.cota)) < 0.01:
+		return e
+	return {"casa": casa, "cota": p.y, "tamanho": tam}
+
+
 ## Pede para refazer no próximo quadro (luz = true quando as paredes ou as luzes podem ter mudado).
 func marcar(luz := false) -> void:
 	_sujo = true
@@ -74,6 +92,11 @@ func _process(_d: float) -> void:
 	if editor and not is_equal_approx(editor.altura_ativa(), _altura_vista):
 		_altura_vista = editor.altura_ativa()
 		_sujo = true
+	# visão acompanha o token enquanto ele anda: refaz a cada casa (não a cada quadro)
+	if com_nevoa and editor and editor.estado and editor.estado.tokens.has(editor.ver_como):
+		var tk := _token_agora(editor.ver_como)
+		if Vector3i(tk.casa.x, tk.casa.y, roundi(float(tk.cota) * 10.0)) != _olho_em:
+			_sujo = true
 	if _ler_olho_apos >= 0 and Engine.get_frames_drawn() > _ler_olho_apos:
 		_explorar_3d()
 	if _sujo:
@@ -165,7 +188,7 @@ func refazer() -> void:
 	# a luz pintada é de um andar só (o que se vê): a tocha de cima não acende o andar de baixo
 	var visto := bl.andar_de(editor.altura_ativa() if editor else 0.0)
 	if com_nevoa:
-		var tq: Dictionary = editor.estado.tokens[quem]
+		var tq := _token_agora(quem)
 		visto = bl.andar_do_token(construtor.grade.centro(tq.casa, int(tq.tamanho)), float(tq.cota))
 	if not is_equal_approx(visto, _luz_andar):
 		_luz_andar = visto
@@ -187,7 +210,8 @@ func refazer() -> void:
 				teto = minf(teto, float(n) - 0.2)
 		_mat.set_shader_parameter("luz_y", Vector2(visto - 0.25, teto))
 	if com_nevoa:
-		var tk: Dictionary = editor.estado.tokens[quem]
+		var tk := _token_agora(quem)
+		_olho_em = Vector3i(tk.casa.x, tk.casa.y, roundi(float(tk.cota) * 10.0))
 		var g := construtor.grade
 		var centro := g.centro(tk.casa, int(tk.tamanho))
 		# num degrau da escada: o andar mais perto; em cima do telhado: o andar embaixo, sem parede em volta
