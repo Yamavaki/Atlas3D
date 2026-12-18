@@ -51,6 +51,7 @@ void fragment() {
 	vec2 l = abs(fract(q - 0.5) - 0.5) / max(fwidth(q), vec2(1e-5));
 	float linha = 1.0 - clamp(min(l.x, l.y), 0.0, 1.0);
 	float some = 1.0 - smoothstep(raio * 0.55, raio, distance(mundo.xz, centro));
+	some *= 1.0 - smoothstep(0.12, 0.3, max(fwidth(q).x, fwidth(q).y));  // longe demais: some (sem chiado)
 	// atrás de algo (morro, parede, piso acima do plano): não aparece
 	if (distancia_da_cena(SCREEN_UV, INV_PROJECTION_MATRIX) < length(VERTEX) - 0.05) {
 		some = 0.0;
