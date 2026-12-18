@@ -11,7 +11,7 @@ extends RefCounted
 const TOL := 0.005  ## 5 mm: abaixo disto dois pontos são o mesmo
 const PASSO := 0.0001  ## coordenadas gravadas com 0,1 mm
 const PADRAO := {"espessura_m": 0.2, "perfil": "cheia", "material_a": "parede", "material_b": "parede"}
-const CAMPOS_PAREDE := ["espessura_m", "perfil", "material_a", "material_b", "altura_m", "curva_m", "acabamentos"]
+const CAMPOS_PAREDE := ["espessura_m", "perfil", "material_a", "material_b", "altura_m", "curva_m", "acabamentos", "canto"]
 ## Acabamentos prontos (painel): faixas que correm ao longo da parede, só visuais. lado: "fora" (lado sem
 ## cômodo; parede solta: os dois), "dentro" (lado com cômodo) ou "ambos". Medidas em m.
 const ACABAMENTOS := {
@@ -211,6 +211,7 @@ static func canto(dados: Dictionary, andar: Array, id_no: String, dist: float, t
 	for k in CAMPOS_PAREDE:
 		if k != "curva_m" and ligados[0].has(k):
 			opc[k] = ligados[0][k]
+	opc["canto"] = tipo  # marca: "Tirar canto" acha esta parede depois
 	var p1: Vector2 = Planta.pontos(w.do_andar())[marcas[0]]
 	var p2: Vector2 = Planta.pontos(w.do_andar())[marcas[1]]
 	if tipo == "arco":
@@ -218,6 +219,83 @@ static func canto(dados: Dictionary, andar: Array, id_no: String, dist: float, t
 	_cria_trecho(w, marcas[0], marcas[1], opc)
 	_acerta_comodos(w, faces_antes)
 	return w.resultado("Arredondar canto" if tipo == "arco" else "Chanfrar canto")
+
+
+## Desfaz um canto arredondado ou chanfrado sem Ctrl+Z: apaga a parede id_trecho (marcada com "canto")
+## e estica as duas paredes retas vizinhas até se encontrarem de novo.
+## Vazio se a parede não está entre exatamente duas paredes retas que se cruzam à frente dela.
+static func tirar_canto(dados: Dictionary, andar: Array, id_trecho: String) -> Dictionary:
+	var w := Trabalho.new(dados, andar)
+	var A := w.do_andar()
+	if A.is_empty():
+		return _vazio()
+	var info := _canto_de(A, id_trecho)
+	if info.is_empty():
+		return _vazio()
+	var faces_antes := Planta.faces_do_andar(A)
+	var nos := Planta.pontos(A)
+	var m1 := String(info.m1)
+	var m2 := String(info.m2)
+	var X: Vector2 = _arred(info.x)
+	for ab in A.get("aberturas", []).duplicate():
+		if String(ab.get("trecho", "")) == id_trecho:
+			w.faz(Operacoes.apaga(w.dados, andar + ["aberturas"], String(ab.id)))
+	w.faz(Operacoes.apaga(w.dados, andar + ["trechos"], id_trecho))
+	# portas das vizinhas medidas a partir da ponta que mexe andam junto
+	for par in [[info.u1, m1], [info.u2, m2]]:
+		var u: Dictionary = par[0]
+		var ponta := String(par[1])
+		if String(u.de) != ponta:
+			continue
+		var outro: Vector2 = nos[String(u.para)]
+		var cresce: float = outro.distance_to(X) - outro.distance_to(nos[ponta])
+		for ab in A.get("aberturas", []):
+			if String(ab.get("trecho", "")) == String(u.id):
+				w.faz(Operacoes.muda(w.dados, andar + ["aberturas", String(ab.id)], {"d": snappedf(float(ab.get("d", 0)) + cresce, PASSO)}))
+	w.faz(Operacoes.muda(w.dados, andar + ["nos", m1], {"p": [X.x, X.y]}))
+	var u2: Dictionary = info.u2
+	w.faz(Operacoes.muda(w.dados, andar + ["trechos", String(u2.id)], {"de": m1} if String(u2.de) == m2 else {"para": m1}))
+	_arruma_no(w, m2)
+	_arruma_no(w, m1)
+	_acerta_comodos(w, faces_antes)
+	return w.resultado("Tirar canto")
+
+
+## Diz se a parede é um canto que dá para tirar: {m1, m2, u1, u2, x} ou {}.
+static func _canto_de(A: Dictionary, id_trecho: String) -> Dictionary:
+	var t := _trecho(A, id_trecho)
+	if t.is_empty() or not t.has("canto"):
+		return {}
+	var nos := Planta.pontos(A)
+	var m1 := String(t.de)
+	var m2 := String(t.para)
+	var viz: Array[Dictionary] = []
+	for m in [m1, m2]:
+		var outros: Array = A.get("trechos", []).filter(func(o): return String(o.id) != id_trecho and (String(o.de) == m or String(o.para) == m))
+		if outros.size() != 1 or absf(float(outros[0].get("curva_m", 0.0))) >= Arco.RETA:
+			return {}
+		viz.append(outros[0])
+	if String(viz[0].id) == String(viz[1].id):
+		return {}
+	var p1: Vector2 = nos[m1]
+	var p2: Vector2 = nos[m2]
+	var f1: Vector2 = nos[String(viz[0].para) if String(viz[0].de) == m1 else String(viz[0].de)]
+	var f2: Vector2 = nos[String(viz[1].para) if String(viz[1].de) == m2 else String(viz[1].de)]
+	var d1 := (p1 - f1).normalized()
+	var d2 := (p2 - f2).normalized()
+	var den := d1.cross(d2)
+	if absf(den) < 0.02:
+		return {}  # vizinhas paralelas: não há canto para voltar
+	var s := (p2 - p1).cross(d2) / den
+	var u := (p2 - p1).cross(d1) / den
+	if s <= 0.0 or u <= 0.0 or s > 50.0 or u > 50.0:
+		return {}
+	return {"m1": m1, "m2": m2, "u1": viz[0], "u2": viz[1], "x": p1 + d1 * s}
+
+
+## true se a parede pode voltar a ser canto (o painel mostra "Tirar canto").
+static func e_canto(A: Dictionary, id_trecho: String) -> bool:
+	return not _canto_de(A, id_trecho).is_empty()
 
 
 ## Muda um nó de lugar (as paredes presas a ele vão junto).

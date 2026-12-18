@@ -169,7 +169,10 @@ func teste_parede_curva_puxando_o_fim() -> void:
 	# aperta no fim e arrasta para cima: o arco chega em (8,5) andando para z menor
 	m.mover(Vector3(8, 0, 5))
 	m.botao(Vector3(8, 0, 5), true)
+	var fp: FerramentaParedes = cena.get_node("Ferramenta")
 	m.mover(Vector3(8, 0, 4))
+	verdade(is_zero_approx(fp._flecha_puxada()), "logo depois de apertar ainda é reta")
+	fp._puxar_t0 -= FerramentaParedes.PUXAR_ESPERA_MS + 10  # segurou um pouquinho
 	m.mover(Vector3(8, 0, 3))
 	m.botao(Vector3(8, 0, 3), false)
 	var A: Dictionary = Receita.resolver(ed.dados, ed.andar)
@@ -213,6 +216,21 @@ func teste_arredondar_e_chanfrar_canto() -> void:
 			var novo: Dictionary = A.trechos.filter(func(t): return t.has("curva_m"))[0]
 			perto(float(novo.espessura_m), 0.4, 1e-6, "copia a espessura")
 		verdade(EdicaoParedes.no_perto(A, Vector2(6, 4), 0.1).is_empty(), "o canto sumiu")
+		# tirar o canto sem Ctrl+Z: as vizinhas voltam a se encontrar em (6,4)
+		var id_canto := String(A.trechos.filter(func(t): return t.has("canto"))[0].id)
+		verdade(EdicaoParedes.e_canto(A, id_canto), "%s: parede do canto reconhecida" % tipo)
+		var rt := EdicaoParedes.tirar_canto(dados, cam, id_canto)
+		verdade(not rt.ops.is_empty(), "%s: tirou o canto" % tipo)
+		h.exec(rt.ops, rt.nome)
+		A = Receita.resolver(dados, cam)
+		igual(A.trechos.size(), 4, "%s: volta a 4 paredes" % tipo)
+		igual(A.nos.size(), 4, "%s: 4 nós" % tipo)
+		verdade(not EdicaoParedes.no_perto(A, Vector2(6, 4), 0.01).is_empty(), "%s: canto de novo em (6,4)" % tipo)
+		pl = Planta.do_andar(A)
+		perto(float(pl.comodos[0].area), 24.0, 0.01, "%s: área cheia de novo" % tipo)
+		for t in A.trechos:
+			verdade(not EdicaoParedes.e_canto(A, String(t.id)), "parede reta do retângulo não é canto")
+		h.desfazer()
 		h.desfazer()
 		igual(Receita.resolver(dados, cam).trechos.size(), 4, "desfazer volta o canto")
 
@@ -319,4 +337,12 @@ func teste_editor_somar_sala_e_arredondar_canto() -> void:
 	verdade(fp.fazer_canto("arco"), "arredondou")
 	pl = Planta.do_andar(Receita.resolver(ed.dados, ed.andar))
 	perto(float(pl.comodos[0].area), 44.0 - (1.0 - PI / 4.0), 0.05, "canto arredondado")
+	# clica na parede curva do canto: o painel oferece "Tirar canto"
+	m.clicar(Vector3(2.29, 0, 2.29))
+	verdade(fp.pode_tirar_canto(), "parede do canto escolhida")
+	painel._atualizar()
+	verdade(painel._linha_canto.visible and painel._tirar_canto.visible, "botão Tirar canto aparece")
+	painel._tirar_canto.pressed.emit()
+	pl = Planta.do_andar(Receita.resolver(ed.dados, ed.andar))
+	perto(float(pl.comodos[0].area), 44.0, 0.01, "canto de volta sem Ctrl+Z")
 	cena.queue_free()

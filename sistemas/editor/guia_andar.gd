@@ -40,6 +40,8 @@ func refazer() -> void:
 	var c = Receita.resolver(editor.dados, editor.andar.slice(0, 2))
 	var pos: Array = c.get("pos", [0, 0, 0])
 	transform = Transform3D(Basis(Vector3.UP, deg_to_rad(float(c.get("giro", 0)))), Vector3(float(pos[0]), editor.altura_ativa() + 0.025, float(pos[2])))
+	var pilares: Array = baixo.get("pilares", [])
+	baixo = Planta.expandir(baixo, 12, 0.5)  # parede curva em pedacinhos: o risco acompanha a curva
 	var nos := Planta.pontos(baixo)
 	_linhas.surface_begin(Mesh.PRIMITIVE_LINES)
 	for t in baixo.get("trechos", []):
@@ -51,7 +53,7 @@ func refazer() -> void:
 		var n := Vector2(-v.y, v.x) * float(t.get("espessura_m", 0.2)) * 0.5
 		for lado in [n, -n]:
 			_linha(a + lado, b + lado)
-	for pil in baixo.get("pilares", []):
+	for pil in pilares:
 		var P := EdicaoAndares.contorno_pilar(pil)
 		for i in P.size():
 			_linha(P[i], P[(i + 1) % P.size()])

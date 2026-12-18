@@ -53,8 +53,11 @@ var _pe: SpinBox
 var _perfil: OptionButton
 var _acabamentos := {}  ## tipo -> CheckBox
 var _linha_canto: Control  ## aparece com um canto escolhido no Mover
+var _botoes_canto: Array[Control] = []  ## Arredondar, Chanfrar e o tamanho (só com um nó escolhido)
+var _tirar_canto: Button  ## só com uma parede de canto escolhida
 var _linha_juntar: Control  ## modo Sala: nova, somar ou tirar
 var _juntar: OptionButton
+var _redonda_canto: OptionButton
 const OPERACOES_SALA := [["Nova", "nova"], ["Somar (+)", "somar"], ["Tirar (−)", "tirar"]]
 var _linhas_pilar: Array[Control] = []
 var _forma: OptionButton
@@ -232,6 +235,13 @@ func _ready() -> void:
 	_juntar.tooltip_text = "Somar: a sala nova vira um cômodo só com o que ela tocar (sem parede no meio). Tirar: corta a forma dos cômodos que ela tocar. Teclas + e −."
 	_juntar.item_selected.connect(func(i): if not _mudando: ferramenta.operacao_sala = OPERACOES_SALA[i][1])
 	_linha_juntar.add_child(_juntar)
+	_redonda_canto = OptionButton.new()
+	_redonda_canto.focus_mode = Control.FOCUS_NONE
+	_redonda_canto.add_item("Redonda: centro")
+	_redonda_canto.add_item("Redonda: canto a canto")
+	_redonda_canto.tooltip_text = "Sala redonda (M): aperta no centro e solta no raio, ou aperta num canto e solta no oposto (o círculo cabe no quadrado)"
+	_redonda_canto.item_selected.connect(func(i): if not _mudando: ferramenta.redonda_pelo_canto = i == 1)
+	_linha_juntar.add_child(_redonda_canto)
 
 	var lcv := _linha(v, "Curva")
 	_linhas_parede.append(lcv)
@@ -273,15 +283,19 @@ func _ready() -> void:
 
 	_linha_canto = _linha(v, "Canto")
 	var arred := _botao("Arredondar", _linha_canto)
-	arred.tooltip_text = "Troca o canto escolhido por uma curva que encosta nas duas paredes (Ctrl+Z desfaz)"
+	arred.tooltip_text = "Troca o canto escolhido por uma curva que encosta nas duas paredes (\"Tirar canto\" desfaz depois: clique na parede do canto)"
 	arred.pressed.connect(func(): ferramenta.fazer_canto("arco"))
 	var chanf := _botao("Chanfrar", _linha_canto)
-	chanf.tooltip_text = "Troca o canto escolhido por uma parede reta na diagonal (Ctrl+Z desfaz)"
+	chanf.tooltip_text = "Troca o canto escolhido por uma parede reta na diagonal (\"Tirar canto\" desfaz depois: clique na parede do canto)"
 	chanf.pressed.connect(func(): ferramenta.fazer_canto("chanfro"))
 	var tam_canto := _numero(_linha_canto, 0.2, 20.0, 0.1, ferramenta.canto_m, " m")
 	tam_canto.tooltip_text = "Quanto cortar de cada parede a partir do canto"
 	tam_canto.value_changed.connect(func(x): ferramenta.canto_m = x)
 	tam_canto.get_line_edit().text_submitted.connect(func(_t): tam_canto.get_line_edit().release_focus())
+	_botoes_canto.assign([arred, chanf, tam_canto])
+	_tirar_canto = _botao("Tirar canto", _linha_canto)
+	_tirar_canto.tooltip_text = "Apaga a parede do arredondado ou chanfro e estica as vizinhas até o canto de novo"
+	_tirar_canto.pressed.connect(func(): ferramenta.tirar_canto())
 
 	var lc := _linha(v, "Encaixe")
 	_linhas_parede.append(lc)
@@ -487,9 +501,15 @@ func _atualizar() -> void:
 	var de_abertura: bool = aberturas != null and editor.modo in aberturas.modos()
 	for c in _linhas_parede:
 		c.visible = de_parede
-	_linha_canto.visible = de_parede and ferramenta.canto_escolhido != ""
+	var tem_no: bool = ferramenta.canto_escolhido != ""
+	var tem_canto: bool = de_parede and not tem_no and ferramenta.pode_tirar_canto()
+	_linha_canto.visible = de_parede and (tem_no or tem_canto)
+	for c in _botoes_canto:
+		c.visible = tem_no
+	_tirar_canto.visible = tem_canto
 	_linha_juntar.visible = editor.modo == "sala"
 	_juntar.select(maxi(0, OPERACOES_SALA.map(func(x): return x[1]).find(ferramenta.operacao_sala)))
+	_redonda_canto.select(1 if ferramenta.redonda_pelo_canto else 0)
 	for c in _linhas_abertura:
 		c.visible = de_abertura
 	if de_abertura:

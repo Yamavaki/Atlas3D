@@ -364,9 +364,10 @@ func _subir_cortes() -> void:
 	for m in todos:
 		MaterialMesa.cortes(m, recorte.textura)
 	for id in _folhas:
-		var f: Node3D = _folhas[id]
-		if not is_instance_valid(f):
-			continue
+		var v: Variant = _folhas[id]
+		if not is_instance_valid(v):
+			continue  # a peça foi refeita e a folha velha já foi liberada
+		var f := v as Node3D
 		var i := int(f.get_meta("parede", 0))
 		var corte := recorte.altura(i) if i > 0 else RecorteParedes.SEM_CORTE
 		var base := f.global_position.y

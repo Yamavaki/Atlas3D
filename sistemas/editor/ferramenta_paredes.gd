@@ -26,6 +26,7 @@ var acabamentos: Array = []  ## tipos de EdicaoParedes.ACABAMENTOS das próximas
 var selecionado := ""  ## parede escolhida no modo Mover (o painel muda a espessura dela)
 var canto_escolhido := ""  ## nó (canto) escolhido no modo Mover: o painel arredonda ou chanfra
 var canto_m := 1.0  ## quanto cortar de cada parede ao arredondar/chanfrar
+var redonda_pelo_canto := false  ## sala redonda: false = aperta no centro e solta no raio; true = de canto a canto (o círculo dentro do quadrado)
 var operacao_sala := "nova"  ## modo Sala: "nova", "somar" (junta com o cômodo que toca) ou "tirar" (corta dele)
 var curva := false  ## M: parede curva (modo Parede) ou sala redonda (modo Sala)
 
@@ -43,7 +44,9 @@ var _arrasto_vivo := Vector2.ZERO
 var _fim: Variant = null  ## parede curva: o fim já escolhido (falta a curvatura)
 var _puxar: Variant = null  ## parede reta: botão apertado no fim; arrastar puxa a alça e curva (jeito Illustrator)
 var _puxar_fecha := false
-const PUXAR_MIN := 0.25  ## arrasto menor que isto (m) é clique: parede reta
+var _puxar_t0 := 0  ## quando apertou (ms)
+const PUXAR_MIN := 0.5  ## arrasto menor que isto (m) é clique: parede reta
+const PUXAR_ESPERA_MS := 250  ## só curva depois de segurar o botão um pouquinho (clique rápido = reta)
 var _alca := ""  ## parede cuja alça do meio está sendo arrastada
 var _alca_f0 := 0.0
 var _alca_f := 0.0
@@ -83,6 +86,8 @@ func dica() -> String:
 		"sala":
 			var junto: String = {"nova": "", "somar": " · SOMA com o cômodo que tocar (+)", "tirar": " · TIRA dos cômodos que tocar (−)"}[operacao_sala]
 			if curva:
+				if redonda_pelo_canto:
+					return "Sala redonda: aperte num canto e solte no oposto (o círculo cabe no quadrado; M volta para retângulo)" + junto
 				return "Sala redonda: aperte no centro e solte no raio (M volta para retângulo)" + junto
 			return "Aperte num canto e solte no canto oposto (M: sala redonda)" + junto
 		"mover":
@@ -209,6 +214,7 @@ func _ao_apertar() -> void:
 				# a parede sai ao soltar: se arrastar, a alça curva o fim
 				_puxar = p
 				_puxar_fecha = _cursor.tipo == "no"
+				_puxar_t0 = Time.get_ticks_msec()
 		"sala":
 			if not _cursor.is_empty():
 				_inicio = _cursor.p
@@ -243,7 +249,7 @@ func _ao_soltar() -> void:
 			_puxar = null
 		"sala":
 			if _inicio != null and not _cursor.is_empty():
-				var forma := {"tipo": "circulo", "c": _inicio, "r": _raio_redonda()} if curva else {"tipo": "retangulo", "a": _inicio, "b": _cursor.p}
+				var forma := _forma_redonda() if curva else {"tipo": "retangulo", "a": _inicio, "b": _cursor.p}
 				editor.aplicar(EdicaoParedes.sala_combinada(editor.dados, editor.andar, forma, operacao_sala, _opcoes()))
 			_inicio = null
 		"mover":
@@ -383,6 +389,21 @@ func fazer_canto(tipo: String) -> bool:
 	return ok
 
 
+## A parede escolhida no Mover é um canto (arredondado ou chanfrado) que dá para tirar?
+func pode_tirar_canto() -> bool:
+	return selecionado != "" and EdicaoParedes.e_canto(_andar(), selecionado)
+
+
+## Tira o arredondado/chanfro da parede escolhida: as vizinhas voltam a formar o canto.
+func tirar_canto() -> bool:
+	if not pode_tirar_canto():
+		return false
+	var ok := editor.aplicar(EdicaoParedes.tirar_canto(editor.dados, editor.andar, selecionado))
+	if ok:
+		selecionado = ""
+	return ok
+
+
 # ------------------------------------------------------------------ curvas
 ## M: parede reta/curva (modo Parede) e sala retângulo/redonda (modo Sala).
 func alternar_curva() -> void:
@@ -401,7 +422,7 @@ func _flecha_puxada() -> float:
 	if p == null:
 		return 0.0
 	var alca: Vector2 = p - _puxar
-	if alca.length() < PUXAR_MIN:
+	if alca.length() < PUXAR_MIN or Time.get_ticks_msec() - _puxar_t0 < PUXAR_ESPERA_MS:
 		return 0.0
 	return _passo_flecha(Arco.flecha_pela_tangente(_inicio, _puxar, alca))
 
@@ -423,6 +444,18 @@ func _passo_flecha(f: float) -> float:
 
 
 ## Raio da sala redonda: do centro até o mouse; com a grade, de meia em meia casa.
+## A sala redonda que está sendo puxada: {"tipo": "circulo", "c", "r"} (pelo centro ou de canto a canto).
+func _forma_redonda() -> Dictionary:
+	if not redonda_pelo_canto or _cursor.is_empty():
+		return {"tipo": "circulo", "c": _inicio, "r": _raio_redonda()}
+	var a: Vector2 = _inicio
+	var d: Vector2 = _cursor.p - a
+	var lado := maxf(absf(d.x), absf(d.y))  # quadrado: o lado maior manda
+	var sx := 1.0 if d.x >= 0.0 else -1.0
+	var sy := 1.0 if d.y >= 0.0 else -1.0
+	return {"tipo": "circulo", "c": a + Vector2(sx, sy) * lado * 0.5, "r": lado * 0.5}
+
+
 func _raio_redonda() -> float:
 	var p = _ponto_local(mouse_tela)  # o raio sai do mouse (o encaixe do ponto prenderia na grade)
 	if _inicio == null or p == null:
@@ -570,11 +603,15 @@ func _refazer_previa() -> void:
 			medida = "%s m  ·  curva %s m" % [_num(Arco.comprimento(a2, b2, f)), _num(absf(f))]
 			_rotular(Arco.ponto(a2, b2, f, 0.5), medida)
 		elif _inicio != null and modo == "sala" and curva:
-			var rr := _raio_redonda()
-			_circulo(_inicio, rr, _cor_sala())
-			_circulo(_inicio, 0.08, CORES.angulo)
+			var fr := _forma_redonda()
+			var rr := float(fr.r)
+			var cc: Vector2 = fr.c
+			_circulo(cc, rr, _cor_sala())
+			_circulo(cc, 0.08, CORES.angulo)
+			if redonda_pelo_canto:
+				_contorno(PackedVector2Array([cc + Vector2(-rr, -rr), cc + Vector2(rr, -rr), cc + Vector2(rr, rr), cc + Vector2(-rr, rr)]), Color(1, 1, 1, 0.3))
 			medida = "raio %s m  ·  %s casas de diâmetro" % [_num(rr), _num(rr * 2.0 / lado)]
-			_rotular(_inicio, medida)
+			_rotular(cc, medida)
 		elif _inicio != null and modo == "parede":
 			var a: Vector2 = _inicio
 			var v := c - a
