@@ -24,6 +24,7 @@ const NIVEIS := {
 		"faixas_telhado": 6,  # faixas de um telhado curvo (cúpula, abóbada, sino)
 		"passos_curva": 6,  # pedacinhos por quarto de círculo de uma parede curva (só a malha)
 		"passo_terreno": 2,  # pontos do terreno por vértice da malha (2 = um a cada 2 m)
+		"regiao_lotes": 32.0,  # m: região dos lotes de desenho (tochas de verdade: menor, para caber no limite de luzes por malha)
 		"resolucao_olho": 128,  # pixels de cada lado do cubo da visão 3D do token (OlhoVisao)
 		"meta": {"desenhos": 300, "triangulos": 150000, "vram_mb": 256, "quadro_ms": 33.3},
 	},
@@ -41,6 +42,7 @@ const NIVEIS := {
 		"faixas_telhado": 8,
 		"passos_curva": 12,
 		"passo_terreno": 1,
+		"regiao_lotes": 16.0,
 		"resolucao_olho": 256,
 		"meta": {"desenhos": 800, "triangulos": 500000, "vram_mb": 1024, "quadro_ms": 16.7},
 	},
@@ -58,6 +60,7 @@ const NIVEIS := {
 		"faixas_telhado": 12,
 		"passos_curva": 24,
 		"passo_terreno": 1,
+		"regiao_lotes": 16.0,
 		"resolucao_olho": 384,
 		"meta": {"desenhos": 2000, "triangulos": 2000000, "vram_mb": 2048, "quadro_ms": 16.7},
 	},

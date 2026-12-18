@@ -42,19 +42,17 @@ func teste_mapa_grande_em_poucos_pedacos() -> void:
 	arvore.root.add_child(cm)
 	cm.nivel = "alto"
 	cm.montar(dados)
-	var paredes := cm.find_children("Paredes_*", "MeshInstance3D", true, false)
-	var pisos := cm.find_children("Piso_*", "MeshInstance3D", true, false)
-	# pedaços de 8 m: 5 × 4 pedaços no máximo (as paredes de fora passam um pouco da borda)
-	verdade(paredes.size() <= 20, "paredes em %d pedaços (com pedaços de 3 m seriam mais de 90)" % paredes.size())
-	verdade(pisos.size() <= 20, "piso em %d pedaços" % pisos.size())
-	var piso_sem_sombra := pisos.all(func(p: MeshInstance3D) -> bool: return p.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-	verdade(piso_sem_sombra, "piso não faz sombra (não tem nada embaixo dele)")
-	var paredes_com_sombra := paredes.all(func(p: MeshInstance3D) -> bool: return p.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
-	verdade(paredes_com_sombra, "parede continua fazendo sombra")
+	# lotes por região (16 m no alto) e material: 32 × 24 m = 2 × 2 regiões (a parede de fora passa um pouco)
+	var lotes: Array = cm.lotes.find_children("Lote_*", "MeshInstance3D", true, false)
+	verdade(cm.lotes.regioes().size() <= 9, "%d regiões" % cm.lotes.regioes().size())
+	verdade(lotes.size() <= 30, "%d lotes (com pedaços de 3 m seriam mais de 90 malhas)" % lotes.size())
+	verdade(lotes.any(func(p: MeshInstance3D) -> bool: return p.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF), "piso do chão num lote sem sombra")
+	verdade(lotes.any(func(p: MeshInstance3D) -> bool: return p.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON), "parede continua fazendo sombra")
+	verdade(cm.find_children("Paredes_*", "MeshInstance3D", true, false).is_empty(), "nenhuma malha de parede ficou fora dos lotes")
 	# nenhuma malha recebe mais luzes do que o projeto deixa (senão uma tocha some num pedaço)
 	var limite: int = ProjectSettings.get_setting("rendering/limits/opengl/max_lights_per_object", 8)
 	var pior := 0
-	for mi: MeshInstance3D in paredes + pisos:
+	for mi: MeshInstance3D in lotes:
 		var cx := mi.global_transform * mi.get_aabb()
 		var k := 0
 		for t: OmniLight3D in cm.find_children("*", "Tocha", true, false):

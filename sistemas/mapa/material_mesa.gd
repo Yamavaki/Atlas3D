@@ -29,3 +29,16 @@ static func cortes(m: Material, textura: Texture2D) -> void:
 	if sm and sm.shader == SHADER:
 		sm.set_shader_parameter("cortes", textura)
 		sm.set_shader_parameter("com_cortes", textura != null)
+
+
+## true se o material é da mesa (este shader): só esses vão para os lotes (LotesDesenho).
+static func e_da_mesa(m: Material) -> bool:
+	var sm := m as ShaderMaterial
+	return sm != null and sm.shader == SHADER
+
+
+## Textura das camadas dos lotes (LotesDesenho): por número de camada (UV2.y), 1 aparece, 0 cortada.
+static func camadas(m: Material, textura: Texture2D) -> void:
+	if e_da_mesa(m):
+		(m as ShaderMaterial).set_shader_parameter("camadas", textura)
+		(m as ShaderMaterial).set_shader_parameter("com_camadas", textura != null)

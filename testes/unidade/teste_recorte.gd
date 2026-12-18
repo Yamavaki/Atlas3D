@@ -21,7 +21,7 @@ func teste_casa_inteira_pela_camera() -> void:
 	verdade(cm.recorte.quantas() > 0, "paredes registradas")
 	# índices no UV2 da malha das paredes
 	var com_indice := false
-	for mi in cm.find_children("Paredes*", "MeshInstance3D", true, false):
+	for mi in cm.lotes.find_children("Lote_*", "MeshInstance3D", true, false):
 		var m := (mi as MeshInstance3D).mesh as ArrayMesh
 		if m and m.get_surface_count() > 0:
 			var uv2: PackedVector2Array = m.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]

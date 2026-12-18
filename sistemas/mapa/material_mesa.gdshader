@@ -18,6 +18,10 @@ uniform bool por_uv = false;      // textura pela UV da malha (em metros), não 
 // recorte das paredes (RecorteParedes): por índice de parede (UV2.x), a altura do corte no mundo
 uniform sampler2D cortes : filter_nearest, repeat_disable;
 uniform bool com_cortes = false;
+// corte de andar nos lotes (LotesDesenho): por camada (UV2.y), 1 aparece, 0 cortada (fica só a sombra)
+uniform sampler2D camadas : filter_nearest, repeat_disable;
+uniform bool com_camadas = false;
+varying float escondido;
 
 varying vec3 peso;
 varying vec3 pos_tri;
@@ -37,6 +41,11 @@ void vertex() {
 	escada = UV2.x < -0.5 ? 1.0 : 0.0;
 	parede = UV2.x;
 	mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	escondido = 0.0;
+	int k = int(UV2.y + 0.5);
+	if (com_camadas && k > 0) {
+		escondido = texelFetch(camadas, ivec2(k % 256, k / 256), 0).r < 0.5 ? 1.0 : 0.0;
+	}
 	int i = int(UV2.x + 0.5);
 	if (com_cortes && i > 0) {
 		corte_y = texelFetch(cortes, ivec2(i % 256, i / 256), 0).r;
@@ -51,6 +60,9 @@ void fragment() {
 	bool aresta = false;  // beirada do corte: uma linha escura marca o topo do toco
 	// as câmeras do olho do token (OlhoVisao, camada 13) veem a parede inteira: o recorte é só da tela
 	bool olho_token = (CAMERA_VISIBLE_LAYERS & 4096u) != 0u;
+	if (!IN_SHADOW_PASS && escondido > 0.5) {
+		discard;  // andar cortado: só a sombra
+	}
 	if (!IN_SHADOW_PASS && !olho_token && corte_y < 1.0e5) {
 		float y = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).y;
 		if (y > corte_y) {

@@ -258,10 +258,11 @@ func teste_telhado_na_malha_no_corte_e_na_visao() -> void:
 	cm.cortes = {cid: 0.0}
 	var tn: Node3D = cm.find_children("Telhado_*", "Node3D", true, false)[0]
 	verdade(bool(tn.get_meta("cortado")), "cortado olhando de dentro")
-	var mi: GeometryInstance3D = tn.find_children("*", "MeshInstance3D", true, false)[0]
-	igual(mi.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY, "cortado ainda faz sombra")
+	var cam_tel := int(tn.get_meta("camada", 0))
+	verdade(cam_tel > 0 and cm.lotes.cortada(cam_tel), "a camada do telhado nos lotes some (o shader deixa só a sombra)")
 	cm.cortes = {}
 	verdade(not bool(tn.get_meta("cortado")), "sem corte aparece")
+	verdade(not cm.lotes.cortada(cam_tel), "e volta nos lotes")
 	cm.queue_free()
 	# visão 3D: de dentro (olho a 1,6 m) até um ponto alto lá fora atravessa o telhado; pela janela, não
 	var b := Bloqueios.da_receita(k.dados)

@@ -97,6 +97,11 @@ func montar(receita_v2: Dictionary) -> void:
 	_raiz = Node3D.new()
 	_raiz.name = "Mapa"
 	add_child(_raiz)
+	lotes = LotesDesenho.new()
+	lotes.regiao = float(ajustes().get("regiao_lotes", LotesDesenho.REGIAO))
+	lotes.texturas_trocadas.connect(func(_t): _camadas_sujas = true)
+	_raiz.add_child(lotes)
+	_camadas_sujas = true
 	_construcoes.clear()
 	_folhas.clear()
 	_tokens.clear()
@@ -106,9 +111,9 @@ func montar(receita_v2: Dictionary) -> void:
 	_mats = _criar_materiais(dados.get("materiais", {}))
 	recorte.limpar()
 	_cortes_sujos = true
-	var n_pecas := 0
 	for c in dados.get("construcoes", []):
-		n_pecas += _montar_construcao(c)
+		_montar_construcao(c)
+	var n_pecas := _refazer_lotes()
 	var caixa := caixa_construcoes()
 	_terreno_m = MontagemTerreno.new(_raiz, _mats, int(ajustes().get("passo_terreno", 1)))
 	_terreno_m.montar(dados, caixa)
@@ -156,6 +161,7 @@ func atualizar(lote: Dictionary, _sentido := 1) -> void:
 	for id in _construcoes.keys():
 		if not existentes.has(id):
 			_tirar_construcao(id)
+	_refazer_lotes()
 
 
 # ------------------------------------------------------------------ terreno
@@ -186,8 +192,10 @@ func caixa_construcoes() -> AABB:
 	return caixa
 
 
+## Monta a construção; as malhas paradas dela vão para os lotes (o refazer junta por região e material).
 func _montar_construcao(c: Dictionary) -> int:
 	var r := MalhaEstrutura.construir(c, _mats, pedaco_m, _material_padrao(), int(ajustes().get("faixas_telhado", Telhado.FAIXAS)), recorte, int(ajustes().get("passos_curva", Arco.PASSOS_QUARTO)))
+	lotes.registrar(String(c.get("id", "")), r.no)
 	_raiz.add_child(r.no)
 	_construcoes[String(c.get("id", ""))] = r.no
 	_aplicar_corte(r.no)
@@ -196,6 +204,22 @@ func _montar_construcao(c: Dictionary) -> int:
 		_folhas[id] = r.folhas[id]
 		_por_folha(id, false)
 	return r.pecas
+
+
+## Junta de novo as regiões que mudaram e leva a textura das camadas aos materiais. Devolve os desenhos.
+func _refazer_lotes() -> int:
+	var n := lotes.refazer()
+	if _camadas_sujas:
+		_camadas_sujas = false
+		var todos: Array = _mats.values()
+		todos.append(_material_padrao())
+		for m in todos:
+			MaterialMesa.camadas(m, lotes.textura)
+	return n
+
+
+var lotes: LotesDesenho  ## desenho juntado por região e material (as malhas paradas das construções)
+var _camadas_sujas := true
 
 
 func _reaplicar_cortes() -> void:
@@ -222,16 +246,20 @@ func _aplicar_corte(no: Node3D) -> void:
 	for filho in no.get_children():
 		var andar := filho as Node3D
 		if andar and andar.name.begins_with("Andar_"):
-			var cortado := no.position.y + andar.position.y > corte
-			andar.set_meta("cortado", cortado)
-			for g in andar.find_children("*", "GeometryInstance3D", true, false):
-				_so_sombra(g as GeometryInstance3D, cortado)
+			_cortar_parte(andar, no.position.y + andar.position.y > corte)
 		elif andar and andar.name.begins_with("Telhado_"):
 			# o telhado some quando o corte fica abaixo do beiral dele (olhando o último andar ou de dentro)
-			var cortado := no.position.y + float(andar.get_meta("cota", 0.0)) > corte
-			andar.set_meta("cortado", cortado)
-			for g in andar.find_children("*", "GeometryInstance3D", true, false):
-				_so_sombra(g as GeometryInstance3D, cortado)
+			_cortar_parte(andar, no.position.y + float(andar.get_meta("cota", 0.0)) > corte)
+	lotes.subir()  # só a textura das camadas: as regiões não mudam com o corte
+
+
+## Andar ou telhado cortado: a camada dele nos lotes some (fica só a sombra), e o que ficou no nó (folhas,
+## vidro, teto) também.
+func _cortar_parte(parte: Node3D, cortado: bool) -> void:
+	parte.set_meta("cortado", cortado)
+	lotes.cortar(int(parte.get_meta("camada", 0)), cortado)
+	for g in parte.find_children("*", "GeometryInstance3D", true, false):
+		_so_sombra(g as GeometryInstance3D, cortado)
 
 
 ## Cortado: some da tela, mas quem fazia sombra continua fazendo (só sombra). Volta como era.
@@ -263,6 +291,7 @@ func andares_visiveis() -> Array:
 
 func _tirar_construcao(id: String) -> void:
 	recorte.tirar(id)
+	lotes.tirar(id)
 	if _terreno_m:
 		_terreno_m.tirar_fundacao(id)
 	if _construcoes.has(id):
