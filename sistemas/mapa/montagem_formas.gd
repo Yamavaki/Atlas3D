@@ -12,6 +12,9 @@ var _baixo := false
 var _no: Node3D  ## "Formas"
 var _nos := {}  ## id da forma -> MeshInstance3D
 var _espera := {}  ## chave da malha -> [ids das formas que esperam por ela]
+## Pintura (B6) por forma pintada: {p (pintura da receita), chave, tex: ImageTexture3D, mats: {nome -> cópia pintada}}
+var _pint := {}
+const LADO_TEXTURA := 512
 
 
 func _init(raiz: Node3D, mats: Dictionary, assar: AssarFormas, baixo: bool) -> void:
@@ -61,6 +64,29 @@ func tirar(id: String) -> void:
 	if is_instance_valid(mi):
 		mi.queue_free()
 	_nos.erase(id)
+	_pint.erase(id)
+
+
+## Textura 3D da pintura da forma (o pincel mexe nela ao vivo); null se a forma não é pintada.
+func textura_pintura(id: String) -> ImageTexture3D:
+	return _pint.get(id, {}).get("tex")
+
+
+## Começa a pintura da forma na tela antes de ela ir para a receita (primeira pincelada).
+func pintar_ao_vivo(id: String, p: Dictionary, b: PackedByteArray) -> void:
+	_pint[id] = {"p": p, "chave": "", "tex": PinturaFormas.textura(p, b), "mats": {}}
+	var mi: MeshInstance3D = _nos.get(id)
+	if is_instance_valid(mi) and mi.mesh is ArrayMesh:
+		_vestir(mi, mi.mesh)
+
+
+## Os materiais do mapa mudaram: as cópias pintadas saem deles de novo.
+func revestir() -> void:
+	for id in _pint:
+		(_pint[id] as Dictionary).mats = {}
+		var mi: MeshInstance3D = _nos.get(id)
+		if is_instance_valid(mi) and mi.mesh is ArrayMesh:
+			_vestir(mi, mi.mesh)
 
 
 ## Nó da forma id (null se não há).
@@ -85,6 +111,7 @@ func _por(f: Dictionary) -> void:
 		_no.add_child(mi)
 		_nos[id] = mi
 	mi.transform = Formas.xf_da_forma(f)
+	_guardar_pintura(id, f)
 	var pecas: Array = f.get("pecas", [])
 	var m := _assar.pedir(pecas, _baixo)
 	var ch := AssarFormas.chave(pecas, _baixo)
@@ -107,11 +134,52 @@ func _assou(ch: String, m: ArrayMesh) -> void:
 			_vestir(mi, m)
 
 
-## Põe a malha e o material do mapa em cada superfície (pelo nome do material da peça).
+## Põe a malha e o material do mapa em cada superfície (pelo nome do material da peça); forma pintada leva
+## uma cópia do material com a máscara e as camadas (uma por material usado).
 func _vestir(mi: MeshInstance3D, m: ArrayMesh) -> void:
 	mi.mesh = m
+	var pt: Dictionary = _pint.get(String(mi.name), {})
 	for i in m.get_surface_count():
 		var marca := m.surface_get_material(i)
 		var nome := marca.resource_name if marca else AssarFormas.MATERIAL_PADRAO
 		var mat: Material = _mats.get(nome, _mats.get(AssarFormas.MATERIAL_PADRAO))
+		if not pt.is_empty() and mat is ShaderMaterial:
+			if not (pt.mats as Dictionary).has(nome):
+				pt.mats[nome] = _pintado(mat as ShaderMaterial, pt)
+			mat = pt.mats[nome]
 		mi.set_surface_override_material(i, mat)
+
+
+## Guarda a pintura da forma (refaz a textura 3D só se os dados mudaram; camadas são só uniforms).
+func _guardar_pintura(id: String, f: Dictionary) -> void:
+	if not PinturaFormas.tem(f):
+		_pint.erase(id)
+		return
+	var p: Dictionary = f.pintura
+	var velho: Dictionary = _pint.get(id, {})
+	var chave := "%s|%s|%s|%s" % [p.get("dados"), p.get("origem"), p.get("celula"), p.get("lado")]
+	var tex: ImageTexture3D = velho.get("tex")
+	if velho.get("chave", "") != chave or tex == null:
+		tex = PinturaFormas.textura(p, PinturaFormas.bytes(p))
+	_pint[id] = {"p": p, "chave": chave, "tex": tex, "mats": {}}
+	var mi: MeshInstance3D = _nos.get(id)
+	if is_instance_valid(mi) and mi.mesh is ArrayMesh:
+		_vestir(mi, mi.mesh)
+
+
+func _pintado(base: ShaderMaterial, pt: Dictionary) -> ShaderMaterial:
+	var m := base.duplicate() as ShaderMaterial
+	var p: Dictionary = pt.p
+	m.set_shader_parameter("com_pintura", true)
+	m.set_shader_parameter("pintura", pt.tex)
+	m.set_shader_parameter("pint_origem", PinturaFormas.origem(p))
+	m.set_shader_parameter("pint_tam", PinturaFormas.tamanho(p))
+	var camadas := PinturaFormas.camadas(p)
+	var cores := PackedVector3Array()
+	for cm: Dictionary in camadas:
+		var c := Color.html(String(cm.get("cor", "#ffffff"))) if Color.html_is_valid(String(cm.get("cor", ""))) else Color.WHITE
+		c = c.srgb_to_linear()
+		cores.append(Vector3(c.r, c.g, c.b))
+	m.set_shader_parameter("pint_cores", cores)
+	TexturasTerreno.aplicar(m, camadas, LADO_TEXTURA, PinturaFormas.MAX_CAMADAS)
+	return m

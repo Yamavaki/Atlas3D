@@ -42,6 +42,19 @@ varying float escada;
 uniform float brilho_escada = 0.3;  // a escada aparece mesmo no escuro embaixo da laje
 varying float parede;  // índice da parede (UV2.x): > 0 é parede (o topo dela não leva grade)
 varying vec3 mundo;
+// pintura das formas modeladas (Etapa 8B, B6): máscara 3D no espaço da forma (um canal por camada) e até
+// 4 camadas com cor e textura (fatias de um Texture2DArray, como as camadas do terreno). Só nas formas.
+uniform bool com_pintura = false;
+uniform sampler3D pintura : filter_linear, repeat_disable, hint_default_black;
+uniform vec3 pint_origem = vec3(0.0);
+uniform vec3 pint_tam = vec3(1.0);
+uniform vec3 pint_cores[4];
+uniform sampler2DArray texturas : source_color, filter_linear_mipmap, repeat_enable;
+uniform int tex_indice[4];
+uniform float tex_escala[4];
+uniform float tex_giro[4];
+uniform float tex_luz[4];
+varying vec3 local;
 #include "res://sistemas/mapa/grade.gdshaderinc"
 const float GRADE_DEITADO = 0.64;  // normal.y mínima de chão que leva grade (até ~50°, como o telhado andável)
 
@@ -53,6 +66,7 @@ void vertex() {
 	escada = UV2.x < -0.5 ? 1.0 : 0.0;
 	parede = UV2.x;
 	mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	local = VERTEX;
 	escondido = 0.0;
 	int k = int(UV2.y + 0.5);
 	if (com_camadas && k > 0) {
@@ -103,6 +117,21 @@ vec3 colorir(vec3 t) {
 	return c;
 }
 
+// cor da camada k da pintura: a cor tinge a textura (com a luz média dela tirada), triplanar no mundo
+vec3 cor_pintura(int k) {
+	vec3 c = pint_cores[k];
+	if (tex_indice[k] >= 0) {
+		float g = tex_giro[k];
+		mat2 r = mat2(vec2(cos(g), sin(g)), vec2(-sin(g), cos(g)));
+		vec3 p = mundo * tex_escala[k];
+		float f = float(tex_indice[k]);
+		vec3 t = texture(texturas, vec3(r * p.xz, f)).rgb * peso.y + texture(texturas, vec3(r * p.xy, f)).rgb * peso.z
+			+ texture(texturas, vec3(r * p.zy, f)).rgb * peso.x;
+		c *= mix(vec3(1.0), t / tex_luz[k], 0.8);
+	}
+	return c;
+}
+
 void fragment() {
 	bool aresta = false;  // beirada do corte: uma linha escura marca o topo do toco
 	// as câmeras do olho do token (OlhoVisao, camada 13) veem a parede inteira: o recorte é só da tela
@@ -146,6 +175,14 @@ void fragment() {
 			if (com_normal) {
 				NORMAL_MAP = triplanar(textura_normal, peso, pos_tri).rgb;
 				NORMAL_MAP_DEPTH = forca_normal;
+			}
+		}
+		if (com_pintura) {
+			vec4 w = texture(pintura, (local - pint_origem) / pint_tam);
+			for (int k = 0; k < 4; k++) {
+				if (w[k] > 0.004) {
+					ALBEDO = mix(ALBEDO, cor_pintura(k), smoothstep(0.0, 1.0, w[k]));
+				}
 			}
 		}
 		vec3 n_mundo = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;

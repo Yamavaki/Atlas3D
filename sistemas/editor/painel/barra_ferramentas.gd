@@ -14,7 +14,7 @@ const TECLAS := {
 	"terreno": "[ ]: tamanho do pincel\nCtrl+Z: desfaz a pincelada",
 	"grupos": "Clique: grupo de fora\nAlt+clique: a peça\nShift: soma à escolha\nArrastar: move\n[ ]: gira 15° (Shift 90°)\nCtrl+G agrupa\nCtrl+Shift+G desfaz\nCtrl+D duplica\nDelete apaga",
 	"decorar": "Navegador: escolhe o asset\nClique: coloca / escolhe\nShift: soma à escolha\nArrastar: move\nAlt: sem grade · Ctrl: meia\n[ ]: gira 15° (Shift 90°)\nAlt+roda: tamanho\nCtrl+D duplica\nDelete apaga\nEsc: para de colocar\n\nEspalhar:\nArrastar espalha · Ctrl apaga\n[ ]: tamanho do pincel\n\nMateriais:\nClique pinta · arrastar\nShift: a casa toda\nAlt+clique: pega",
-	"modelar": "Clique: escolhe a forma\nTab: entra nas peças\nG/R/F: mover, girar, escalar\nShift: sem passo\nCtrl+D duplica · Ctrl+G agrupa\nH: esconde a peça\nDelete apaga · Esc solta\n\nVetor:\nClique: ponto · arrastar: alças\nClique no 1º ponto: fecha\nEnter: termina aberta\nAlt: canto / sem encaixe",
+	"modelar": "Clique: escolhe a forma\nTab: entra nas peças\nG/R/F: mover, girar, escalar\nShift: sem passo\nCtrl+D duplica · Ctrl+G agrupa\nH: esconde a peça\nDelete apaga · Esc solta\n\nVetor:\nClique: ponto · arrastar: alças\nClique no 1º ponto: fecha\nEnter: termina aberta\nAlt: canto / sem encaixe\n\nPintar:\nArrastar: pinta · Ctrl: apaga\n1-4: camada · [ ]: pincel",
 	"jogar": "Clique: escolhe e anda\nN: novo token\nL: tocha\nF: a vista segue o token\nDelete: tira o token\nEsc: solta\nShift+clique: leva direto",
 }
 

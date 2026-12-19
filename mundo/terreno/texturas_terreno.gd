@@ -35,13 +35,14 @@ static func giro(cm: Dictionary) -> float:
 
 ## Põe as texturas das camadas no material (sampler "texturas" e indice/escala/giro/luz por camada).
 ## Só refaz o Texture2DArray se o conjunto de texturas mudou (mudar tamanho ou giro é só uniform).
-static func aplicar(m: ShaderMaterial, camadas: Array, lado: int) -> void:
+## n = quantas camadas o shader tem (o terreno 7; a pintura das formas 4, no material_mesa).
+static func aplicar(m: ShaderMaterial, camadas: Array, lado: int, n := Terreno.MAX_CAMADAS) -> void:
 	var fatias: Array = []  ## bases, na ordem das fatias
 	var indice := PackedInt32Array()
 	var escala := PackedFloat32Array()
 	var giros := PackedFloat32Array()
 	var luz := PackedFloat32Array()
-	for k in Terreno.MAX_CAMADAS:
+	for k in n:
 		var cm: Dictionary = camadas[k] if k < camadas.size() else {}
 		var base := base_da_camada(cm) if not cm.is_empty() else ""
 		var img: Array = _imagem(base, lado) if base != "" else []

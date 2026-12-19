@@ -248,3 +248,62 @@ func teste_forma_barra_no_editor() -> void:
 	igual(String(t[0].id), fid, "o chão é da forma")
 	arvore.root.remove_child(cena)
 	cena.free()
+
+
+## B6: pintar camadas numa forma (pincel, receita, desfazer, material da forma).
+func teste_pintar() -> void:
+	var cena: Node = await _abrir()
+	var ed: EditorCena = cena.get_node("Editor")
+	var f: FerramentaFormas = ed.get_node("Formas")
+	f.escolher_tipo("caixa")
+	var fid := f.criar_em(Vector3(20.5, 0, 20.5))
+	f.escolher_tipo("")
+	var assar := ed.construtor.assar_formas
+	for i in 20:
+		if assar.pendentes() == 0 and ed.construtor.formas_m.no(fid).mesh != null:
+			break
+		await arvore.process_frame
+	ed.trocar_modo("pintar")
+	var p: FerramentaPintar = ed.get_node("Pintar")
+	verdade(p.ativa(), "modo Pintar")
+	var a := p.acertar(Vector3(20.5, 5, 20.5), Vector3.DOWN)
+	igual(String(a.get("forma", "")), fid, "acerta a forma pelo triângulo")
+	perto(float((a.get("ponto", Vector3.ZERO) as Vector3).y), 1.0, 1e-3, "no topo da caixa")
+	verdade(p.acertar(Vector3(22.5, 5, 20.5), Vector3.DOWN).is_empty(), "fora não acerta")
+	p.camada = 1
+	p.comecar_traco(a)
+	var mi := ed.construtor.formas_m.no(fid)
+	verdade(ed.construtor.formas_m.textura_pintura(fid) != null, "pintura ao vivo antes da receita")
+	var mp := mi.get_surface_override_material(0)
+	verdade(mp is ShaderMaterial and (mp as ShaderMaterial).get_shader_parameter("com_pintura") == true, "material pintado")
+	p.tocar(p.acertar(Vector3(20.7, 5, 20.5), Vector3.DOWN))
+	verdade(not PinturaFormas.tem(EdicaoFormas.forma(ed.dados, fid)), "receita só no fim")
+	p.fim_traco()
+	var fm := EdicaoFormas.forma(ed.dados, fid)
+	verdade(PinturaFormas.tem(fm), "pintura na receita")
+	var uso := PinturaFormas.uso(PinturaFormas.bytes(fm.pintura))
+	verdade(float(uso[1]) > 0.0 and float(uso[0]) == 0.0, "só a camada 2: %s" % [uso])
+	verdade(Receita.validar(ed.dados).erros.is_empty(), "receita válida")
+	# camadas: cor
+	p.mudar_camada(1, {"cor": "#ff0000"})
+	igual(String(EdicaoFormas.forma(ed.dados, fid).pintura.camadas[1].cor), "#ff0000", "cor da camada")
+	var painel: PainelEditor = cena.get_node("PainelEditor")
+	painel.atualizar()
+	verdade(painel.secao_pintar.serve(), "seção Pintar")
+	verdade(not painel.secao_pintar._tirar.disabled, "pode tirar")
+	# apagar com Ctrl
+	p.comecar_traco(a, true)
+	p.forca = 1.0
+	p.raio = 2.0
+	p.tocar(a)
+	p.fim_traco()
+	perto(float(PinturaFormas.uso(PinturaFormas.bytes(EdicaoFormas.forma(ed.dados, fid).pintura))[1]), 0.0, 1e-6, "apagou")
+	ed.desfazer()
+	verdade(float(PinturaFormas.uso(PinturaFormas.bytes(EdicaoFormas.forma(ed.dados, fid).pintura))[1]) > 0.0, "desfazer volta a tinta")
+	p.tirar_pintura()
+	verdade(not PinturaFormas.tem(EdicaoFormas.forma(ed.dados, fid)), "tirou")
+	await arvore.process_frame
+	var m0 := mi.get_surface_override_material(0) as ShaderMaterial
+	verdade(m0 == null or m0.get_shader_parameter("com_pintura") != true, "material do mapa de volta")
+	arvore.root.remove_child(cena)
+	cena.free()

@@ -33,6 +33,7 @@ const MODOS := [
 	["objetos", "Objetos", KEY_F4, "decorar", "Decorar"], ["espalhar", "Espalhar", KEY_NONE, "decorar", "Decorar"],
 	["materiais", "Materiais", KEY_NONE, "decorar", "Decorar"],
 	["formas", "Formas", KEY_NONE, "modelar", "Modelar"], ["vetor", "Vetor", KEY_NONE, "modelar", "Modelar"],
+	["pintar", "Pintar", KEY_NONE, "modelar", "Modelar"],
 	["jogar", "Jogar", KEY_T, "jogar", ""],
 ]
 ## Partes da receita que mudam o que barra movimento e visão (Bloqueios) e as caixas das casas (RaioCasas).
@@ -99,7 +100,7 @@ func _ready() -> void:
 	destaque.editor = self
 	add_child(destaque)
 	# ferramentas criadas aqui (a cena do editor pode ter sido regravada pelo Godot de cada máquina)
-	for par in [[FerramentaObjetos.new(), "Objetos"], [FerramentaEspalhar.new(), "Espalhar"], [FerramentaMateriais.new(), "Materiais"], [FerramentaFormas.new(), "Formas"], [FerramentaVetor.new(), "Vetor"]]:
+	for par in [[FerramentaObjetos.new(), "Objetos"], [FerramentaEspalhar.new(), "Espalhar"], [FerramentaMateriais.new(), "Materiais"], [FerramentaFormas.new(), "Formas"], [FerramentaVetor.new(), "Vetor"], [FerramentaPintar.new(), "Pintar"]]:
 		var f: FerramentaBase = par[0]
 		f.name = par[1]
 		f.editor = self
@@ -407,7 +408,7 @@ func ir_para_casa(id_c: String) -> bool:
 ## a casa debaixo do mouse vira a ativa antes da ferramenta agir.
 func _trocar_casa_pelo_clique(tela: Vector2) -> void:
 	# pintar material não troca a casa editada: o corte dela esconderia o telhado que se quer pintar
-	if modo in ["jogar", "parede", "sala", "terreno", "materiais", "formas", "espalhar", "vetor"] or historico == null:
+	if modo in ["jogar", "parede", "sala", "terreno", "materiais", "formas", "espalhar", "vetor", "pintar"] or historico == null:
 		return
 	if get_viewport().gui_get_hovered_control() != null:
 		return

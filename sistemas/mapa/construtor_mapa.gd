@@ -534,6 +534,8 @@ func _atualizar_materiais() -> void:
 	var defs := _defs_materiais(dados.get("materiais", {}))
 	for nome in defs:
 		_por_material(_mats, nome, defs[nome])
+	if formas_m:
+		formas_m.revestir()
 
 
 ## Recorte das paredes (como no The Sims, ver RecorteParedes): a parede virada para a câmera com cômodo

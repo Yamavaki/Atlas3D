@@ -72,6 +72,28 @@ func _initialize() -> void:
 	while assar.pendentes() > 0:
 		await process_frame
 	await _foto("%s_vetor.png" % pre)
+	# modo Pintar: musgo na base da torre e no arco, fuligem no portal, neve no topo da coluna
+	v.limpar()
+	ed.trocar_modo("pintar")
+	var pt: FerramentaPintar = ed.get_node("Pintar")
+	pt.raio = 0.5
+	pt.forca = 0.6
+	var tf0 := Time.get_ticks_usec()
+	var toques := 0
+	for alvo in [[Vector3(9, 0.4, 13.9), 0], [Vector3(1.2, 0.4, 12.3), 0], [Vector3(7.6, 0.5, 12.15), 2], [Vector3(4, 2.35, 12.2), 3]]:
+		pt.camada = alvo[1]
+		var a := pt.acertar((alvo[0] as Vector3) + Vector3(0, 2, 6), ((alvo[0] as Vector3) - ((alvo[0] as Vector3) + Vector3(0, 2, 6))).normalized())
+		if a.is_empty():
+			print("pintar: errou ", alvo[0])
+			continue
+		pt.comecar_traco(a)
+		for k in 12:
+			var b := pt.acertar((alvo[0] as Vector3) + Vector3(-1.2 + k * 0.2, 2, 6), ((alvo[0] as Vector3) + Vector3(-1.2 + k * 0.2, 0, 0) - ((alvo[0] as Vector3) + Vector3(-1.2 + k * 0.2, 2, 6))).normalized())
+			if not b.is_empty() and pt.tocar(b):
+				toques += 1
+		pt.fim_traco()
+	print("pintar: %d toques em %.1f ms" % [toques, (Time.get_ticks_usec() - tf0) / 1000.0])
+	await _foto("%s_pintar.png" % pre)
 	quit()
 
 
