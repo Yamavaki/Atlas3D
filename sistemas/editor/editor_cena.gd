@@ -28,6 +28,7 @@ const MODOS := [
 	["pilar", "Pilar", KEY_I, "construir", "Andar"], ["vazio", "Sem piso", KEY_K, "construir", "Andar"],
 	["escada", "Escada", KEY_H, "construir", "Andar"],
 	["telhado", "Telhado", KEY_Y, "construir", "Telhado"],
+	["caverna", "Caverna", KEY_NONE, "construir", "Caverna"],
 	["terreno", "Terreno", KEY_F2, "terreno", ""],
 	["grupos", "Grupos", KEY_F3, "grupos", ""],
 	["objetos", "Objetos", KEY_F4, "decorar", "Decorar"], ["espalhar", "Espalhar", KEY_NONE, "decorar", "Decorar"],
@@ -100,7 +101,7 @@ func _ready() -> void:
 	destaque.editor = self
 	add_child(destaque)
 	# ferramentas criadas aqui (a cena do editor pode ter sido regravada pelo Godot de cada máquina)
-	for par in [[FerramentaObjetos.new(), "Objetos"], [FerramentaEspalhar.new(), "Espalhar"], [FerramentaMateriais.new(), "Materiais"], [FerramentaFormas.new(), "Formas"], [FerramentaVetor.new(), "Vetor"], [FerramentaPintar.new(), "Pintar"], [FerramentaDetalhes.new(), "Detalhes"]]:
+	for par in [[FerramentaObjetos.new(), "Objetos"], [FerramentaEspalhar.new(), "Espalhar"], [FerramentaMateriais.new(), "Materiais"], [FerramentaFormas.new(), "Formas"], [FerramentaVetor.new(), "Vetor"], [FerramentaPintar.new(), "Pintar"], [FerramentaDetalhes.new(), "Detalhes"], [FerramentaCaverna.new(), "Caverna"]]:
 		var f: FerramentaBase = par[0]
 		f.name = par[1]
 		f.editor = self

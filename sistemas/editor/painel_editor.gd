@@ -33,6 +33,8 @@ var objeto: SecaoObjeto
 var objetos: FerramentaObjetos
 var materiais: FerramentaMateriais
 var espalhar: FerramentaEspalhar
+var caverna: FerramentaCaverna
+var secao_caverna: SecaoCaverna
 var secao_espalhar: SecaoEspalhar
 var secao_materiais: SecaoMateriais
 var formas: FerramentaFormas
@@ -58,6 +60,7 @@ func _ready() -> void:
 	objetos = _do_tipo(editor.ferramentas, "FerramentaObjetos") as FerramentaObjetos
 	materiais = _do_tipo(editor.ferramentas, "FerramentaMateriais") as FerramentaMateriais
 	espalhar = _do_tipo(editor.ferramentas, "FerramentaEspalhar") as FerramentaEspalhar
+	caverna = _do_tipo(editor.ferramentas, "FerramentaCaverna") as FerramentaCaverna
 	formas = _do_tipo(editor.ferramentas, "FerramentaFormas") as FerramentaFormas
 	vetor = _do_tipo(editor.ferramentas, "FerramentaVetor") as FerramentaVetor
 	pintar = _do_tipo(editor.ferramentas, "FerramentaPintar") as FerramentaPintar
@@ -76,11 +79,12 @@ func _ready() -> void:
 	objeto = SecaoObjeto.new(self)
 	secao_materiais = SecaoMateriais.new(self)
 	secao_espalhar = SecaoEspalhar.new(self)
+	secao_caverna = SecaoCaverna.new(self)
 	secao_formas = SecaoFormas.new(self)
 	secao_vetor = SecaoVetor.new(self)
 	secao_pintar = SecaoPintar.new(self)
 	secao_detalhes = SecaoDetalhes.new(self)
-	for s: SecaoPainel in [casa, andar, parede, pecas, telhado, terreno, grupos, token, objeto, secao_espalhar, secao_materiais, secao_formas, secao_vetor, secao_pintar, secao_detalhes]:
+	for s: SecaoPainel in [casa, andar, parede, pecas, telhado, secao_caverna, terreno, grupos, token, objeto, secao_espalhar, secao_materiais, secao_formas, secao_vetor, secao_pintar, secao_detalhes]:
 		propriedades.por(s)
 	topo = BarraTopo.new(self)
 	_por(topo)

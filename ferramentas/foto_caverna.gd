@@ -39,4 +39,12 @@ func _initialize() -> void:
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
 		i += 1
+	# a interface no modo Caverna (salão aberto)
+	for ct in cena.find_children("*", "Control", true, false):
+		(ct as Control).visible = true
+	ed.trocar_modo("caverna")
+	for k in 12:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("%s_%s_ui.png" % [pre, nivel])
 	quit()

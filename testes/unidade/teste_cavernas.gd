@@ -113,3 +113,42 @@ func teste_boca_e_caminho_ate_o_fundo() -> void:
 	dados2.construcoes[0].andares[0].aberturas = []
 	var s2 := Superficies.de(Bloqueios.da_receita(dados2), g)
 	verdade(not s2.ligados(s2.no_em(g.casa_de(Vector2(5, 22)), 0.0), s2.no_em(fundo, float(piso.y))), "sem boca não se entra")
+
+
+func teste_modo_caverna_no_editor() -> void:
+	var arq := "user://teste_caverna_editor.json"
+	var cena: Node = load("res://cenas/editor_paredes.tscn").instantiate()
+	var ed: EditorCena = cena.get_node("Editor")
+	Receita.gravar(arq, Receita.nova("Caverna", 1.0))
+	ed.arquivo = arq
+	arvore.root.add_child(cena)
+	ed.abrir()
+	await arvore.process_frame
+	ed.trocar_modo("caverna")
+	igual(EditorCena.espaco_de("caverna"), "construir", "no espaço Construir")
+	var f: FerramentaCaverna = ed.get_node("Caverna")
+	verdade(f.ativa(), "ferramenta ativa")
+	verdade(f.salao([Vector2(0, 0), Vector2(3, 0)]), "salão pelo traço")
+	f.largura = 2.0
+	verdade(f.tunel([Vector2(4, 0), Vector2(14, 2)]), "túnel")
+	verdade(not f.andar_em(Vector2(12, 2)).is_empty(), "túnel faz parte da caverna")
+	verdade(f.chao(Vector2(12, 2), "descer", "t1"), "pincel do chão")
+	f.teto_m = 4.5
+	verdade(f.teto(Vector2(0, 0)), "teto")
+	verdade(f.boca(Vector2(-4.6, 0)), "boca")
+	var painel: PainelEditor = cena.get_node("PainelEditor")
+	painel.atualizar()
+	verdade(painel.secao_caverna.serve() and painel.secao_caverna.visible, "seção Caverna aparece")
+	var co: ConstrutorMapa = cena.get_node("Construtor")
+	var cid := String(ed.dados.construcoes[0].id)
+	verdade(co._construcoes.has(cid), "caverna montada na cena")
+	verdade((co._construcoes[cid] as Node3D).has_meta("caverna"), "marcada como caverna")
+	ed.desfazer()
+	ed.desfazer()
+	ed.desfazer()
+	ed.desfazer()
+	ed.desfazer()
+	igual(ed.dados.get("construcoes", []).size(), 0, "desfazer tudo")
+	arvore.root.remove_child(cena)
+	cena.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(arq))
