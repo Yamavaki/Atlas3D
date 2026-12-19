@@ -412,6 +412,428 @@
 				"planta",
 				"espalhar"
 			]
+		},
+		{
+			"id": "balcao_mod_reta",
+			"nome": "Balcão modular (reta)",
+			"categoria": "construcao",
+			"arquivo": "modelos/balcao_mod_reta",
+			"tris": 72,
+			"tamanho": [
+				1.0,
+				1.07,
+				1.0
+			],
+			"partes": [
+				"Tampo",
+				"Frente"
+			],
+			"hitbox": {
+				"tipo": "barra"
+			},
+			"tags": [
+				"taverna",
+				"loja",
+				"modular"
+			],
+			"oculto": true
+		},
+		{
+			"id": "balcao_mod_ponta",
+			"nome": "Balcão modular (ponta)",
+			"categoria": "construcao",
+			"arquivo": "modelos/balcao_mod_ponta",
+			"tris": 48,
+			"tamanho": [
+				1.0,
+				1.07,
+				1.0
+			],
+			"partes": [
+				"Tampo",
+				"Frente"
+			],
+			"hitbox": {
+				"tipo": "barra"
+			},
+			"tags": [
+				"taverna",
+				"loja",
+				"modular"
+			],
+			"oculto": true
+		},
+		{
+			"id": "balcao_mod_canto",
+			"nome": "Balcão modular (canto)",
+			"categoria": "construcao",
+			"arquivo": "modelos/balcao_mod_canto",
+			"tris": 72,
+			"tamanho": [
+				1.0,
+				1.07,
+				1.0
+			],
+			"partes": [
+				"Tampo",
+				"Frente"
+			],
+			"hitbox": {
+				"tipo": "barra"
+			},
+			"tags": [
+				"taverna",
+				"loja",
+				"modular"
+			],
+			"oculto": true
+		},
+		{
+			"id": "balcao_mod_curva",
+			"nome": "Balcão modular (curva)",
+			"categoria": "construcao",
+			"arquivo": "modelos/balcao_mod_curva",
+			"tris": 128,
+			"tamanho": [
+				1.0,
+				1.07,
+				1.0
+			],
+			"partes": [
+				"Tampo",
+				"Frente"
+			],
+			"hitbox": {
+				"tipo": "barra"
+			},
+			"tags": [
+				"taverna",
+				"loja",
+				"modular"
+			],
+			"oculto": true
+		},
+		{
+			"id": "balcao_mod_t",
+			"nome": "Balcão modular (t)",
+			"categoria": "construcao",
+			"arquivo": "modelos/balcao_mod_t",
+			"tris": 96,
+			"tamanho": [
+				1.0,
+				1.07,
+				1.0
+			],
+			"partes": [
+				"Tampo",
+				"Frente"
+			],
+			"hitbox": {
+				"tipo": "barra"
+			},
+			"tags": [
+				"taverna",
+				"loja",
+				"modular"
+			],
+			"oculto": true
+		},
+		{
+			"id": "balcao_mod_cruz",
+			"nome": "Balcão modular (cruz)",
+			"categoria": "construcao",
+			"arquivo": "modelos/balcao_mod_cruz",
+			"tris": 120,
+			"tamanho": [
+				1.0,
+				1.07,
+				1.0
+			],
+			"partes": [
+				"Tampo",
+				"Frente"
+			],
+			"hitbox": {
+				"tipo": "barra"
+			},
+			"tags": [
+				"taverna",
+				"loja",
+				"modular"
+			],
+			"oculto": true
+		},
+		{
+			"id": "balcao_mod_solo",
+			"nome": "Balcão modular (solo)",
+			"categoria": "construcao",
+			"arquivo": "modelos/balcao_mod_solo",
+			"tris": 24,
+			"tamanho": [
+				1.0,
+				1.07,
+				1.0
+			],
+			"partes": [
+				"Tampo",
+				"Frente"
+			],
+			"hitbox": {
+				"tipo": "barra"
+			},
+			"tags": [
+				"taverna",
+				"loja",
+				"modular"
+			],
+			"oculto": true
+		},
+		{
+			"id": "balcao_mod",
+			"nome": "Balcão modular",
+			"categoria": "construcao",
+			"arquivo": "modelos/balcao_mod_reta",
+			"tris": 72,
+			"tamanho": [
+				1.0,
+				1.07,
+				1.0
+			],
+			"partes": [
+				"Tampo",
+				"Frente"
+			],
+			"hitbox": {
+				"tipo": "barra"
+			},
+			"tags": [
+				"taverna",
+				"loja",
+				"modular"
+			],
+			"modular": {
+				"pecas": {
+					"reta": "balcao_mod_reta",
+					"ponta": "balcao_mod_ponta",
+					"canto": "balcao_mod_canto",
+					"curva": "balcao_mod_curva",
+					"t": "balcao_mod_t",
+					"cruz": "balcao_mod_cruz",
+					"solo": "balcao_mod_solo"
+				},
+				"lado": 1.0
+			}
+		},
+		{
+			"id": "cerca_reta",
+			"nome": "Cerca (reta)",
+			"categoria": "construcao",
+			"arquivo": "modelos/cerca_reta",
+			"tris": 60,
+			"tamanho": [
+				1.0,
+				1.1,
+				1.0
+			],
+			"partes": [
+				"Postes",
+				"Tábuas"
+			],
+			"hitbox": {
+				"tipo": "barra"
+			},
+			"tags": [
+				"quintal",
+				"fazenda",
+				"modular"
+			],
+			"oculto": true
+		},
+		{
+			"id": "cerca_ponta",
+			"nome": "Cerca (ponta)",
+			"categoria": "construcao",
+			"arquivo": "modelos/cerca_ponta",
+			"tris": 36,
+			"tamanho": [
+				1.0,
+				1.1,
+				1.0
+			],
+			"partes": [
+				"Postes",
+				"Tábuas"
+			],
+			"hitbox": {
+				"tipo": "barra"
+			},
+			"tags": [
+				"quintal",
+				"fazenda",
+				"modular"
+			],
+			"oculto": true
+		},
+		{
+			"id": "cerca_canto",
+			"nome": "Cerca (canto)",
+			"categoria": "construcao",
+			"arquivo": "modelos/cerca_canto",
+			"tris": 60,
+			"tamanho": [
+				1.0,
+				1.1,
+				1.0
+			],
+			"partes": [
+				"Postes",
+				"Tábuas"
+			],
+			"hitbox": {
+				"tipo": "barra"
+			},
+			"tags": [
+				"quintal",
+				"fazenda",
+				"modular"
+			],
+			"oculto": true
+		},
+		{
+			"id": "cerca_curva",
+			"nome": "Cerca (curva)",
+			"categoria": "construcao",
+			"arquivo": "modelos/cerca_curva",
+			"tris": 140,
+			"tamanho": [
+				1.0,
+				1.1,
+				1.0
+			],
+			"partes": [
+				"Postes",
+				"Tábuas"
+			],
+			"hitbox": {
+				"tipo": "barra"
+			},
+			"tags": [
+				"quintal",
+				"fazenda",
+				"modular"
+			],
+			"oculto": true
+		},
+		{
+			"id": "cerca_t",
+			"nome": "Cerca (t)",
+			"categoria": "construcao",
+			"arquivo": "modelos/cerca_t",
+			"tris": 84,
+			"tamanho": [
+				1.0,
+				1.1,
+				1.0
+			],
+			"partes": [
+				"Postes",
+				"Tábuas"
+			],
+			"hitbox": {
+				"tipo": "barra"
+			},
+			"tags": [
+				"quintal",
+				"fazenda",
+				"modular"
+			],
+			"oculto": true
+		},
+		{
+			"id": "cerca_cruz",
+			"nome": "Cerca (cruz)",
+			"categoria": "construcao",
+			"arquivo": "modelos/cerca_cruz",
+			"tris": 108,
+			"tamanho": [
+				1.0,
+				1.1,
+				1.0
+			],
+			"partes": [
+				"Postes",
+				"Tábuas"
+			],
+			"hitbox": {
+				"tipo": "barra"
+			},
+			"tags": [
+				"quintal",
+				"fazenda",
+				"modular"
+			],
+			"oculto": true
+		},
+		{
+			"id": "cerca_solo",
+			"nome": "Cerca (solo)",
+			"categoria": "construcao",
+			"arquivo": "modelos/cerca_solo",
+			"tris": 60,
+			"tamanho": [
+				1.0,
+				1.1,
+				1.0
+			],
+			"partes": [
+				"Postes",
+				"Tábuas"
+			],
+			"hitbox": {
+				"tipo": "barra"
+			},
+			"tags": [
+				"quintal",
+				"fazenda",
+				"modular"
+			],
+			"oculto": true
+		},
+		{
+			"id": "cerca",
+			"nome": "Cerca",
+			"categoria": "construcao",
+			"arquivo": "modelos/cerca_reta",
+			"tris": 60,
+			"tamanho": [
+				1.0,
+				1.1,
+				1.0
+			],
+			"partes": [
+				"Postes",
+				"Tábuas"
+			],
+			"hitbox": {
+				"tipo": "barra"
+			},
+			"tags": [
+				"quintal",
+				"fazenda",
+				"modular"
+			],
+			"modular": {
+				"pecas": {
+					"reta": "cerca_reta",
+					"ponta": "cerca_ponta",
+					"canto": "cerca_canto",
+					"curva": "cerca_curva",
+					"t": "cerca_t",
+					"cruz": "cerca_cruz",
+					"solo": "cerca_solo"
+				},
+				"lado": 1.0
+			}
 		}
 	]
 }

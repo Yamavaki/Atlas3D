@@ -4,6 +4,10 @@ extends SceneTree
 ## Rodar: godot --headless --path . -s res://ferramentas/gerar_moveis.gd
 
 const PASTA := "res://assets/proprios"
+const JEITOS := ["reta", "ponta", "canto", "curva", "t", "cruz", "solo"]
+## Braços de cada jeito (peça de 1 m; a casa vai de -0,5 a 0,5): +X = 0°, +Z = 270° (Modulares).
+const BRACOS := {"reta": [Vector3.RIGHT, Vector3.LEFT], "ponta": [Vector3.RIGHT], "canto": [Vector3.RIGHT, Vector3.BACK],
+	"t": [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK], "cruz": [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD], "solo": []}
 
 
 
@@ -27,6 +31,23 @@ func _init() -> void:
 	cat.append(_salvar("arbusto", "Arbusto", "natureza", _arbusto(), {"Folhas": "#4a7a35"}, {"tipo": "barra"}, ["planta"]))
 	cat.append(_salvar("tufo_grama", "Tufo de grama", "natureza", _grama(), {"Folhas": "#6a9a40"}, {"tipo": "passa"}, ["planta", "espalhar"]))
 	cat.append(_salvar("flores", "Flores", "natureza", _flores(), {"Folhas": "#5a8a3a", "Pétalas": "#e0c040"}, {"tipo": "passa"}, ["planta", "espalhar"]))
+	# modulares (A7): uma peça por jeito; a de entrada (navegador) aponta para todas
+	for conj in [["balcao_mod", "Balcão modular", {"Tampo": "#8a5a3a", "Frente": "#6e4529"}, {"tipo": "barra"}, ["taverna", "loja", "modular"]],
+			["cerca", "Cerca", {"Postes": "#6e4f2e", "Tábuas": "#9a7448"}, {"tipo": "barra"}, ["quintal", "fazenda", "modular"]]]:
+		var pecas := {}
+		for jeito in JEITOS:
+			var pid := "%s_%s" % [conj[0], jeito]
+			var e := _salvar(pid, "%s (%s)" % [conj[1], jeito], "construcao", _modular(String(conj[0]), String(jeito)), conj[2], conj[3], conj[4])
+			e["tamanho"] = [1.0, e.tamanho[1], 1.0]  # ocupa a casa inteira (a grade escala)
+			e["oculto"] = true
+			cat.append(e)
+			pecas[jeito] = pid
+		var base: Dictionary = cat[-JEITOS.size()].duplicate(true)  # a reta
+		base.id = conj[0]
+		base.nome = conj[1]
+		base.erase("oculto")
+		base["modular"] = {"pecas": pecas, "lado": 1.0}
+		cat.append(base)
 	var f := FileAccess.open(PASTA.path_join("catalogo.json"), FileAccess.WRITE)
 	f.store_string(JSON.stringify({"assets": cat}, "\t", false) + "\n")
 	f.close()
@@ -279,6 +300,70 @@ func _balcao() -> Array:
 	_caixa(frente, Vector3(0, 0.505, 0.0), Vector3(1.5, 1.01, 0.5))
 	_caixa(frente, Vector3(0, 0.05, 0.02), Vector3(1.5, 0.1, 0.52))
 	return [tampo, frente]
+
+
+# ------------------------------------------------------------------ modulares
+func _modular(conj: String, jeito: String) -> Array:
+	if conj == "cerca":
+		return _cerca(jeito)
+	var tampo := _nova()
+	var frente := _nova()
+	if jeito == "curva":
+		_arco(tampo, Vector3(0.5, 1.01, 0.5), 0.5 - 0.31, 0.5 + 0.31, 1.01, 1.07)
+		_arco(frente, Vector3(0.5, 0, 0.5), 0.25, 0.75, 0.0, 1.01)
+		return [tampo, frente]
+	if jeito == "solo":
+		_caixa(tampo, Vector3(0, 1.04, 0), Vector3(0.9, 0.06, 0.62))
+		_caixa(frente, Vector3(0, 0.505, 0), Vector3(0.9, 1.01, 0.5))
+		return [tampo, frente]
+	_caixa(tampo, Vector3(0, 1.04, 0), Vector3(0.62, 0.06, 0.62))
+	_caixa(frente, Vector3(0, 0.505, 0), Vector3(0.5, 1.01, 0.5))
+	for d: Vector3 in BRACOS[jeito]:
+		var ao_longo := Vector3(absf(d.x), 0, absf(d.z))
+		var de_lado := Vector3.ONE - ao_longo - Vector3.UP
+		_caixa(tampo, d * (0.31 + 0.095) + Vector3.UP * 1.04, ao_longo * 0.19 + de_lado * 0.62 + Vector3.UP * 0.06)
+		_caixa(frente, d * (0.25 + 0.125) + Vector3.UP * 0.505, ao_longo * 0.25 + de_lado * 0.5 + Vector3.UP * 1.01)
+	return [tampo, frente]
+
+
+func _cerca(jeito: String) -> Array:
+	var postes := _nova()
+	var tabuas := _nova()
+	var meio_curva := 0.5 - 0.5 * sqrt(0.5)  # o poste da curva fica em cima do arco, não no meio da casa
+	_caixa(postes, Vector3(meio_curva, 0.55, meio_curva) if jeito == "curva" else Vector3(0, 0.55, 0), Vector3(0.12, 1.1, 0.12))
+	if jeito == "curva":
+		for y in [0.4, 0.85]:
+			_arco(tabuas, Vector3(0.5, 0, 0.5), 0.47, 0.53, y - 0.06, y + 0.06)
+		return [postes, tabuas]
+	var bracos: Array = BRACOS[jeito] if jeito != "solo" else [Vector3.RIGHT, Vector3.LEFT]
+	var comp := 0.44 if jeito != "solo" else 0.3
+	for d: Vector3 in bracos:
+		var ao_longo := Vector3(absf(d.x), 0, absf(d.z))
+		var de_lado := Vector3.ONE - ao_longo - Vector3.UP
+		for y in [0.4, 0.85]:
+			_caixa(tabuas, d * (0.06 + comp * 0.5) + Vector3.UP * y, ao_longo * comp + de_lado * 0.05 + Vector3.UP * 0.12)
+	return [postes, tabuas]
+
+
+## Pedaço de anel (quarto de volta de +X para +Z em volta de c, no plano): curva do balcão e da cerca.
+func _arco(st: SurfaceTool, c: Vector3, r0: float, r1: float, y0: float, y1: float, passos := 8) -> void:
+	for i in passos:
+		var a0 := PI + PI * 0.5 * i / passos  # de (-1, 0) a (0, -1) em volta de c: liga (0, 0.5)... na casa
+		var a1 := PI + PI * 0.5 * (i + 1) / passos
+		var d0 := Vector3(cos(a0), 0, sin(a0))
+		var d1 := Vector3(cos(a1), 0, sin(a1))
+		var base := Vector3(c.x, 0, c.z)
+		var i0 := base + d0 * r0
+		var i1 := base + d1 * r0
+		var o0 := base + d0 * r1
+		var o1 := base + d1 * r1
+		var dy0 := Vector3.UP * y0
+		var dy1 := Vector3.UP * y1
+		_quad(st, i0 + dy1, i1 + dy1, o1 + dy1, o0 + dy1, Vector3.UP)
+		_quad(st, i0 + dy0, i1 + dy0, o1 + dy0, o0 + dy0, Vector3.DOWN)
+		var nm := -((d0 + d1) * 0.5).normalized()
+		_quad(st, i0 + dy0, i1 + dy0, i1 + dy1, i0 + dy1, nm)
+		_quad(st, o0 + dy0, o1 + dy0, o1 + dy1, o0 + dy1, -nm)
 
 
 func _tapete() -> Array:

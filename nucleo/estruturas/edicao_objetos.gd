@@ -27,6 +27,8 @@ static func colocar(dados: Dictionary, asset: String, pos: Vector3, opc := {}) -
 	for k in ["cores", "hitbox"]:
 		if typeof(opc.get(k)) == TYPE_DICTIONARY and not opc[k].is_empty():
 			o[k] = opc[k].duplicate(true)
+	if opc.get("curvo", false):
+		o["curvo"] = true  # modular: canto vira curva
 	return {"ops": [Operacoes.cria(["objetos"], o)], "nome": "Colocar objeto", "novos": [o.id]}
 
 
@@ -121,6 +123,15 @@ static func mudar_hitbox(dados: Dictionary, ids: Array, campos: Dictionary) -> D
 			h.erase("topo")  # topo negativo ou nulo: volta ao do catálogo
 		ops.append(Operacoes.muda(dados, ["objetos", String(id)], {"hitbox": _ou_nada(h)}))
 	return _r(ops, "Hitbox do objeto", "")
+
+
+## Modular: canto vira curva (true) ou volta a canto.
+static func curvar(dados: Dictionary, ids: Array, curvo: bool) -> Dictionary:
+	var ops: Array = []
+	for id in ids:
+		if not _objeto(dados, String(id)).is_empty():
+			ops.append(Operacoes.muda(dados, ["objetos", String(id)], {"curvo": true} if curvo else {"curvo": null}))
+	return _r(ops, "Cantos curvos" if curvo else "Cantos retos", "")
 
 
 ## Troca o asset (mantém lugar, giro e escala; as cores das partes que não existem mais saem).

@@ -13,6 +13,7 @@ var _cores: VBoxContainer
 var _linhas_cor: Array = []  ## [{linha, rotulo, botao}]
 var _hitbox: OptionButton
 var _tapa: CheckBox
+var _curvo: CheckBox
 var _topo: SpinBox
 var _linha_topo: Control
 var _linha_hitbox: Control
@@ -60,6 +61,8 @@ func montar() -> void:
 		l.add_child(bt)
 		UI.botao("↺", l, "Volta à cor original do modelo").pressed.connect(func(): if _f(): _f().colorir(parte, ""))
 		_linhas_cor.append({"linha": l, "rotulo": l.get_child(0), "botao": bt})
+	_curvo = UI.marca(self, "Cantos curvos", "Balcão e cerca: o canto vira curva")
+	_curvo.toggled.connect(func(x): if not mudando() and _f(): _f().curvar(x))
 	_linha_hitbox = VBoxContainer.new()
 	add_child(_linha_hitbox)
 	var lh := UI.linha(_linha_hitbox, "No jogo")
@@ -109,6 +112,8 @@ func atualizar() -> void:
 			(lc.rotulo as Label).text = String(partes[p])
 			var hex = cores.get(str(p))
 			(lc.botao as ColorPickerButton).color = Color.from_string(String(hex), _cor_original(mod, p)) if hex != null else _cor_original(mod, p)
+	_curvo.visible = not Modulares.de(e).is_empty()
+	_curvo.set_pressed_no_signal(f.cantos_curvos if colocando else bool(objs[0].get("curvo", false)))
 	_linha_hitbox.visible = not colocando
 	_acoes.visible = not colocando
 	if not colocando:

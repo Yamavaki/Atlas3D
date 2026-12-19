@@ -110,6 +110,8 @@ func lista(categoria := "", busca := "") -> Array:
 	var saida: Array = []
 	for id in ordem:
 		var e: Dictionary = itens[id]
+		if e.get("oculto", false):
+			continue  # peça de um modular (o navegador mostra só a de entrada)
 		if categoria != "" and e.categoria != categoria:
 			continue
 		if b != "":

@@ -135,6 +135,7 @@ func montar(receita_v2: Dictionary) -> void:
 	_terreno_m.montar_fundacoes(dados, _escondidas)
 	lotes.refazer()  # as fundações entram nos lotes
 	var n_obj := 0
+	_modulares = Modulares.resolver(dados, grade)
 	for o in dados.get("objetos", []):
 		if not _escondidas.has(String(o.get("id", ""))) and _criar_objeto(o):
 			n_obj += 1
@@ -603,6 +604,9 @@ func objeto_no(id: String) -> Node3D:
 func _criar_objeto(o: Dictionary) -> bool:
 	var id := String(o.get("id", "objeto"))
 	var asset: String = Catalogo.asset_de(o)
+	var md: Dictionary = _modulares.get(id, {})
+	if not md.is_empty():
+		asset = String(md.asset)  # a peça que os vizinhos pedem (ponta, canto...)
 	var mod := BibliotecaAssets.modelo(asset, bool(ajustes().modelo_baixo))
 	if mod.is_empty():
 		push_warning("Asset não encontrado: %s" % asset)
@@ -610,6 +614,8 @@ func _criar_objeto(o: Dictionary) -> bool:
 	var inst := Node3D.new()
 	inst.name = id
 	aplicar_lugar(inst, o)
+	if not md.is_empty():
+		inst.rotation_degrees.y = float(md.giro)
 	var custom := PaletaCores.padrao().custom_de(o.get("cores"))
 	for p in mod.pecas:
 		var mi := MeshInstance3D.new()
@@ -640,8 +646,18 @@ func _tirar_objeto(id: String) -> void:
 	_objetos.erase(id)
 
 
-## Refaz só os objetos tocados (o resto do mapa fica): mudou lugar, cor ou asset, entrou ou saiu.
+## Refaz só os objetos tocados (o resto do mapa fica): mudou lugar, cor ou asset, entrou ou saiu. Peça
+## modular mexida pode mudar o jeito das vizinhas: essas entram também.
 func _atualizar_objetos(ids: Dictionary) -> void:
+	if not _modulares.is_empty() or ids.keys().any(func(i): return _e_modular(String(i))):
+		var novos := Modulares.resolver(dados, grade)
+		for i in novos:
+			if not _modulares.has(i) or _modulares[i].asset != novos[i].asset or _modulares[i].giro != novos[i].giro:
+				ids[i] = true
+		for i in _modulares:
+			if not novos.has(i):
+				ids[i] = true
+		_modulares = novos
 	var existem := {}
 	for o in dados.get("objetos", []):
 		var id := String(o.get("id", ""))
@@ -654,6 +670,16 @@ func _atualizar_objetos(ids: Dictionary) -> void:
 	for id in _objetos.keys():
 		if not existem.has(id):
 			_tirar_objeto(id)
+
+
+var _modulares := {}  ## id do objeto modular -> {asset (peça), giro} (Modulares.resolver)
+
+
+func _e_modular(id: String) -> bool:
+	for o in dados.get("objetos", []):
+		if String(o.get("id", "")) == id:
+			return Modulares.e_modular(o)
+	return false
 
 
 ## Objeto e chama de tocha não tapam a visão do token (as câmeras do olho não os desenham).

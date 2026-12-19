@@ -35,6 +35,9 @@ var _arrasto := Vector3.ZERO
 var _raios: Array = []  ## [{id, inv: Transform3D, caixa: AABB}] para achar objeto pelo mouse
 var _raios_versao := -1
 var _versao := 0
+var cantos_curvos := false  ## peças modulares novas fazem curva em vez de canto
+var _pintando := 0  ## > 0: arrastando um modular (cada casa nova ganha peça; tudo um passo do Desfazer)
+var _pinceladas := 0
 
 
 func modos() -> Array:
@@ -42,6 +45,8 @@ func modos() -> Array:
 
 
 func dica() -> String:
+	if _modular_escolhido():
+		return "Clique ou arraste pelas casas: %s (pontas, cantos e cruzamentos saem sozinhos) · Esc: parar" % Catalogo.padrao().de(asset_escolhido).nome
 	if asset_escolhido != "":
 		return "Clique coloca %s · [ ] gira (Shift 90°) · Alt+roda: tamanho · Alt: sem grade · Esc: parar" % Catalogo.padrao().de(asset_escolhido).nome
 	if selecao.is_empty():
@@ -87,14 +92,38 @@ func escolher(ids: Array, somar := false) -> void:
 	_refazer_previa()
 
 
-## Coloca o asset escolhido em p (mundo). Devolve o id novo ("" se não deu).
-func colocar_em(p: Vector3) -> String:
+## Coloca o asset escolhido em p (mundo). Devolve o id novo ("" se não deu). Modular (balcão, cerca): na
+## casa da grade, esticado para ela, sem giro (o jeito sai dos vizinhos); casa já ocupada pelo mesmo não repete.
+func colocar_em(p: Vector3, junta := "") -> String:
 	if asset_escolhido == "":
 		return ""
-	var r := EdicaoObjetos.colocar(editor.dados, asset_escolhido, p, novo)
+	var opc := novo
+	var e := Catalogo.padrao().de(asset_escolhido)
+	if not Modulares.de(e).is_empty():
+		var k := Modulares.escala(e, editor.grade)
+		opc = {"giro": 0.0, "escala": Vector3(k, 1.0, k), "cores": novo.cores, "curvo": cantos_curvos}
+		if _modular_em(p) != "":
+			return ""
+	var r := EdicaoObjetos.colocar(editor.dados, asset_escolhido, p, opc)
+	if junta != "":
+		r["junta"] = junta
 	if not editor.aplicar(r):
 		return ""
 	return String(r.novos[0])
+
+
+## O objeto do mesmo modular escolhido na casa de p (mesma altura), ou "".
+func _modular_em(p: Vector3) -> String:
+	var casa := editor.grade.casa_de(Vector2(p.x, p.z))
+	for o in editor.dados.get("objetos", []):
+		var q: Array = o.get("pos", [0, 0, 0])
+		if Catalogo.asset_de(o) == asset_escolhido and absf(float(q[1]) - p.y) < 0.05 and editor.grade.casa_de(Vector2(float(q[0]), float(q[2]))) == casa:
+			return String(o.id)
+	return ""
+
+
+func _modular_escolhido() -> bool:
+	return asset_escolhido != "" and not Modulares.de(Catalogo.padrao().de(asset_escolhido)).is_empty()
 
 
 func girar(graus: float) -> void:
@@ -143,6 +172,13 @@ func colorir(parte: int, cor: String) -> void:
 		asset_mudou.emit()
 	elif not selecao.is_empty():
 		editor.aplicar(EdicaoObjetos.colorir(editor.dados, selecao, parte, cor, "cor_obj_%d" % parte))
+
+
+## Cantos curvos: nos escolhidos (se há) e nos próximos a colocar.
+func curvar(curvo: bool) -> void:
+	cantos_curvos = curvo
+	if not selecao.is_empty():
+		editor.aplicar(EdicaoObjetos.curvar(editor.dados, selecao, curvo))
 
 
 func mudar_hitbox(campos: Dictionary) -> void:
@@ -356,7 +392,9 @@ func _ao_mover_mouse() -> void:
 		var p := ponto_chao(mouse_tela)
 		_fantasma_ok = p != Vector3.INF
 		if _fantasma_ok:
-			_fantasma_pos = encaixar(p, asset_escolhido, float(novo.escala), float(novo.giro), _jeito_encaixe())
+			_fantasma_pos = encaixar(p, asset_escolhido, float(novo.escala), float(novo.giro), "casa" if _modular_escolhido() else _jeito_encaixe())
+			if _pintando > 0:
+				colocar_em(_fantasma_pos, Historico.ACUMULA + "modular%d" % _pinceladas)
 		_atualizar_fantasma()
 		return
 	if _apertou_em != Vector3.INF:
@@ -384,7 +422,11 @@ func _ignorar_selecao() -> Dictionary:
 
 func _apertar(somar: bool) -> void:
 	if asset_escolhido != "":
-		if _fantasma_ok:
+		if _fantasma_ok and _modular_escolhido():
+			_pinceladas += 1
+			_pintando = 1
+			colocar_em(_fantasma_pos, Historico.ACUMULA + "modular%d" % _pinceladas)
+		elif _fantasma_ok:
 			colocar_em(_fantasma_pos)
 		return
 	var alvo := objeto_em(mouse_tela)
@@ -422,6 +464,7 @@ func _arrastar_para(p: Vector3) -> void:
 
 
 func _soltar() -> void:
+	_pintando = 0
 	if _arrastando and not _arrasto.is_zero_approx():
 		var lugares := {}
 		for id in _de_onde:
