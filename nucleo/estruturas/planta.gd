@@ -17,7 +17,7 @@ const FOLGA_ABERTURA := 0.1  ## a corda que leva uma porta/janela numa curva tem
 ## Parede curva (trecho com curva_m) entra como uma linha de trechos retos (ver expandir): nos e trechos
 ## trazem os pedacinhos (id "<trecho>~<n>"); o "pai" de cada pedacinho é o trecho da receita.
 ## Devolve {nos: {id: Vector2}, trechos: {id: dicionário}, emendas: (ver Emendas), faces: [...],
-##          comodos: [{id, registro, piso, teto, contorno, furos, nos, area}]}.
+##          comodos: [{id, registro, piso, teto, teto_m, contorno, furos, nos, area}]}.
 ## id do cômodo: o id do registro, ou "f<n>" quando ainda não tem registro.
 static func do_andar(andar_receita: Dictionary, passos_quarto := PASSOS_GRAFO) -> Dictionary:
 	var andar := expandir(andar_receita, passos_quarto)
@@ -38,6 +38,7 @@ static func do_andar(andar_receita: Dictionary, passos_quarto := PASSOS_GRAFO) -
 			"teto": String(reg.get("teto", andar.get("teto_padrao", TETO_PADRAO))),
 			"vazio": bool(reg.get("vazio", false)),
 			"descoberto": bool(reg.get("descoberto", false)),
+			"teto_m": float(reg.get("teto_m", 0.0)) if reg.get("teto_m") != null else 0.0,  ## caverna (0 = padrão)
 			"contorno": f.pontos,
 			"furos": _furos(faces, i),
 			"nos": f.nos,

@@ -15,6 +15,12 @@ func _init() -> void:
 	_ruido.frequency = 0.004
 	_ruido.fractal_octaves = 4
 	var so_chao := "chao" in OS.get_cmdline_user_args()
+	if "rocha" in OS.get_cmdline_user_args():
+		_salvar("rocha", _rocha())
+		print("texturas geradas")
+		quit()
+		return
+	_salvar("rocha", _rocha())
 	if not so_chao:
 		_salvar("reboco", _reboco())
 		_salvar("tabuas", _tabuas())
@@ -225,6 +231,17 @@ func _pedrinhas(img: Image, n: int, raio: Vector2, tom: Vector2, semente: int) -
 				var y := posmod(int(c.y) + oy, T)
 				var luz := v * (1.0 - 0.25 * d) + 0.08 * (-oy / r)
 				img.set_pixel(x, y, Color(luz, luz, luz))
+
+
+## Rocha de caverna: manchas grandes, veios e rachaduras (crista do ruído), clara (a tinta dá a cor).
+func _rocha() -> Image:
+	var img := _img()
+	_base(img, func(x, y):
+		var grande: float = _n(x, y, 1.2)
+		var veio: float = 1.0 - absf(_n(x, y, 4.0) - 0.5) * 2.0
+		var racha: float = smoothstep(0.93, 1.0, 1.0 - absf(_n(x + 311.0, y + 97.0, 2.5) - 0.5) * 2.0)
+		return clampf(0.58 + (grande - 0.5) * 0.45 + veio * 0.12 + (_n(x, y, 25.0) - 0.5) * 0.14 - racha * 0.35, 0.0, 1.0))
+	return img
 
 
 func _grama() -> Image:

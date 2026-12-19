@@ -24,6 +24,8 @@ static func de_arrays(a: Array) -> ArrayMesh:
 
 ## Só as contas (sem recurso de render): pode rodar em qualquer thread. [] = sem fundação.
 static func arrays(c: Dictionary, t: Terreno) -> Array:
+	if EdicaoCavernas.e_caverna(c):
+		return []  # a caverna fica no chão (ou embaixo dele): sem saia de pedra
 	var A := Construcoes.andar_de_baixo(c)
 	if A.is_empty() or t == null:
 		return []

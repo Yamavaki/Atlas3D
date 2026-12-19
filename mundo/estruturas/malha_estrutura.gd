@@ -45,6 +45,17 @@ static func construir(c: Dictionary, mats: Dictionary, pedaco_m: float, mat_padr
 		var de_cima := cota > 0.01
 		var tem_cima := cotas.any(func(x): return x > cota + 0.01)
 		var lim := Limites.new(-LAJE if de_cima else 0.0, pe, pe - LAJE if tem_cima else pe)
+		var caverna := EdicaoCavernas.e_caverna(c)
+		var rel: Relevo = Relevo.de(a_receita) if caverna else null
+		if caverna:
+			# a rocha vai do ponto mais baixo do chão até o teto mais alto (o salão mais alto manda)
+			var fx := rel.faixa()
+			var teto_max := pe
+			for q in pl.comodos:
+				teto_max = maxf(teto_max, EdicaoCavernas.teto_de(q))
+			lim = Limites.new(fx.x - 0.3, pe, teto_max + fx.y)
+			de_cima = false
+			tem_cima = true  # sem teto escondido: a capa de rocha faz o papel dele
 		var paredes := PacoteMalha.new(pedaco_m)
 		var vaos := _vaos(a, pl, lim)
 		_paredes(paredes, pl, lim, vaos, c, raiz.position.y + cota)
@@ -60,7 +71,10 @@ static func construir(c: Dictionary, mats: Dictionary, pedaco_m: float, mat_padr
 			var furos: Array = q.furos
 			if not buracos.is_empty():
 				furos = furos + buracos.filter(func(B): return Vetor2D.caixa(B).intersects(Vetor2D.caixa(q.contorno)))
-			_plano(pisos, q.contorno, furos, PISO_Y, true, q.piso)
+			if caverna and not rel.vazio():
+				MalhaCaverna.superficie(pisos, q.contorno, furos, rel, PISO_Y, q.piso, _celula_caverna(passos_curva))
+			else:
+				_plano(pisos, q.contorno, furos, PISO_Y, true, q.piso)
 			if de_cima:
 				_borda_laje(pisos, q.contorno, q.piso, furos)
 				for B in furos.slice(q.furos.size()):
@@ -72,6 +86,8 @@ static func construir(c: Dictionary, mats: Dictionary, pedaco_m: float, mat_padr
 		# teto só no andar mais alto (embaixo de outro andar, o fundo da laje faz o papel dele).
 		# Fica pronto e escondido: a vista de cima não precisa dele.
 		tetos.montar(no_andar, "Teto", mats, mat_padrao, false)
+		if caverna:
+			pecas += _capa_caverna(raiz, c, a, pl, rel, mats, mat_padrao, pedaco_m, _celula_caverna(passos_curva))
 		var no_folhas := Node3D.new()
 		no_folhas.name = "Aberturas"
 		no_andar.add_child(no_folhas)
@@ -86,6 +102,28 @@ static func construir(c: Dictionary, mats: Dictionary, pedaco_m: float, mat_padr
 		pecas += MalhaTelhado.montar(raiz, c, t, mats, pedaco_m, mat_padrao, faixas_telhado)
 	_reg = null
 	return {"no": raiz, "pecas": pecas, "folhas": folhas}
+
+
+## Grade das superfícies de caverna: mais grossa nos níveis com curva grossa (baixo).
+static func _celula_caverna(passos_curva: int) -> float:
+	return 0.5 if passos_curva >= Arco.PASSOS_QUARTO else 1.0
+
+
+## Capa de rocha por cima dos salões do andar de caverna: nó "Telhado_" (some com o corte, como o telhado).
+static func _capa_caverna(raiz: Node3D, c: Dictionary, a: Dictionary, pl: Dictionary, rel: Relevo, mats: Dictionary, mat_padrao: Material, pedaco_m: float, celula: float) -> int:
+	var cota := float(a.get("cota_m", 0))
+	var no := Node3D.new()
+	no.name = "Telhado_caverna_%s" % a.get("id", "?")
+	no.position.y = cota
+	no.set_meta("cota", cota + 0.5)  # qualquer foco dentro do andar já tira a capa
+	raiz.add_child(no)
+	var pac := PacoteMalha.new(pedaco_m)
+	var mat := String(a.get("trechos", [{}])[0].get("material_a", "rocha")) if not a.get("trechos", []).is_empty() else "rocha"
+	var semente := hash(String(c.get("id", ""))) % 100000
+	for q in pl.comodos:
+		if not bool(q.get("vazio", false)):
+			MalhaCaverna.capa(pac, q.contorno, rel, EdicaoCavernas.teto_de(q), mat, celula, semente)
+	return pac.montar(no, "Capa", mats, mat_padrao)
 
 
 ## Aberturas de cada trecho, já na medida ao longo da parede: {id_trecho: [{id, tipo, s0, s1, y0, y1, ...}]}.

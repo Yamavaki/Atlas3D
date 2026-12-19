@@ -1,0 +1,88 @@
+extends TesteBase
+## Etapa 8C: cavernas (salão pelo traço, túnel, junção, relevo do chão, teto).
+
+
+func _faz(h: Historico, r: Dictionary) -> void:
+	verdade(not r.get("ops", []).is_empty(), "o lote \"%s\" tem operações" % r.get("nome", ""))
+	if not r.get("ops", []).is_empty():
+		h.exec(r.ops, r.nome, String(r.get("junta", "")))
+
+
+func _caverna(dados: Dictionary) -> Dictionary:
+	for c in dados.get("construcoes", []):
+		if EdicaoCavernas.e_caverna(c):
+			return c
+	return {}
+
+
+func teste_contorno_do_traco() -> void:
+	var P := EdicaoCavernas.contorno([Vector2(0, 0)], 3.0, 0.0)
+	verdade(P.size() >= 12, "círculo reamostrado")
+	perto(absf(Vetor2D.area(P)), PI * 9.0, 1.5, "área do círculo")
+	var Q := EdicaoCavernas.contorno([Vector2(0, 0), Vector2(10, 0)], 1.0, 0.6, 7)
+	verdade(Q.size() > 10, "túnel com pontos")
+	perto(absf(Vetor2D.area(Q)), 20.0 + PI, 4.0, "área do túnel torto perto da lisa")
+	igual(Q, EdicaoCavernas.contorno([Vector2(0, 0), Vector2(10, 0)], 1.0, 0.6, 7), "mesma semente, mesmo contorno")
+	for i in Q.size():
+		var p := Q[i]
+		verdade(absf(p.y) < 1.0 + 0.8 + 0.01, "borda perto da largura")
+
+
+func teste_salao_tunel_e_juncao() -> void:
+	var dados := Receita.nova("Caverna", 1.0)
+	var h := Historico.new(dados)
+	_faz(h, EdicaoCavernas.salao(dados, [], EdicaoCavernas.contorno([Vector2(0, 0)], 4.0, 0.5, 1)))
+	var c := _caverna(dados)
+	verdade(not c.is_empty(), "caverna nova")
+	igual(String(c.get("nome", "")), "Caverna 1", "nome de caverna")
+	var A: Dictionary = c.andares[0]
+	igual(float(A.pe_direito_m), 3.0, "teto padrão")
+	verdade(A.trechos.size() >= 10, "paredes em volta do salão")
+	verdade(A.trechos.all(func(t): return String(t.get("perfil", "")) == "rocha"), "tudo rocha")
+	igual(Planta.do_andar(A).comodos.size(), 1, "um salão")
+	# túnel que sai do salão: soma no mesmo andar, um cômodo só
+	_faz(h, EdicaoCavernas.salao(dados, [], EdicaoCavernas.contorno([Vector2(2, 0), Vector2(14, 0)], 1.0, 0.5, 2)))
+	c = _caverna(dados)
+	igual(dados.construcoes.size(), 1, "mesma caverna")
+	igual(Planta.do_andar(c.andares[0]).comodos.size(), 1, "salão + túnel = um cômodo")
+	verdade(Planta.do_andar(c.andares[0]).comodos[0].area > PI * 16.0 + 10.0, "área cresceu")
+	# tirar um pedaço
+	var antes := float(Planta.do_andar(c.andares[0]).comodos[0].area)
+	_faz(h, EdicaoCavernas.salao(dados, [], EdicaoCavernas.contorno([Vector2(-3, 0)], 1.5, 0.0, 3), "tirar"))
+	c = _caverna(dados)
+	verdade(float(Planta.do_andar(c.andares[0]).comodos[0].area) < antes - 3.0, "tirou do salão")
+	var v := Receita.validar(dados)
+	igual(v.erros.size(), 0, "receita válida %s" % [v.erros])
+	h.desfazer()
+	h.desfazer()
+	h.desfazer()
+	igual(dados.construcoes.size(), 0, "desfazer tira a caverna")
+
+
+func teste_relevo_e_teto() -> void:
+	var dados := Receita.nova("Caverna", 1.0)
+	var h := Historico.new(dados)
+	_faz(h, EdicaoCavernas.salao(dados, [], EdicaoCavernas.contorno([Vector2(0, 0)], 5.0, 0.0)))
+	var c := _caverna(dados)
+	var cam := ["construcoes", String(c.id), "andares", String(c.andares[0].id)]
+	_faz(h, EdicaoCavernas.chao(dados, cam, "subir", Vector2(0, 0), 2.0, 0.5, 0.0, "p1"))
+	_faz(h, EdicaoCavernas.chao(dados, cam, "subir", Vector2(0, 0), 2.0, 0.5, 0.0, "p1"))
+	var r := Relevo.de(Receita.resolver(dados, cam))
+	perto(r.altura_em(Vector2(0, 0)), 1.0, 0.02, "duas pinceladas sobem 1 m no meio")
+	perto(r.altura_em(Vector2(4, 0)), 0.0, 0.001, "fora do raio fica na cota")
+	perto(r.altura_em(Vector2(1, 0)), 1.0 * 0.5 * 2.0 * 0.5 + 0.0, 0.6, "meio caminho sobe menos")
+	verdade(r.altura_em(Vector2(1, 0)) < 1.0 and r.altura_em(Vector2(1, 0)) > 0.2, "encosta")
+	h.desfazer()
+	perto(Relevo.de(Receita.resolver(dados, cam)).altura_em(Vector2(0, 0)), 0.0, 0.001, "pincelada inteira é um passo (acumula)")
+	h.refazer()
+	_faz(h, EdicaoCavernas.rampa(dados, cam, Vector2(-4, 2), Vector2(4, 2), 0.0, 2.0, 1.0))
+	r = Relevo.de(Receita.resolver(dados, cam))
+	perto(r.altura_em(Vector2(0, 2)), 1.0, 0.05, "meio da rampa")
+	perto(r.altura_em(Vector2(4, 2)), 2.0, 0.05, "topo da rampa")
+	# a grade cresceu e volta igual da receita
+	var de_novo := Relevo.de({"relevo": r.para_receita()})
+	perto(de_novo.altura_em(Vector2(2, 2)), r.altura_em(Vector2(2, 2)), 0.001, "gravar e ler")
+	_faz(h, EdicaoCavernas.teto(dados, cam, Vector2(0, 0), 6.0))
+	var q: Dictionary = Receita.resolver(dados, cam).comodos[0]
+	perto(EdicaoCavernas.teto_de(q), 6.0, 0.001, "teto do salão")
+	igual(EdicaoCavernas.teto_de({}), EdicaoCavernas.TETO, "padrão")

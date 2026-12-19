@@ -495,6 +495,7 @@ const MATERIAIS_PADRAO := {
 	"vidro": {"vidro": true, "tinta": "#9fc3d1"},
 	"madeira": {"tinta": "#6b452a"},  # caixilho do lanternim, borda do furo no telhado
 	"pedra": {"textura": "res://assets/proprios/texturas/pedras", "metros_por_repeticao": 2.0, "tinta": "#a39b8f"},  # formas (sob o sol, mais claro ficava branco)
+	"rocha": {"textura": "res://assets/proprios/texturas/rocha", "metros_por_repeticao": 3.0, "tinta": "#8f867c"},  # cavernas
 }
 
 

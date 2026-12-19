@@ -63,14 +63,16 @@ static func sala_redonda(dados: Dictionary, andar: Array, c: Vector2, r: float, 
 
 
 ## Sala que soma ("somar": vira um cômodo só com os que ela toca, sem parede no meio) ou tira ("tirar": corta
-## a forma dos cômodos que ela toca). forma: {"tipo": "retangulo", "a", "b"} ou {"tipo": "circulo", "c", "r"}.
+## a forma dos cômodos que ela toca). forma: {"tipo": "retangulo", "a", "b"}, {"tipo": "circulo", "c", "r"} ou
+## {"tipo": "poligono", "pontos": [Vector2]} (contorno qualquer: salão de caverna).
 ## As paredes novas levam opc; as que sobram dos cômodos de antes ficam como estavam. Um passo do histórico.
 static func sala_combinada(dados: Dictionary, andar: Array, forma: Dictionary, operacao: String, opc := {}) -> Dictionary:
 	var redonda := String(forma.get("tipo", "")) == "circulo"
+	var poligono := String(forma.get("tipo", "")) == "poligono"
 	if andar.is_empty() or operacao not in ["somar", "tirar"]:
 		if operacao == "tirar":
 			return _vazio()
-		return sala_redonda(dados, andar, forma.c, forma.r, opc) if redonda else sala(dados, andar, forma.a, forma.b, opc)
+		return _sala_simples(dados, andar, forma, opc)
 	var w := Trabalho.new(dados, andar)
 	var A := w.do_andar()
 	if A.is_empty():
@@ -81,7 +83,12 @@ static func sala_combinada(dados: Dictionary, andar: Array, forma: Dictionary, o
 	var o := opc.duplicate()
 	o.erase("curva_m")
 	var S := PackedVector2Array()
-	if redonda:
+	if poligono:
+		S = PackedVector2Array(forma.pontos)
+		if S.size() < 3 or absf(Vetor2D.area(S)) < 0.25:
+			return _vazio()
+		cantos = Array(S)
+	elif redonda:
 		var c: Vector2 = forma.c
 		var r := float(forma.r)
 		if r < 0.5:
@@ -107,9 +114,9 @@ static func sala_combinada(dados: Dictionary, andar: Array, forma: Dictionary, o
 	if R.is_empty():
 		if operacao == "tirar":
 			return _vazio()
-		return sala_redonda(dados, andar, forma.c, forma.r, opc) if redonda else sala(dados, andar, forma.a, forma.b, opc)
-	for i in 4:
-		_segmento(w, cantos[i], cantos[(i + 1) % 4], o)
+		return _sala_simples(dados, andar, forma, opc)
+	for i in cantos.size():
+		_segmento(w, cantos[i], cantos[(i + 1) % cantos.size()], o)
 	# cada parede vê os dois lados: some a que ficou dentro do resultado (somar) ou dentro do corte (tirar)
 	var em_S := func(p: Vector2) -> bool: return Geometry2D.is_point_in_polygon(p, S)
 	var em_R := func(p: Vector2) -> bool: return R.any(func(F: PackedVector2Array) -> bool: return Geometry2D.is_point_in_polygon(p, F))
@@ -147,6 +154,15 @@ static func sala_combinada(dados: Dictionary, andar: Array, forma: Dictionary, o
 				_arruma_no(w, n)
 	_acerta_comodos(w, faces_antes)
 	return w.resultado("Somar sala" if operacao == "somar" else "Tirar da sala")
+
+
+static func _sala_simples(dados: Dictionary, andar: Array, forma: Dictionary, opc: Dictionary) -> Dictionary:
+	match String(forma.get("tipo", "")):
+		"circulo":
+			return sala_redonda(dados, andar, forma.c, forma.r, opc)
+		"poligono":
+			return _linha(dados, andar, Array(forma.pontos), true, opc, "Desenhar sala")
+	return sala(dados, andar, forma.a, forma.b, opc)
 
 
 static func apagar(dados: Dictionary, andar: Array, id_trecho: String) -> Dictionary:
@@ -570,7 +586,7 @@ static func trecho_perto(andar_d: Dictionary, p: Vector2, raio: float) -> Dictio
 static func _linha(dados: Dictionary, andar: Array, pontos: Array, fechar: bool, opc: Dictionary, nome: String) -> Dictionary:
 	var w := Trabalho.new(dados, andar)
 	if andar.is_empty():
-		w.cam = _cria_construcao(w)
+		w.cam = _cria_construcao(w, opc.get("construcao", {}))
 	var faces_antes := Planta.faces_do_andar(w.do_andar())
 	var n := pontos.size()
 	var fim := n if fechar else n - 1
@@ -862,7 +878,8 @@ static func _acerta_comodos(w: Trabalho, faces_antes: Array) -> void:
 		com_registro[k] = true
 
 
-static func _cria_construcao(w: Trabalho) -> Array:
+## extra: campos a mais da construção nova (caverna: {"tipo": "caverna"}); "andar" entra no andar.
+static func _cria_construcao(w: Trabalho, extra := {}) -> Array:
 	if not w.dados.has("construcoes"):
 		w.dados["construcoes"] = []  # (a lista vazia não precisa de operação: a receita nova já tem)
 	var c_id := Receita.novo_id(w.dados, "c")
@@ -871,6 +888,12 @@ static func _cria_construcao(w: Trabalho) -> Array:
 		"id": c_id, "nome": Construcoes.nome_novo(w.dados), "pos": [0, 0, 0], "giro": 0, "modo": "completa",
 		"andares": [{"id": a_id, "cota_m": 0, "pe_direito_m": 3, "nos": [], "trechos": [], "aberturas": [], "comodos": [], "escadas": []}],
 	}
+	for k in extra:
+		if k == "andar":
+			for ka in extra.andar:
+				c.andares[0][ka] = extra.andar[ka]
+		else:
+			c[k] = extra[k]
 	w.faz(Operacoes.cria(["construcoes"], c))
 	return ["construcoes", c_id, "andares", a_id]
 

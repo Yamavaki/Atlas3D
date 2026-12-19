@@ -1,0 +1,925 @@
+{
+	"formato": "mesa3d-cena",
+	"versao": 2,
+	"id": "cena",
+	"nome": "Caverna de teste",
+	"construcoes": [
+		{
+			"id": "c1",
+			"tipo": "caverna",
+			"nome": "Caverna 1",
+			"pos": [0, 0, 0],
+			"andares": [
+				{
+					"id": "a1",
+					"aberturas": [],
+					"comodos": [
+						{ "id": "q1", "ponto": [23.3194, 19.7922], "teto_m": 5 }
+					],
+					"cota_m": 0,
+					"escadas": [],
+					"nos": [
+						{ "id": "n1", "p": [22.059999, 14.24] },
+						{ "id": "n2", "p": [22.950001, 14.73] },
+						{ "id": "n3", "p": [23.809999, 15.25] },
+						{ "id": "n4", "p": [24.59, 15.88] },
+						{ "id": "n5", "p": [25.469999, 16.360001] },
+						{ "id": "n6", "p": [26.42, 16.799999] },
+						{ "id": "n7", "p": [26.93, 17.719999] },
+						{ "id": "n8", "p": [27.34, 18.68] },
+						{ "id": "n9", "p": [28.07, 19.34] },
+						{ "id": "n10", "p": [28.74, 20.1] },
+						{ "id": "n11", "p": [28.940001, 21.110001] },
+						{ "id": "n12", "p": [28.65, 22.139999] },
+						{ "id": "n13", "p": [28.879999, 23.120001] },
+						{ "id": "n17", "p": [26.93, 26.610001] },
+						{ "id": "n18", "p": [25.870001, 26.82] },
+						{ "id": "n19", "p": [24.99, 27.26] },
+						{ "id": "n20", "p": [24.209999, 27.950001] },
+						{ "id": "n21", "p": [23.18, 27.83] },
+						{ "id": "n22", "p": [22.190001, 27.620001] },
+						{ "id": "n23", "p": [21.17, 27.73] },
+						{ "id": "n24", "p": [20.309999, 27.219999] },
+						{ "id": "n25", "p": [19.48, 26.67] },
+						{ "id": "n26", "p": [18.690001, 26.07] },
+						{ "id": "n27", "p": [17.780001, 25.639999] },
+						{ "id": "n28", "p": [16.870001, 25.18] },
+						{ "id": "n29", "p": [16.23, 24.42] },
+						{ "id": "n30", "p": [15.59, 23.66] },
+						{ "id": "n31", "p": [14.81, 22.98] },
+						{ "id": "n32", "p": [14.54, 22.040001] },
+						{ "id": "n33", "p": [14.44, 21.059999] },
+						{ "id": "n34", "p": [14.07, 20.09] },
+						{ "id": "n35", "p": [14.23, 19.1] },
+						{ "id": "n36", "p": [14.5, 18.18] },
+						{ "id": "n37", "p": [14.76, 17.200001] },
+						{ "id": "n38", "p": [15.34, 16.370001] },
+						{ "id": "n39", "p": [16.1, 15.78] },
+						{ "id": "n40", "p": [16.790001, 15.01] },
+						{ "id": "n41", "p": [17.700001, 14.6] },
+						{ "id": "n42", "p": [18.6, 14.15] },
+						{ "id": "n43", "p": [19.610001, 14.14] },
+						{ "id": "n44", "p": [20.6, 14.28] },
+						{ "id": "n45", "p": [21.610001, 14.1] },
+						{ "id": "n51", "p": [28.879999, 23.700001] },
+						{ "id": "n52", "p": [28.5282, 23.4765] },
+						{ "id": "n53", "p": [29.74, 24.200001] },
+						{ "id": "n54", "p": [30.530001, 24.84] },
+						{ "id": "n55", "p": [31.559999, 24.860001] },
+						{ "id": "n56", "p": [32.540001, 25.059999] },
+						{ "id": "n57", "p": [33.5, 25.379999] },
+						{ "id": "n58", "p": [34.509998, 25.360001] },
+						{ "id": "n67", "p": [32.419998, 27.780001] },
+						{ "id": "n68", "p": [31.43, 27.6] },
+						{ "id": "n69", "p": [30.450001, 27.42] },
+						{ "id": "n70", "p": [29.48, 27.190001] },
+						{ "id": "n71", "p": [28.610001, 26.690001] },
+						{ "id": "n72", "p": [27.77, 26.15] },
+						{ "id": "n74", "p": [27.551701, 25.9883] },
+						{ "id": "n14", "p": [37.490002, 24.16] },
+						{ "id": "n15", "p": [38.459999, 24.18] },
+						{ "id": "n16", "p": [39.459999, 24.219999] },
+						{ "id": "n46", "p": [40.459999, 24.450001] },
+						{ "id": "n47", "p": [41.25, 25.120001] },
+						{ "id": "n48", "p": [41.82, 25.950001] },
+						{ "id": "n49", "p": [42.470001, 26.709999] },
+						{ "id": "n50", "p": [42.630001, 27.700001] },
+						{ "id": "n73", "p": [43.220001, 28.6] },
+						{ "id": "n75", "p": [43.150002, 29.01] },
+						{ "id": "n76", "p": [42.799999, 29.969999] },
+						{ "id": "n77", "p": [42.330002, 30.83] },
+						{ "id": "n78", "p": [41.98, 31.73] },
+						{ "id": "n79", "p": [41.490002, 32.599998] },
+						{ "id": "n80", "p": [40.709999, 33.23] },
+						{ "id": "n81", "p": [39.790001, 33.619999] },
+						{ "id": "n82", "p": [38.860001, 34.060001] },
+						{ "id": "n83", "p": [37.84, 34.049999] },
+						{ "id": "n84", "p": [36.849998, 33.869999] },
+						{ "id": "n85", "p": [36.009998, 33.32] },
+						{ "id": "n86", "p": [35.110001, 32.939999] },
+						{ "id": "n87", "p": [34.299999, 32.360001] },
+						{ "id": "n88", "p": [33.84, 31.48] },
+						{ "id": "n89", "p": [33.240002, 30.67] },
+						{ "id": "n90", "p": [33.150002, 29.67] },
+						{ "id": "n91", "p": [33.299999, 28.700001] },
+						{ "id": "n93", "p": [33.184399, 27.8106] },
+						{ "id": "n96", "p": [34.799999, 25.24] },
+						{ "id": "n97", "p": [34.609901, 25.381399] },
+						{ "id": "n98", "p": [35.560001, 24.6] },
+						{ "id": "n99", "p": [36.459999, 24.129999] }
+					],
+					"pe_direito_m": 3,
+					"piso_padrao": "rocha",
+					"relevo": {
+						"alturas": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAGAAkABgADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJABIAGwAeABsAEgAJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAkAGAAqADYAPAA2ACoAGAAJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwASACoAQgBRAFoAUQBCACoAEgADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYAGwA2AFEAZgBvAGYAUQA2ABsABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJAB4APABaAG8AeABvAFoAPAAeAAkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABgAbADYAUQBmAG8AZgBRADYAGwAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAEgAqAEIAUQBaAFEAQgAqABIAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAkAGAAqADYAPAA2ACoAGAAJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAkAEgAbAB4AGwASAAkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMABgAJAAYAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP7/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD9//n/9f/x/+3/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P/4//T/8P/s/+j/5P/g/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///v/9//z/+//6//n/+P/3//b/9f/0//P/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/v/6//b/8v/u/+r/5v/i/97/2v/W/9L/zv/K/8b/xP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD1//H/7f/p/+X/4f/d/9n/1f/R/83/yf/F/8T/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADk/+D/3P/Y/9T/0P/M/8j/xP/E/wAAAAAAAAAA/v/9//3//f/+/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA1//T/8//y//H/8T/AAAAAAAA///8//j/9f/0//X/+P/8////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAxv/E/wAAAAD///r/9P/u/+r/6P/q/+7/9P/6////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P/0/+v/4//e/9z/3v/j/+v/9P/8/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD+//j/7v/j/9n/0v/Q/9L/2f/j/+7/+P/+/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/f/1/+r/3v/S/8r/x//K/9L/3v/q//X//f8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP3/9P/o/9z/0P/H/8T/x//Q/9z/6P/0//3/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD9//X/6v/e/9L/yv/H/8r/0v/e/+r/9f/9/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/v/4/+7/4//Z/9L/0P/S/9n/4//u//j//v8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/P/0/+v/4//e/9z/3v/j/+v/9P/8/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//+v/0/+7/6v/o/+r/7v/0//r///8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///P/4//X/9P/1//j//P///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/v/9//3//f/+/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+						"nx": 56,
+						"nz": 36,
+						"origem": [15, 16]
+					},
+					"trechos": [
+						{
+							"id": "t1",
+							"de": "n1",
+							"para": "n2",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t2",
+							"de": "n2",
+							"para": "n3",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t3",
+							"de": "n3",
+							"para": "n4",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t4",
+							"de": "n4",
+							"para": "n5",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t5",
+							"de": "n5",
+							"para": "n6",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t6",
+							"de": "n6",
+							"para": "n7",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t7",
+							"de": "n7",
+							"para": "n8",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t8",
+							"de": "n8",
+							"para": "n9",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t9",
+							"de": "n9",
+							"para": "n10",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t10",
+							"de": "n10",
+							"para": "n11",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t11",
+							"de": "n11",
+							"para": "n12",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t12",
+							"de": "n12",
+							"para": "n13",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t13",
+							"de": "n13",
+							"para": "n52",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t73",
+							"de": "n74",
+							"para": "n17",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t17",
+							"de": "n17",
+							"para": "n18",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t18",
+							"de": "n18",
+							"para": "n19",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t19",
+							"de": "n19",
+							"para": "n20",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t20",
+							"de": "n20",
+							"para": "n21",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t21",
+							"de": "n21",
+							"para": "n22",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t22",
+							"de": "n22",
+							"para": "n23",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t23",
+							"de": "n23",
+							"para": "n24",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t24",
+							"de": "n24",
+							"para": "n25",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t25",
+							"de": "n25",
+							"para": "n26",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t26",
+							"de": "n26",
+							"para": "n27",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t27",
+							"de": "n27",
+							"para": "n28",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t28",
+							"de": "n28",
+							"para": "n29",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t29",
+							"de": "n29",
+							"para": "n30",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t30",
+							"de": "n30",
+							"para": "n31",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t31",
+							"de": "n31",
+							"para": "n32",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t32",
+							"de": "n32",
+							"para": "n33",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t33",
+							"de": "n33",
+							"para": "n34",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t34",
+							"de": "n34",
+							"para": "n35",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t35",
+							"de": "n35",
+							"para": "n36",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t36",
+							"de": "n36",
+							"para": "n37",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t37",
+							"de": "n37",
+							"para": "n38",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t38",
+							"de": "n38",
+							"para": "n39",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t39",
+							"de": "n39",
+							"para": "n40",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t40",
+							"de": "n40",
+							"para": "n41",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t41",
+							"de": "n41",
+							"para": "n42",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t42",
+							"de": "n42",
+							"para": "n43",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t43",
+							"de": "n43",
+							"para": "n44",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t44",
+							"de": "n44",
+							"para": "n45",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t45",
+							"de": "n45",
+							"para": "n1",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t52",
+							"de": "n52",
+							"para": "n51",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t53",
+							"de": "n51",
+							"para": "n53",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t54",
+							"de": "n53",
+							"para": "n54",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t55",
+							"de": "n54",
+							"para": "n55",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t56",
+							"de": "n55",
+							"para": "n56",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t57",
+							"de": "n56",
+							"para": "n57",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t58",
+							"de": "n57",
+							"para": "n58",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t59",
+							"de": "n58",
+							"para": "n97",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t91",
+							"de": "n93",
+							"para": "n67",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t68",
+							"de": "n67",
+							"para": "n68",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t69",
+							"de": "n68",
+							"para": "n69",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t70",
+							"de": "n69",
+							"para": "n70",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t71",
+							"de": "n70",
+							"para": "n71",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t72",
+							"de": "n71",
+							"para": "n72",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t74",
+							"de": "n72",
+							"para": "n74",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t14",
+							"de": "n14",
+							"para": "n15",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t15",
+							"de": "n15",
+							"para": "n16",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t16",
+							"de": "n16",
+							"para": "n46",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t46",
+							"de": "n46",
+							"para": "n47",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t47",
+							"de": "n47",
+							"para": "n48",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t48",
+							"de": "n48",
+							"para": "n49",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t49",
+							"de": "n49",
+							"para": "n50",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t50",
+							"de": "n50",
+							"para": "n73",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t51",
+							"de": "n73",
+							"para": "n75",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t75",
+							"de": "n75",
+							"para": "n76",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t76",
+							"de": "n76",
+							"para": "n77",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t77",
+							"de": "n77",
+							"para": "n78",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t78",
+							"de": "n78",
+							"para": "n79",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t79",
+							"de": "n79",
+							"para": "n80",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t80",
+							"de": "n80",
+							"para": "n81",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t81",
+							"de": "n81",
+							"para": "n82",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t82",
+							"de": "n82",
+							"para": "n83",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t83",
+							"de": "n83",
+							"para": "n84",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t84",
+							"de": "n84",
+							"para": "n85",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t85",
+							"de": "n85",
+							"para": "n86",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t86",
+							"de": "n86",
+							"para": "n87",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t87",
+							"de": "n87",
+							"para": "n88",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t88",
+							"de": "n88",
+							"para": "n89",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t89",
+							"de": "n89",
+							"para": "n90",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t90",
+							"de": "n90",
+							"para": "n91",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t92",
+							"de": "n91",
+							"para": "n93",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t98",
+							"de": "n97",
+							"para": "n96",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t99",
+							"de": "n96",
+							"para": "n98",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t100",
+							"de": "n98",
+							"para": "n99",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						},
+						{
+							"id": "t101",
+							"de": "n99",
+							"para": "n14",
+							"espessura_m": 0.5,
+							"material_a": "rocha",
+							"material_b": "rocha",
+							"perfil": "rocha"
+						}
+					]
+				}
+			],
+			"giro": 0,
+			"modo": "completa"
+		}
+	],
+	"grade": { "tipo": "quadrada", "lado_m": 1, "origem": [0, 0] },
+	"grupos": [],
+	"luzes": [],
+	"materiais": {},
+	"objetos": [],
+	"tokens_iniciais": []
+}
