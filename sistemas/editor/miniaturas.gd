@@ -33,6 +33,11 @@ func pedir(id: String) -> Texture2D:
 	return null
 
 
+## Esquece a miniatura guardada na memória (modelo importado de novo: o arquivo novo tem outra data).
+func esquecer(id: String) -> void:
+	_cache.erase(id)
+
+
 func _arquivo(id: String) -> String:
 	var e := Catalogo.padrao().de(id)
 	var arq := BibliotecaAssets.arquivo_de(String(e.arquivo))

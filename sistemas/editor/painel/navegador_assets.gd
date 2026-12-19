@@ -3,7 +3,8 @@ extends PanelContainer
 ## Faixa de baixo do espaço Decorar: os assets do Catalogo com miniatura, busca e categorias (como o
 ## navegador de conteúdo de um motor de jogo). Clique escolhe o asset para colocar (FerramentaObjetos); no
 ## modo Espalhar, clique põe ou tira o asset do pincel (FerramentaEspalhar), vários de uma vez.
-## Passar o mouse mostra nome, tamanho e como barra o token. Só mostra e pede; sem regra.
+## Passar o mouse mostra nome, tamanho e como barra o token. "Importar…" traz modelos .glb/.gltf de qualquer
+## pasta (ImportarAsset); clique direito num importado oferece tirar do catálogo. Só mostra e pede; sem regra.
 
 const ICONE := 72
 
@@ -16,6 +17,9 @@ var _categoria := ""
 var _ids: Array[String] = []  ## ordem dos itens da lista
 var _miniaturas: Miniaturas
 var _chave := "-"
+var _aviso: Label
+var _menu: PopupMenu
+var _menu_id := ""
 
 
 func _init(p: PainelEditor) -> void:
@@ -54,6 +58,17 @@ func montar() -> void:
 	_busca.text_changed.connect(func(_t): _refazer())
 	_busca.text_submitted.connect(func(_t): _busca.release_focus())
 	topo.add_child(_busca)
+	UI.botao("Importar…", topo, "Traz modelos .glb ou .gltf de qualquer pasta para o catálogo (ficam neste computador)").pressed.connect(_abrir_importar)
+	_aviso = Label.new()
+	_aviso.add_theme_font_size_override("font_size", UI.FONTE_PEQUENA)
+	_aviso.custom_minimum_size.x = 0
+	_aviso.max_lines_visible = 1
+	_aviso.mouse_filter = Control.MOUSE_FILTER_PASS
+	topo.add_child(_aviso)
+	_menu = PopupMenu.new()
+	_menu.add_item("Tirar do catálogo (importado)", 0)
+	_menu.id_pressed.connect(func(_i): _apagar_importado())
+	add_child(_menu)
 	_lista = ItemList.new()
 	_lista.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_lista.icon_mode = ItemList.ICON_MODE_TOP
@@ -116,7 +131,14 @@ func _dica(e: Dictionary) -> String:
 
 
 func _ao_clicar(i: int, _p: Vector2, botao: int) -> void:
-	if botao != MOUSE_BUTTON_LEFT or i < 0 or i >= _ids.size():
+	if i < 0 or i >= _ids.size():
+		return
+	if botao == MOUSE_BUTTON_RIGHT and "importado" in Catalogo.padrao().de(_ids[i]).tags:
+		_menu_id = _ids[i]
+		_menu.position = Vector2i(get_viewport().get_mouse_position())
+		_menu.popup()
+		return
+	if botao != MOUSE_BUTTON_LEFT:
 		return
 	var id := _ids[i]
 	if editor.modo == "espalhar":
@@ -134,3 +156,52 @@ func _ao_ficar_pronta(id: String, tex: Texture2D) -> void:
 	var i := _ids.find(id)
 	if i >= 0:
 		_lista.set_item_icon(i, tex)
+
+
+# ------------------------------------------------------------------ importar
+func _abrir_importar() -> void:
+	var fd := FileDialog.new()
+	fd.file_mode = FileDialog.FILE_MODE_OPEN_FILES
+	fd.access = FileDialog.ACCESS_FILESYSTEM
+	fd.filters = PackedStringArray(["*.glb, *.gltf ; Modelos 3D"])
+	fd.title = "Importar modelos"
+	fd.size = Vector2i(760, 480)
+	fd.theme = UI.tema()
+	fd.files_selected.connect(func(lista): importar(Array(lista)); fd.queue_free())
+	fd.canceled.connect(fd.queue_free)
+	add_child(fd)
+	fd.popup_centered()
+
+
+## Importa os arquivos para a categoria aberta (Todos = Diversos) e escolhe o último para colocar.
+func importar(arquivos: Array) -> Array:
+	var feitos: Array = []
+	var avisos: Array = []
+	for a in arquivos:
+		var r := ImportarAsset.importar(String(a), {"categoria": _categoria if _categoria != "" else "diversos"})
+		if r.has("erro"):
+			avisos.append(String(r.erro))
+		else:
+			feitos.append(String(r.id))
+			avisos.append_array(r.avisos)
+	_miniaturas_novas(feitos)
+	_chave = "-"
+	_aviso.text = ("%d importado(s)" % feitos.size()) + (" · %s" % avisos[0] if not avisos.is_empty() else "")
+	_aviso.tooltip_text = "\n".join(avisos)
+	if not feitos.is_empty() and _f() and editor.modo == "objetos":
+		_f().escolher_asset(String(feitos[-1]))
+	painel.atualizar()
+	return feitos
+
+
+func _miniaturas_novas(ids: Array) -> void:
+	for id in ids:
+		_miniaturas.esquecer(String(id))
+
+
+func _apagar_importado() -> void:
+	if _menu_id != "" and ImportarAsset.apagar(_menu_id):
+		_aviso.text = "Tirado do catálogo: %s" % _menu_id
+		_chave = "-"
+		painel.atualizar()
+	_menu_id = ""
