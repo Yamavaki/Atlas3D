@@ -69,6 +69,31 @@ func casa(o: Vector3, d: Vector3) -> Dictionary:
 	return melhor
 
 
+## Só as casas cuja caixa toca a área (x, z): perguntas repetidas num lugar (pincel) não olham o mapa todo.
+func so_em(area: Rect2) -> RaioCasas:
+	var r := RaioCasas.new()
+	r._bl = _bl
+	for e in _casas:
+		var c: AABB = e.caixa
+		if Rect2(c.position.x, c.position.z, c.size.x, c.size.z).intersects(area):
+			r._casas.append(e)
+	return r
+
+
+## A casa (id) cuja pegada cobre o ponto p (x, z do mundo), ou "" (para o pincel de espalhar não pôr grama
+## dentro de casa).
+func dentro(p: Vector2) -> String:
+	for e in _casas:
+		var caixa: AABB = e.caixa
+		if p.x < caixa.position.x or p.x > caixa.end.x or p.y < caixa.position.z or p.y > caixa.end.z:
+			continue
+		if not e.has("pegada"):
+			e["pegada"] = Construcoes.pegada(e.c)
+		if _na_pegada(e.pegada, p):
+			return String(e.c.get("id", ""))
+	return ""
+
+
 ## Altura de cima da casa em p: o telhado ali (se há) ou o teto do último andar.
 func _topo(e: Dictionary, p: Vector2) -> float:
 	var h: float = e.alto

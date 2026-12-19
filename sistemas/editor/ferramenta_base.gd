@@ -211,6 +211,16 @@ func _contorno(P: PackedVector2Array, cor: Color) -> void:
 		_linha(P[i], P[(i + 1) % P.size()], cor)
 
 
+## Círculo do pincel seguindo o relevo (prévia com transform identidade: mundo).
+func _circulo_no_chao(t: Terreno, c: Vector2, r: float, cor: Color) -> void:
+	var n := clampi(int(r * 6.0), 16, 64)
+	var antes := c + Vector2(r, 0)
+	for i in range(1, n + 1):
+		var q := c + Vector2.from_angle(TAU * i / n) * r
+		_linha_y(antes, q, t.altura_em(antes), t.altura_em(q), cor)
+		antes = q
+
+
 func _circulo(c: Vector2, r: float, cor: Color) -> void:
 	var n := 16
 	for i in n:

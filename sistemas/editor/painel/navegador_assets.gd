@@ -1,7 +1,8 @@
 class_name NavegadorAssets
 extends PanelContainer
 ## Faixa de baixo do espaço Decorar: os assets do Catalogo com miniatura, busca e categorias (como o
-## navegador de conteúdo de um motor de jogo). Clique escolhe o asset para colocar (FerramentaObjetos).
+## navegador de conteúdo de um motor de jogo). Clique escolhe o asset para colocar (FerramentaObjetos); no
+## modo Espalhar, clique põe ou tira o asset do pincel (FerramentaEspalhar), vários de uma vez.
 ## Passar o mouse mostra nome, tamanho e como barra o token. Só mostra e pede; sem regra.
 
 const ICONE := 72
@@ -72,20 +73,27 @@ func _f() -> FerramentaObjetos:
 	return painel.objetos
 
 
-## Mostra só no modo Objetos; refaz a lista quando a busca ou a categoria mudam.
+## Mostra só nos modos Objetos e Espalhar; refaz a lista quando a busca ou a categoria mudam.
 func atualizar() -> void:
-	visible = editor.modo == "objetos"
+	visible = editor.modo in ["objetos", "espalhar"]
 	if not visible:
 		return
 	if _chave == "-":
 		_refazer()
+	_lista.select_mode = ItemList.SELECT_MULTI if editor.modo == "espalhar" else ItemList.SELECT_SINGLE
+	_lista.deselect_all()
+	for id in _escolhidos():
+		var i := _ids.find(id)
+		if i >= 0:
+			_lista.select(i, false)
+
+
+## Os assets marcados: o que se coloca (Objetos) ou os do pincel (Espalhar).
+func _escolhidos() -> Array:
+	if editor.modo == "espalhar":
+		return painel.espalhar.assets.map(func(a): return String(a.id)) if painel.espalhar else []
 	var f := _f()
-	var esc := f.asset_escolhido if f else ""
-	var i := _ids.find(esc)
-	if i >= 0:
-		_lista.select(i)
-	else:
-		_lista.deselect_all()
+	return [f.asset_escolhido] if f and f.asset_escolhido != "" else []
 
 
 func _refazer() -> void:
@@ -108,9 +116,16 @@ func _dica(e: Dictionary) -> String:
 
 
 func _ao_clicar(i: int, _p: Vector2, botao: int) -> void:
-	if botao != MOUSE_BUTTON_LEFT or i < 0 or i >= _ids.size() or _f() == null:
+	if botao != MOUSE_BUTTON_LEFT or i < 0 or i >= _ids.size():
 		return
 	var id := _ids[i]
+	if editor.modo == "espalhar":
+		if painel.espalhar:
+			painel.espalhar.alternar_asset(id)
+		painel.atualizar()
+		return
+	if _f() == null:
+		return
 	_f().escolher_asset("" if _f().asset_escolhido == id else id)
 	painel.atualizar()
 

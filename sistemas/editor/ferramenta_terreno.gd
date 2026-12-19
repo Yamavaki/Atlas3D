@@ -262,15 +262,6 @@ func _refazer_previa() -> void:
 	_fechar_previa()
 
 
-func _circulo_no_chao(t: Terreno, c: Vector2, r: float, cor: Color) -> void:
-	var n := clampi(int(r * 6.0), 16, 64)
-	var antes := c + Vector2(r, 0)
-	for i in range(1, n + 1):
-		var q := c + Vector2.from_angle(TAU * i / n) * r
-		_linha_y(antes, q, t.altura_em(antes), t.altura_em(q), cor)
-		antes = q
-
-
 func _linha_chao(t: Terreno, a: Vector2, b: Vector2, cor: Color) -> void:
 	var n := maxi(1, ceili(a.distance_to(b) / 1.0))
 	var antes := a

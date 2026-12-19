@@ -13,7 +13,7 @@ const TECLAS := {
 	"construir": "Shift: 15°\nAlt: sem grade\nPageUp/Down: andar\nU: ver tudo · C: recorte\nEsc: cancela",
 	"terreno": "[ ]: tamanho do pincel\nCtrl+Z: desfaz a pincelada",
 	"grupos": "Clique: grupo de fora\nAlt+clique: a peça\nShift: soma à escolha\nArrastar: move\n[ ]: gira 15° (Shift 90°)\nCtrl+G agrupa\nCtrl+Shift+G desfaz\nCtrl+D duplica\nDelete apaga",
-	"decorar": "Navegador: escolhe o asset\nClique: coloca / escolhe\nShift: soma à escolha\nArrastar: move\nAlt: sem grade · Ctrl: meia\n[ ]: gira 15° (Shift 90°)\nAlt+roda: tamanho\nCtrl+D duplica\nDelete apaga\nEsc: para de colocar\n\nMateriais:\nClique pinta · arrastar\nShift: a casa toda\nAlt+clique: pega",
+	"decorar": "Navegador: escolhe o asset\nClique: coloca / escolhe\nShift: soma à escolha\nArrastar: move\nAlt: sem grade · Ctrl: meia\n[ ]: gira 15° (Shift 90°)\nAlt+roda: tamanho\nCtrl+D duplica\nDelete apaga\nEsc: para de colocar\n\nEspalhar:\nArrastar espalha · Ctrl apaga\n[ ]: tamanho do pincel\n\nMateriais:\nClique pinta · arrastar\nShift: a casa toda\nAlt+clique: pega",
 	"jogar": "Clique: escolhe e anda\nN: novo token\nL: tocha\nF: a vista segue o token\nDelete: tira o token\nEsc: solta\nShift+clique: leva direto",
 }
 

@@ -170,7 +170,13 @@ static func alcance(lote: Dictionary) -> Dictionary:
 	for o in lote.get("ops", []):
 		var cam: Array = o.get("alvo", o.get("lista", []))
 		if cam.is_empty():
-			tudo = true
+			# lista da raiz criada (receita antiga sem "espalhados"): só essa seção, não o mapa todo
+			var chaves: Array = (o.get("para", {}) as Dictionary).keys() if o.get("op") == "muda" else []
+			if chaves.is_empty() or chaves.any(func(k): return not k in Receita.LISTAS_RAIZ):
+				tudo = true
+				continue
+			for k in chaves:
+				secoes[String(k)] = true
 			continue
 		secoes[String(cam[0])] = true
 		for i in range(1, cam.size()):

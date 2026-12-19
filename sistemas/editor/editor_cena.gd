@@ -30,7 +30,8 @@ const MODOS := [
 	["telhado", "Telhado", KEY_Y, "construir", "Telhado"],
 	["terreno", "Terreno", KEY_F2, "terreno", ""],
 	["grupos", "Grupos", KEY_F3, "grupos", ""],
-	["objetos", "Objetos", KEY_F4, "decorar", "Decorar"], ["materiais", "Materiais", KEY_NONE, "decorar", "Decorar"],
+	["objetos", "Objetos", KEY_F4, "decorar", "Decorar"], ["espalhar", "Espalhar", KEY_NONE, "decorar", "Decorar"],
+	["materiais", "Materiais", KEY_NONE, "decorar", "Decorar"],
 	["jogar", "Jogar", KEY_T, "jogar", ""],
 ]
 ## Partes da receita que mudam o que barra movimento e visão (Bloqueios) e as caixas das casas (RaioCasas).
@@ -97,8 +98,9 @@ func _ready() -> void:
 	destaque.editor = self
 	add_child(destaque)
 	# ferramentas criadas aqui (a cena do editor pode ter sido regravada pelo Godot de cada máquina)
-	for f: FerramentaBase in [FerramentaObjetos.new(), FerramentaMateriais.new()]:
-		f.name = "Objetos" if f is FerramentaObjetos else "Materiais"
+	for par in [[FerramentaObjetos.new(), "Objetos"], [FerramentaEspalhar.new(), "Espalhar"], [FerramentaMateriais.new(), "Materiais"]]:
+		var f: FerramentaBase = par[0]
+		f.name = par[1]
 		f.editor = self
 		f.camera = camera
 		add_child(f)

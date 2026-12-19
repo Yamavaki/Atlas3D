@@ -141,6 +141,11 @@ func montar(receita_v2: Dictionary) -> void:
 	for l in dados.get("luzes", []):
 		if not _escondidas.has(String(l.get("id", ""))):
 			_criar_luz(l)
+	espalhados = LotesEspalhados.new()
+	espalhados.alcance_m = float(ajustes().get("espalhados_m", 35.0))
+	espalhados.modelo_baixo = bool(ajustes().modelo_baixo)
+	_raiz.add_child(espalhados)
+	espalhados.montar(dados, terreno())
 	_criar_tokens()
 	mapa_construido.emit({
 		"nivel": nivel,
@@ -159,7 +164,7 @@ var _escondidas := {}  ## peças de grupos desligados (Grupos.escondidas): não 
 func atualizar(lote: Dictionary, _sentido := 1) -> void:
 	var al := Historico.alcance(lote)
 	_casa_do_token.clear()
-	if al.tudo or al.secoes.any(func(x): return not x in ["construcoes", "tokens_iniciais", "terreno", "grupos", "objetos", "materiais", "luzes"]):
+	if al.tudo or al.secoes.any(func(x): return not x in ["construcoes", "tokens_iniciais", "terreno", "grupos", "objetos", "materiais", "luzes", "espalhados"]):
 		montar(dados)
 		return
 	if "materiais" in al.secoes:
@@ -167,6 +172,9 @@ func atualizar(lote: Dictionary, _sentido := 1) -> void:
 	if "terreno" in al.secoes:
 		_terreno_m.atualizar(dados, lote, caixa_construcoes())
 		lotes.refazer()  # fundações refeitas perto dos blocos tocados
+		espalhados.no_terreno(dados, terreno(), al.ids)
+	if "espalhados" in al.secoes:
+		espalhados.atualizar(dados, terreno(), al.ids)
 	if "tokens_iniciais" in al.secoes:
 		_criar_tokens()
 	var ids := {}
@@ -274,6 +282,7 @@ func _refazer_lotes() -> int:
 
 
 var lotes: LotesDesenho  ## desenho juntado por região e material (as malhas paradas das construções)
+var espalhados: LotesEspalhados  ## grama, flores e pedras do pincel de espalhar (MultiMesh por bloco)
 var folhas_lote: LotesInstancias  ## folhas, vidros, objetos e chamas: uma MultiMesh por região, malha e material
 var _camadas_sujas := true
 
