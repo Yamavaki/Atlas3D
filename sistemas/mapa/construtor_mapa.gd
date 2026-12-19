@@ -158,6 +158,7 @@ func montar(receita_v2: Dictionary) -> void:
 	decals.usar_camadas(lotes.textura)
 	_raiz.add_child(decals)
 	decals.montar(dados, _escondidas)
+	decals.montar_detalhes(dados)
 	_criar_tokens()
 	mapa_construido.emit({
 		"nivel": nivel,
@@ -191,7 +192,7 @@ func _ids_das_formas() -> Array:
 func atualizar(lote: Dictionary, _sentido := 1) -> void:
 	var al := Historico.alcance(lote)
 	_casa_do_token.clear()
-	if al.tudo or al.secoes.any(func(x): return not x in ["construcoes", "tokens_iniciais", "terreno", "grupos", "objetos", "materiais", "luzes", "espalhados", "formas", "decals"]):
+	if al.tudo or al.secoes.any(func(x): return not x in ["construcoes", "tokens_iniciais", "terreno", "grupos", "objetos", "materiais", "luzes", "espalhados", "formas", "decals", "detalhes"]):
 		montar(dados)
 		return
 	if "materiais" in al.secoes:
@@ -209,6 +210,8 @@ func atualizar(lote: Dictionary, _sentido := 1) -> void:
 		decals.formas_mudaram(dados, _ids_das_formas() if "grupos" in al.secoes else al.ids, Grupos.escondidas(dados))
 	if "decals" in al.secoes:
 		decals.atualizar(dados, al.ids, Grupos.escondidas(dados))
+	if "detalhes" in al.secoes:
+		decals.atualizar_detalhes(dados, al.ids)
 	var ids := {}
 	for i in al.ids:
 		ids[i] = true
@@ -257,6 +260,8 @@ func atualizar(lote: Dictionary, _sentido := 1) -> void:
 	_refazer_lotes()
 	if decals and not dados.get("decals", []).is_empty():
 		decals.montar(dados, _escondidas)  # as camadas do corte de andar podem ter trocado de número
+	if decals and not dados.get("detalhes", []).is_empty():
+		decals.montar_detalhes(dados)
 
 
 # ------------------------------------------------------------------ terreno

@@ -14,6 +14,7 @@ var _itens := {}  ## id -> {reg: Vector2i, xf: Transform3D, k: float, camada: fl
 var _nos := {}  ## Vector2i -> MultiMeshInstance3D
 var _sujas := {}
 var _quad: QuadMesh
+var _blocos := {}  ## id do bloco de detalhes (B8) -> MultiMeshInstance3D
 
 
 func _init() -> void:
@@ -77,7 +78,84 @@ func quantos() -> int:
 
 
 func desenhos() -> int:
-	return _nos.size()
+	return _nos.size() + _blocos.size()
+
+
+# ------------------------------------------------------------------ pincel de detalhes (B8)
+## Todos os blocos de detalhes de novo.
+func montar_detalhes(dados: Dictionary) -> void:
+	for id in _blocos.keys():
+		_tirar_bloco(id)
+	for e in dados.get("detalhes", []):
+		_por_bloco(e)
+
+
+## Só os blocos ids (mudados, criados ou apagados).
+func atualizar_detalhes(dados: Dictionary, ids: Array) -> void:
+	var por_id := {}
+	for e in dados.get("detalhes", []):
+		por_id[String(e.get("id", ""))] = e
+	for id in ids:
+		_tirar_bloco(String(id))
+		if por_id.has(id):
+			_por_bloco(por_id[id])
+
+
+## Quantos decals do pincel estão desenhados.
+func quantos_detalhes() -> int:
+	var n := 0
+	for id in _blocos:
+		n += (_blocos[id] as MultiMeshInstance3D).get_meta("n", 0)
+	return n
+
+
+func _tirar_bloco(id: String) -> void:
+	var no: MultiMeshInstance3D = _blocos.get(id)
+	if is_instance_valid(no):
+		no.queue_free()
+	_blocos.erase(id)
+
+
+func _por_bloco(e: Dictionary) -> void:
+	var lista := Detalhes.itens(e)
+	if lista.is_empty():
+		return
+	var id := String(e.get("id", ""))
+	var no := MultiMeshInstance3D.new()
+	no.name = "Detalhes_" + id
+	no.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	no.material_override = material
+	no.visibility_range_end = alcance_m
+	no.visibility_range_end_margin = 5.0
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.use_custom_data = true
+	mm.mesh = _quad
+	mm.instance_count = lista.size()
+	var camadas := {}
+	var cx := AABB()
+	for i in lista.size():
+		var it: Dictionary = lista[i]
+		var p: Vector3 = it.pos
+		var n: Vector3 = it.normal
+		var xf: Transform3D = Decals.xf({"pos": [p.x, p.y, p.z], "normal": [n.x, n.y, n.z], "giro": it.giro, "tamanho": it.tamanho}, {})
+		mm.set_instance_transform(i, xf)
+		var tom := 0.82 + 0.18 * float(hash(i * 7919 + int(p.x * 100.0)) % 1000) / 1000.0
+		mm.set_instance_color(i, Color(tom, tom, tom, 1.0))
+		var k := 0
+		var ch := String(it.camada)
+		if ch != "" and lotes:
+			if not camadas.has(ch):
+				camadas[ch] = lotes.indice(ch)
+			k = camadas[ch]
+		mm.set_instance_custom_data(i, Color(float(it.quadro), float(k), 0, 0))
+		cx = AABB(p, Vector3.ZERO) if i == 0 else cx.expand(p)
+	no.multimesh = mm
+	no.custom_aabb = cx.grow(3.0)
+	no.set_meta("n", lista.size())
+	add_child(no)
+	_blocos[id] = no
 
 
 func _por(d: Dictionary, formas: Dictionary, pular: Dictionary) -> void:

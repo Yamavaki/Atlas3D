@@ -1,6 +1,7 @@
 class_name SecaoDetalhes
 extends SecaoPainel
-## Modo Detalhes (espaço Modelar): a imagem do decal (miniaturas do atlas), tamanho, giro e cor.
+## Modo Detalhes (espaço Modelar): a imagem do decal (miniaturas do atlas), tamanho, giro e cor; ou o
+## pincel de detalhes (várias imagens, raio, densidade, tamanhos).
 ## Sem regra: pede tudo à FerramentaDetalhes.
 
 var _info: Label
@@ -9,6 +10,13 @@ var _tam: SpinBox
 var _giro: SpinBox
 var _aleatorio: CheckBox
 var _cor: ColorPickerButton
+var _pincel: CheckBox
+var _solto: VBoxContainer
+var _caixa_pincel: VBoxContainer
+var _raio: SpinBox
+var _dens: SpinBox
+var _tmin: SpinBox
+var _tmax: SpinBox
 
 
 func titulo() -> String:
@@ -28,6 +36,8 @@ func montar() -> void:
 	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_info.custom_minimum_size.x = 200
 	add_child(_info)
+	_pincel = UI.marca(self, "Pincel de detalhes", "Arrastar espalha muitos decals (escolha várias imagens)")
+	_pincel.toggled.connect(func(x): if _f(): _f().pincel = x; atualizar())
 	var grade := GridContainer.new()
 	grade.columns = 4
 	add_child(grade)
@@ -59,16 +69,31 @@ func montar() -> void:
 		b.pressed.connect(func(): if _f(): _f().escolher_imagem(id))
 		grade.add_child(b)
 		_botoes[id] = b
-	var lt := UI.linha(self, "Tamanho")
+	_caixa_pincel = VBoxContainer.new()
+	add_child(_caixa_pincel)
+	var lr := UI.linha(_caixa_pincel, "Raio")
+	_raio = UI.numero(lr, 0.2, 8.0, 0.05, 1.0, " m")
+	_raio.value_changed.connect(func(v): if _f() and not mudando(): _f().raio_pincel = v)
+	var ld := UI.linha(_caixa_pincel, "Densidade")
+	_dens = UI.numero(ld, 0.25, 30.0, 0.25, 4.0, "/m²")
+	_dens.value_changed.connect(func(v): if _f() and not mudando(): _f().densidade = v)
+	var lm := UI.linha(_caixa_pincel, "Tamanho")
+	_tmin = UI.numero(lm, 0.1, 5.0, 0.05, 0.3, " m", 64)
+	_tmin.value_changed.connect(func(v): if _f() and not mudando(): _f().tamanho_min = v)
+	_tmax = UI.numero(lm, 0.1, 5.0, 0.05, 0.8, " m", 64)
+	_tmax.value_changed.connect(func(v): if _f() and not mudando(): _f().tamanho_max = v)
+	_solto = VBoxContainer.new()
+	add_child(_solto)
+	var lt := UI.linha(_solto, "Tamanho")
 	_tam = UI.numero(lt, 0.1, 10.0, 0.05, 1.0, " m")
 	_tam.tooltip_text = "[ e ] mudam"
 	_tam.value_changed.connect(func(v): if _f() and not mudando(): _f().tamanho = v)
-	var lg := UI.linha(self, "Giro")
+	var lg := UI.linha(_solto, "Giro")
 	_giro = UI.numero(lg, -180.0, 180.0, 15.0, 0.0, "°")
 	_giro.value_changed.connect(func(v): if _f() and not mudando(): _f().giro = v)
-	_aleatorio = UI.marca(self, "Giro aleatório", "Cada decal sai girado de um jeito")
+	_aleatorio = UI.marca(_solto, "Giro aleatório", "Cada decal sai girado de um jeito")
 	_aleatorio.toggled.connect(func(x): if _f(): _f().giro_aleatorio = x; atualizar())
-	var lc := UI.linha(self, "Cor")
+	var lc := UI.linha(_solto, "Cor")
 	_cor = ColorPickerButton.new()
 	_cor.custom_minimum_size = Vector2(40, 22)
 	_cor.edit_alpha = false
@@ -82,9 +107,15 @@ func atualizar() -> void:
 	var f := _f()
 	if f == null or not serve():
 		return
-	_info.text = "%d decals no mapa." % editor.dados.get("decals", []).size()
+	_info.text = "%d decals soltos · %d detalhes no mapa." % [editor.dados.get("decals", []).size(), Detalhes.contar(editor.dados)]
+	_pincel.set_pressed_no_signal(f.pincel)
+	_solto.visible = not f.pincel
+	_caixa_pincel.visible = f.pincel
 	for id in _botoes:
-		(_botoes[id] as Button).set_pressed_no_signal(f.imagem == id)
+		(_botoes[id] as Button).set_pressed_no_signal(id in f.imagens_pincel if f.pincel else f.imagem == id)
+	for par in [[_raio, f.raio_pincel], [_dens, f.densidade], [_tmin, f.tamanho_min], [_tmax, f.tamanho_max]]:
+		if not (par[0] as SpinBox).get_line_edit().has_focus():
+			(par[0] as SpinBox).set_value_no_signal(par[1])
 	if not _tam.get_line_edit().has_focus():
 		_tam.set_value_no_signal(f.tamanho)
 	if not _giro.get_line_edit().has_focus():

@@ -109,6 +109,21 @@ func _initialize() -> void:
 			print("detalhes: errou ", it[0])
 	print("decals: %d" % ed.construtor.decals.quantos())
 	await _foto("%s_detalhes.png" % pre)
+	# pincel de detalhes: musgo e sujeira na torre e no arco, folhas no chão
+	dt.pincel = true
+	var tp0 := Time.get_ticks_usec()
+	for it in [[["musgo", "sujeira"], Vector3(9, 0.8, 20), Vector3.FORWARD, 0.9], [["musgo", "limo"], Vector3(-0.6, 0.8, 16), Vector3.FORWARD, 0.8],
+			[["folhas"], Vector3(2, 3, 14.5), Vector3.DOWN, 1.6], [["folhas"], Vector3(5, 3, 14), Vector3.DOWN, 1.6]]:
+		dt.imagens_pincel = it[0]
+		dt.raio_pincel = it[3]
+		var a := dt.acertar(it[1], it[2])
+		if a.is_empty():
+			print("pincel: errou ", it[1])
+			continue
+		dt.comecar_traco(a)
+		dt.fim_traco()
+	print("pincel: %d detalhes em %.1f ms" % [Detalhes.contar(ed.dados), (Time.get_ticks_usec() - tp0) / 1000.0])
+	await _foto("%s_pincel.png" % pre)
 	quit()
 
 

@@ -31,9 +31,11 @@ static func em_malha(mi: MeshInstance3D, o: Vector3, d: Vector3) -> Dictionary:
 
 
 ## O primeiro acerto em formas, construções e terreno.
-static func acertar(cm: ConstrutorMapa, dados: Dictionary, o: Vector3, d: Vector3, com_construcoes := true) -> Dictionary:
+## t_max: só até esta distância; malhas: as dos lotes a olhar (null = todas; o pincel passa só as de perto).
+static func acertar(cm: ConstrutorMapa, dados: Dictionary, o: Vector3, d: Vector3, com_construcoes := true,
+		t_max := INF, malhas: Variant = null) -> Dictionary:
 	var melhor := {}
-	var t_min := INF
+	var t_min := t_max
 	if cm.formas_m:
 		var escondidas := Grupos.escondidas(dados)
 		for f in dados.get("formas", []):
@@ -46,7 +48,7 @@ static func acertar(cm: ConstrutorMapa, dados: Dictionary, o: Vector3, d: Vector
 				h["forma"] = fid
 				melhor = h
 	if com_construcoes and cm.lotes:
-		for mi: MeshInstance3D in cm.lotes.malhas():
+		for mi: MeshInstance3D in (cm.lotes.malhas() if malhas == null else malhas):
 			var h := em_malha(mi, o, d)
 			if not h.is_empty() and float(h.t) < t_min:
 				t_min = h.t
@@ -56,14 +58,14 @@ static func acertar(cm: ConstrutorMapa, dados: Dictionary, o: Vector3, d: Vector
 				melhor = h
 	var terr := cm.terreno()
 	if terr != null:
-		var p: Variant = terr.raio(o, d)
+		var p: Variant = terr.raio(o, d, minf(600.0, t_max))
 		if p != null and (p as Vector3).distance_to(o) < t_min - 0.005:
 			var pv: Vector3 = p
 			melhor = {"t": pv.distance_to(o), "ponto": pv, "normal": terr.normal_em(Vector2(pv.x, pv.z))}
 			t_min = melhor.t
 	elif melhor.is_empty() and d.y < -1e-4:  # o chão y = 0 só onde nada foi acertado (piso rente ao chão)
 		var t := -o.y / d.y
-		if t > 0.0:
+		if t > 0.0 and t < t_max:
 			melhor = {"t": t, "ponto": o + d * t, "normal": Vector3.UP}
 	return melhor
 
@@ -79,3 +81,15 @@ static func _camada_da_face(m: ArrayMesh, face: int) -> int:
 	if face * 3 >= u2.size():
 		return 0
 	return roundi(u2[face * 3].y)
+
+
+## As malhas dos lotes cuja caixa toca a esfera (c, r): o pincel olha só estas em cada toque.
+static func malhas_perto(cm: ConstrutorMapa, c: Vector3, r: float) -> Array:
+	var saida: Array = []
+	if cm.lotes == null:
+		return saida
+	var cx := AABB(c, Vector3.ZERO).grow(r)
+	for mi: MeshInstance3D in cm.lotes.malhas():
+		if (mi.global_transform * mi.mesh.get_aabb()).intersects(cx):
+			saida.append(mi)
+	return saida

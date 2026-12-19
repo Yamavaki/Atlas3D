@@ -98,3 +98,86 @@ func teste_editor_detalhes() -> void:
 	verdade((painel.secao_detalhes._botoes["runa"] as Button).button_pressed, "runa escolhida no painel")
 	arvore.root.remove_child(cena)
 	cena.free()
+
+
+## B8: pincel de detalhes (12 bytes por decal, blocos de 32 m).
+func teste_detalhes_bytes() -> void:
+	var dados := _dados()
+	var pontos: Array = []
+	for i in 40:
+		pontos.append({"pos": Vector3(30.0 + i * 0.1, 1.234, -5.0), "normal": Vector3(0.6, 0.0, 0.8), "camada": "c1/Andar_0" if i < 20 else ""})
+	var r := Detalhes.pincel(dados, pontos, {"imagens": ["musgo"], "distancia": 0.25})
+	verdade(not r.is_empty(), "pôs")
+	_aplicar(dados, r.ops)
+	var n := Detalhes.contar(dados)
+	verdade(n >= 13 and n <= 17, "distância mínima de 25 cm em 4 m: %d" % n)
+	igual(dados.detalhes.size(), 2, "x = 30..34: dois blocos")
+	var it: Dictionary = Detalhes.itens(dados.detalhes[0])[0]
+	perto((it.pos as Vector3).y, 1.23, 0.006, "altura em cm")
+	verdade((it.normal as Vector3).angle_to(Vector3(0.6, 0, 0.8)) < deg_to_rad(2.0), "normal em 2 bytes")
+	igual(it.quadro, Decals.indice("musgo"), "quadro")
+	igual(String(it.camada), "c1/Andar_0", "camada pela lista do bloco")
+	# de novo no mesmo lugar: não amontoa
+	verdade(Detalhes.pincel(dados, pontos, {"imagens": ["musgo"], "distancia": 0.25}).is_empty(), "passar de novo não amontoa")
+	for nn in [Vector3.UP, Vector3.DOWN, Vector3(-1, -1, 0).normalized(), Vector3(0, -0.2, -1).normalized()]:
+		verdade(Detalhes._de_octa(Detalhes._octa(nn)).angle_to(nn) < 0.01, "octaedro %s" % nn)
+	_aplicar(dados, Detalhes.apagar(dados, Vector3(31, 1.2, -5), 0.6).ops)
+	verdade(Detalhes.contar(dados) < n, "apagou perto")
+	verdade(Receita.validar(dados).erros.is_empty(), "receita válida: %s" % [Receita.validar(dados).erros])
+
+
+func teste_detalhes_cinco_mil() -> void:
+	var dados := _dados()
+	var t0 := Time.get_ticks_usec()
+	for bx in 10:
+		var pontos: Array = []
+		for i in 500:
+			pontos.append({"pos": Vector3(bx * 12.0 + (i % 25) * 0.45, 0.0, floorf(i / 25.0) * 0.45), "normal": Vector3.UP})
+		_aplicar(dados, Detalhes.pincel(dados, pontos, {"imagens": ["folhas", "musgo"], "distancia": 0.3}).ops)
+	var ms_pincel := (Time.get_ticks_usec() - t0) / 10000.0
+	var n := Detalhes.contar(dados)
+	var ld := LotesDecals.new()
+	arvore.root.add_child(ld)
+	var t1 := Time.get_ticks_usec()
+	ld.montar_detalhes(dados)
+	var ms := (Time.get_ticks_usec() - t1) / 1000.0
+	print("    %d detalhes: toque de 500 pontos %.1f ms, montar tudo %.1f ms, %d desenhos" % [n, ms_pincel, ms, ld.desenhos()])
+	igual(ld.quantos_detalhes(), n, "todos desenhados")
+	verdade(n == 5000, "5 mil")
+	ld.free()
+
+
+func teste_editor_pincel() -> void:
+	var cena: Node = load("res://cenas/editor_paredes.tscn").instantiate()
+	var ed: EditorCena = cena.get_node("Editor")
+	ed.arquivo = "res://mapas/sala_teste.json"
+	arvore.root.add_child(cena)
+	await arvore.process_frame
+	await arvore.process_frame
+	ed.trocar_modo("detalhes")
+	var dt: FerramentaDetalhes = ed.get_node("Detalhes")
+	dt.pincel = true
+	dt.raio_pincel = 0.8
+	var a := dt.acertar(Vector3(14, 1.2, 5), Vector3.LEFT)
+	verdade(not a.is_empty(), "acerta a parede")
+	var t0 := Time.get_ticks_usec()
+	dt.comecar_traco(a)
+	var ms := (Time.get_ticks_usec() - t0) / 1000.0
+	dt.fim_traco()
+	var n := Detalhes.contar(ed.dados)
+	print("    pincel na parede: %d detalhes em %.1f ms" % [n, ms])
+	verdade(n > 3, "espalhou na parede")
+	var it: Dictionary = Detalhes.itens(ed.dados.detalhes[0])[0]
+	verdade((it.normal as Vector3).x > 0.9, "na face de fora")
+	verdade(String(it.camada).begins_with("c1/"), "com a camada do andar")
+	igual(ed.construtor.decals.quantos_detalhes(), n, "desenhados")
+	dt.comecar_traco(a, true)
+	dt.fim_traco()
+	verdade(Detalhes.contar(ed.dados) < n, "Ctrl apaga")
+	ed.desfazer()
+	igual(Detalhes.contar(ed.dados), n, "desfazer volta")
+	var painel: PainelEditor = cena.get_node("PainelEditor")
+	painel.atualizar()
+	verdade(painel.secao_detalhes._caixa_pincel.visible, "painel do pincel")
+	arvore.root.remove_child(cena)
+	cena.free()
