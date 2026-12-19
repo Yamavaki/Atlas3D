@@ -94,6 +94,21 @@ func _initialize() -> void:
 		pt.fim_traco()
 	print("pintar: %d toques em %.1f ms" % [toques, (Time.get_ticks_usec() - tf0) / 1000.0])
 	await _foto("%s_pintar.png" % pre)
+	# modo Detalhes: decals na parede, no chão e na torre
+	ed.trocar_modo("detalhes")
+	var dt: FerramentaDetalhes = ed.get_node("Detalhes")
+	dt.giro_aleatorio = false
+	for it in [["rachadura", Vector3(2.5, 1.6, 16), Vector3.FORWARD, 1.4], ["fuligem", Vector3(6.5, 1.4, 16), Vector3.FORWARD, 1.6],
+			["limo", Vector3(9.5, 2.3, 16), Vector3.FORWARD, 1.2], ["sangue", Vector3(3.5, 3, 15.5), Vector3.DOWN, 1.0],
+			["runa", Vector3(6, 3, 16.5), Vector3.DOWN, 1.4], ["folhas", Vector3(1, 3, 17.5), Vector3.DOWN, 1.5],
+			["musgo", Vector3(9, 2.2, 20), Vector3.FORWARD, 1.2], ["pegadas", Vector3(4.5, 3, 18), Vector3.DOWN, 1.2]]:
+		dt.escolher_imagem(it[0])
+		dt.tamanho = it[3]
+		var a := dt.acertar(it[1], it[2])
+		if a.is_empty() or dt.colar(a) == "":
+			print("detalhes: errou ", it[0])
+	print("decals: %d" % ed.construtor.decals.quantos())
+	await _foto("%s_detalhes.png" % pre)
 	quit()
 
 

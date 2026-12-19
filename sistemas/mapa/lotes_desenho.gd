@@ -124,6 +124,19 @@ func cortar(k: int, cortado: bool) -> void:
 		_por_pixel(k, not cortado)
 
 
+## Índice da camada "construção/nó" (0 = não existe): os decals guardam a chave e pedem o número aqui.
+func indice(chave: String) -> int:
+	return int(_camadas.get(chave, 0))
+
+
+## Chave "construção/nó" da camada k ("" = nenhuma).
+func chave_de(k: int) -> String:
+	for ch: String in _camadas:
+		if int(_camadas[ch]) == k:
+			return ch
+	return ""
+
+
 ## true se a camada k está cortada (só sombra).
 func cortada(k: int) -> bool:
 	return k > 0 and _imagem.get_pixel(k % LARGURA, floori(k / float(LARGURA))).r < 0.5
@@ -162,6 +175,16 @@ func desenhos() -> int:
 		for mi in (_nos[reg] as Node).get_children():
 			n += (mi as MeshInstance3D).mesh.get_surface_count()
 	return n
+
+
+## As malhas juntadas (mundo; uma superfície sem índice cada, com a camada no UV2.y): o raio dos decals.
+func malhas() -> Array:
+	var saida: Array = []
+	for reg in _nos:
+		var no: Node = _nos[reg]
+		if is_instance_valid(no):
+			saida.append_array(no.get_children())
+	return saida
 
 
 ## Regiões com malha (para testes e medidas).

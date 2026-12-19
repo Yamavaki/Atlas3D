@@ -41,6 +41,8 @@ var vetor: FerramentaVetor
 var secao_vetor: SecaoVetor
 var pintar: FerramentaPintar
 var secao_pintar: SecaoPintar
+var detalhes: FerramentaDetalhes
+var secao_detalhes: SecaoDetalhes
 var navegador: NavegadorAssets
 var topo: BarraTopo
 var ferramentas: BarraFerramentas
@@ -59,6 +61,7 @@ func _ready() -> void:
 	formas = _do_tipo(editor.ferramentas, "FerramentaFormas") as FerramentaFormas
 	vetor = _do_tipo(editor.ferramentas, "FerramentaVetor") as FerramentaVetor
 	pintar = _do_tipo(editor.ferramentas, "FerramentaPintar") as FerramentaPintar
+	detalhes = _do_tipo(editor.ferramentas, "FerramentaDetalhes") as FerramentaDetalhes
 	# a coluna da direita primeiro (os campos dela vêm antes na árvore)
 	propriedades = Propriedades.new(self)
 	_por(propriedades)
@@ -76,7 +79,8 @@ func _ready() -> void:
 	secao_formas = SecaoFormas.new(self)
 	secao_vetor = SecaoVetor.new(self)
 	secao_pintar = SecaoPintar.new(self)
-	for s: SecaoPainel in [casa, andar, parede, pecas, telhado, terreno, grupos, token, objeto, secao_espalhar, secao_materiais, secao_formas, secao_vetor, secao_pintar]:
+	secao_detalhes = SecaoDetalhes.new(self)
+	for s: SecaoPainel in [casa, andar, parede, pecas, telhado, terreno, grupos, token, objeto, secao_espalhar, secao_materiais, secao_formas, secao_vetor, secao_pintar, secao_detalhes]:
 		propriedades.por(s)
 	topo = BarraTopo.new(self)
 	_por(topo)
@@ -109,6 +113,8 @@ func _ready() -> void:
 		vetor.curvas_mudaram.connect(atualizar)
 	if pintar:
 		pintar.pintura_mudou.connect(atualizar)
+	if detalhes:
+		detalhes.detalhes_mudaram.connect(atualizar)
 	_ao_mudar_receita()
 
 

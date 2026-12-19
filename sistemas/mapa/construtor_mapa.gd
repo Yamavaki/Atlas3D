@@ -152,6 +152,12 @@ func montar(receita_v2: Dictionary) -> void:
 		formas_m.soltar()
 	formas_m = MontagemFormas.new(_raiz, _mats, assar_formas, bool(ajustes().modelo_baixo))
 	formas_m.montar(dados, _escondidas)
+	decals = LotesDecals.new()
+	decals.lotes = lotes
+	decals.alcance_m = float(ajustes().get("decals_m", 60.0))
+	decals.usar_camadas(lotes.textura)
+	_raiz.add_child(decals)
+	decals.montar(dados, _escondidas)
 	_criar_tokens()
 	mapa_construido.emit({
 		"nivel": nivel,
@@ -166,6 +172,7 @@ func montar(receita_v2: Dictionary) -> void:
 var _escondidas := {}  ## peças de grupos desligados (Grupos.escondidas): não se desenham
 ## Formas modeladas (Etapa 8B): nós e o assador (fica fora do "Mapa": o cache e a fila duram entre montagens).
 var formas_m: MontagemFormas
+var decals: LotesDecals  ## decals soltos (B7)
 var assar_formas: AssarFormas:
 	get:
 		if not is_instance_valid(_assar_formas):
@@ -184,7 +191,7 @@ func _ids_das_formas() -> Array:
 func atualizar(lote: Dictionary, _sentido := 1) -> void:
 	var al := Historico.alcance(lote)
 	_casa_do_token.clear()
-	if al.tudo or al.secoes.any(func(x): return not x in ["construcoes", "tokens_iniciais", "terreno", "grupos", "objetos", "materiais", "luzes", "espalhados", "formas"]):
+	if al.tudo or al.secoes.any(func(x): return not x in ["construcoes", "tokens_iniciais", "terreno", "grupos", "objetos", "materiais", "luzes", "espalhados", "formas", "decals"]):
 		montar(dados)
 		return
 	if "materiais" in al.secoes:
@@ -199,6 +206,9 @@ func atualizar(lote: Dictionary, _sentido := 1) -> void:
 		_criar_tokens()
 	if "formas" in al.secoes or "grupos" in al.secoes:
 		formas_m.atualizar(dados, _ids_das_formas() if "grupos" in al.secoes else al.ids, Grupos.escondidas(dados))
+		decals.formas_mudaram(dados, _ids_das_formas() if "grupos" in al.secoes else al.ids, Grupos.escondidas(dados))
+	if "decals" in al.secoes:
+		decals.atualizar(dados, al.ids, Grupos.escondidas(dados))
 	var ids := {}
 	for i in al.ids:
 		ids[i] = true
@@ -245,6 +255,8 @@ func atualizar(lote: Dictionary, _sentido := 1) -> void:
 		if not existentes.has(id):
 			_tirar_construcao(id)
 	_refazer_lotes()
+	if decals and not dados.get("decals", []).is_empty():
+		decals.montar(dados, _escondidas)  # as camadas do corte de andar podem ter trocado de número
 
 
 # ------------------------------------------------------------------ terreno
@@ -300,6 +312,8 @@ func _refazer_lotes() -> int:
 		todos.append(_material_padrao())
 		for m in todos:
 			MaterialMesa.camadas(m, lotes.textura)
+		if decals:
+			decals.usar_camadas(lotes.textura)
 	return n
 
 

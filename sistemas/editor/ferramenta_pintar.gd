@@ -81,38 +81,20 @@ func alvo_em(tela: Vector2) -> Dictionary:
 	return acertar(o, d)
 
 
-## O mesmo, para um raio do mundo (testes).
+## O mesmo, para um raio do mundo (testes). Só formas (RaioSuperficie, pelo triângulo da malha assada).
 func acertar(o: Vector3, d: Vector3) -> Dictionary:
 	var melhor := {}
 	var t_min := INF
 	var escondidas := Grupos.escondidas(editor.dados)
 	for f in editor.dados.get("formas", []):
 		var fid := String(f.get("id", ""))
-		var mi := editor.construtor.formas_m.no(fid)
-		if escondidas.has(fid) or not is_instance_valid(mi) or not mi.mesh is ArrayMesh:
+		if escondidas.has(fid):
 			continue
-		var xf := mi.global_transform
-		var inv := xf.affine_inverse()
-		var ol := inv * o
-		var dl := inv.basis * d
-		if mi.mesh.get_aabb().grow(0.01).intersects_ray(ol, dl) == null:
-			continue
-		var tm := _triangulos(mi.mesh as ArrayMesh)
-		var hit := tm.intersect_ray(ol, dl.normalized())
-		if hit.is_empty():
-			continue
-		var pw := xf * (hit.position as Vector3)
-		var t := pw.distance_to(o)
-		if t < t_min:
-			t_min = t
-			melhor = {"forma": fid, "ponto": pw, "local": hit.position, "normal": (xf.basis * (hit.normal as Vector3)).normalized()}
+		var h := RaioSuperficie.em_malha(editor.construtor.formas_m.no(fid), o, d)
+		if not h.is_empty() and float(h.t) < t_min:
+			t_min = h.t
+			melhor = {"forma": fid, "ponto": h.ponto, "normal": h.normal}
 	return melhor
-
-
-static func _triangulos(m: ArrayMesh) -> TriangleMesh:
-	if not m.has_meta("triangulos"):
-		m.set_meta("triangulos", m.generate_triangle_mesh())
-	return m.get_meta("triangulos")
 
 
 ## Começa a pincelada na forma (cria a pintura dela, se ainda não tem).
