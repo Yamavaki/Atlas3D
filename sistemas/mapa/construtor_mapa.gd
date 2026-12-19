@@ -148,6 +148,10 @@ func montar(receita_v2: Dictionary) -> void:
 	espalhados.modelo_baixo = bool(ajustes().modelo_baixo)
 	_raiz.add_child(espalhados)
 	espalhados.montar(dados, terreno())
+	if formas_m:
+		formas_m.soltar()
+	formas_m = MontagemFormas.new(_raiz, _mats, assar_formas, bool(ajustes().modelo_baixo))
+	formas_m.montar(dados, _escondidas)
 	_criar_tokens()
 	mapa_construido.emit({
 		"nivel": nivel,
@@ -160,13 +164,27 @@ func montar(receita_v2: Dictionary) -> void:
 
 
 var _escondidas := {}  ## peças de grupos desligados (Grupos.escondidas): não se desenham
+## Formas modeladas (Etapa 8B): nós e o assador (fica fora do "Mapa": o cache e a fila duram entre montagens).
+var formas_m: MontagemFormas
+var assar_formas: AssarFormas:
+	get:
+		if not is_instance_valid(_assar_formas):
+			_assar_formas = AssarFormas.new()
+			_assar_formas.name = "AssarFormas"
+			add_child(_assar_formas)
+		return _assar_formas
+var _assar_formas: AssarFormas
+
+
+func _ids_das_formas() -> Array:
+	return dados.get("formas", []).map(func(f): return String(f.get("id", "")))
 
 
 ## Refaz só o que um lote do Histórico mexeu. Construções: só as tocadas; o resto: tudo.
 func atualizar(lote: Dictionary, _sentido := 1) -> void:
 	var al := Historico.alcance(lote)
 	_casa_do_token.clear()
-	if al.tudo or al.secoes.any(func(x): return not x in ["construcoes", "tokens_iniciais", "terreno", "grupos", "objetos", "materiais", "luzes", "espalhados"]):
+	if al.tudo or al.secoes.any(func(x): return not x in ["construcoes", "tokens_iniciais", "terreno", "grupos", "objetos", "materiais", "luzes", "espalhados", "formas"]):
 		montar(dados)
 		return
 	if "materiais" in al.secoes:
@@ -179,6 +197,8 @@ func atualizar(lote: Dictionary, _sentido := 1) -> void:
 		espalhados.atualizar(dados, terreno(), al.ids)
 	if "tokens_iniciais" in al.secoes:
 		_criar_tokens()
+	if "formas" in al.secoes or "grupos" in al.secoes:
+		formas_m.atualizar(dados, _ids_das_formas() if "grupos" in al.secoes else al.ids, Grupos.escondidas(dados))
 	var ids := {}
 	for i in al.ids:
 		ids[i] = true
@@ -432,6 +452,7 @@ const MATERIAIS_PADRAO := {
 	"telhado": {"textura": "res://assets/terceiros/texturas/telhado_telhas", "metros_por_repeticao": 2.0, "tinta": "#e6d8cc"},
 	"vidro": {"vidro": true, "tinta": "#9fc3d1"},
 	"madeira": {"tinta": "#6b452a"},  # caixilho do lanternim, borda do furo no telhado
+	"pedra": {"textura": "res://assets/proprios/texturas/pedras", "metros_por_repeticao": 2.0, "tinta": "#c9c2b6"},  # formas
 }
 
 
