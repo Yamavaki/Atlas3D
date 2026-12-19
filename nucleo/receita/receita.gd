@@ -11,7 +11,7 @@ const FORMATO := "mesa3d-cena"
 const VERSAO := 2
 
 ## Seções que são listas de itens com "id".
-const LISTAS_RAIZ := ["construcoes", "objetos", "luzes", "regioes", "tokens_iniciais", "geracoes", "grupos", "formas", "decals", "espalhados"]  ## formas, decals: reservadas (etapa 8B)
+const LISTAS_RAIZ := ["construcoes", "objetos", "luzes", "regioes", "tokens_iniciais", "geracoes", "grupos", "formas", "decals", "espalhados"]  ## formas: Formas (8B); decals: reservada
 ## Chaves que vêm primeiro ao gravar, nesta ordem; as outras vêm depois, em ordem alfabética.
 const ORDEM_CHAVES := ["formato", "versao", "id", "tipo", "nome", "de", "para", "p", "pos", "casa"]
 
@@ -279,7 +279,7 @@ static func validar(dados: Dictionary) -> Dictionary:
 static func _itens_sem_id(v: Variant, caminho: Array, erros: Array[String]) -> void:
 	if typeof(v) == TYPE_DICTIONARY:
 		for k in v:
-			if k in LISTAS_RAIZ or k in ["andares", "nos", "trechos", "comodos", "aberturas", "escadas", "pilares", "telhados", "alas", "chamines"]:
+			if k in LISTAS_RAIZ or k in ["andares", "nos", "trechos", "comodos", "aberturas", "escadas", "pilares", "telhados", "alas", "chamines", "pecas"]:
 				if typeof(v[k]) == TYPE_ARRAY:
 					for item in v[k]:
 						if typeof(item) != TYPE_DICTIONARY or String(item.get("id", "")) == "":

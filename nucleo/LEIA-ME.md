@@ -95,3 +95,12 @@ espessuras) vira chanfro. Lado A da parede = à esquerda de quem anda de `de` pa
 - `Nevoa.cobrindo(caixa)`: grade de 0,25 m (no máximo 2048 × 2048). `ver(poligonos)` troca o visível e soma ao
   explorado; `pintar_luz(luzes, poligonos)` pinta a luz das tochas. Os bytes viram texturas na CamadaVisao.
 - `Historico.externo(lote, sentido)`: aplica um lote que veio da rede sem entrar no Desfazer daqui.
+
+## Formas modeladas (`formas/`, Etapa 8B)
+
+- `Formas`: peças (caixa, cilindro, esfera, cone, prisma, extrusão, torno, varredura, grupo) com `op`
+  somar/subtrair/cruzar em ordem; `param` (padrão do tipo), `xf_da_peca`/`xf_da_forma`, `hash_forma`
+  (cache da malha; pos/giro/escala da forma ficam fora), `caixa`, `achar`/`caminho` (peças em grupos).
+- `Perfil2D`: curvas Bézier com alças de entrada e saída separadas (`pontos`) e booleanas 2D
+  (`poligonos`: união dos de fora menos os buracos).
+- `EdicaoFormas`: criar, pôr/mudar/ordenar/duplicar/apagar peças, agrupar/desagrupar; devolve `{ops, nome}`.
