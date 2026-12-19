@@ -573,7 +573,21 @@ func alvo_piso(tela: Vector2) -> Dictionary:
 			if bl.tem_piso(w, y):
 				t_min = t
 				melhor = {"casa": editor.grade.casa_de(w), "cota": y}
+	var tp := bl.topo_no_raio(o, d, t_min, _topo_cortado.bind(bl))
+	if not tp.is_empty():
+		var q: Vector3 = o + d * float(tp.t)
+		var w := Vector2(q.x, q.z)
+		var meia: Vector2 = tp.topo.meia
+		if maxf(meia.x, meia.y) < editor.grade.lado_m * 0.5:
+			w = tp.topo.centro  # cadeira pequena: é chão da casa onde está o meio dela
+		melhor = {"casa": editor.grade.casa_de(w), "cota": float(tp.topo.y)}
 	return melhor
+
+
+## Mesa ou cadeira num andar cortado (olhando de baixo): o mouse não para nela.
+func _topo_cortado(t: Dictionary, bl: Bloqueios) -> bool:
+	var cid := bl.construcao_em(t.centro, float(t.y0))
+	return cid != "" and editor.construtor != null and float(t.y0) > editor.construtor.corte_de(cid) + ConstrutorMapa.FOLGA_CORTE
 
 
 ## O telhado debaixo do mouse (só o que aparece, não cortado): {casa, cota (altura do telhado no meio da

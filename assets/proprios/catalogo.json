@@ -62,7 +62,8 @@
 				"Estrutura"
 			],
 			"hitbox": {
-				"tipo": "sobe"
+				"tipo": "sobe",
+				"topo": 0.48
 			},
 			"tags": [
 				"taverna",
@@ -160,7 +161,8 @@
 				"Travesseiro"
 			],
 			"hitbox": {
-				"tipo": "sobe"
+				"tipo": "sobe",
+				"topo": 0.46
 			},
 			"tags": [
 				"quarto"

@@ -42,6 +42,10 @@ var _vazios := {}  ## cota -> [poli (mundo)]: cômodos sem piso (vão de mezanin
 ## construção), pegadas: [{poli (mundo), y0, y1 (altura, mundo)}]}]
 ## por telhado. As pegadas servem para a névoa entre andares (o telhado tapa a vista de cima e de baixo).
 var telhados: Array = []
+## Tampos onde se sobe (mesa, cadeira, caixote: Catalogo.hitbox_tipo "sobe"): [{id, centro: Vector2, giro (rad,
+## plano x-z), meia: Vector2 (meia pegada), y0 (onde está), y (topo)}] (mundo). A Superficies faz deles chão.
+var topos: Array = []
+var _topos_baldes := {}  ## balde (CELULA) -> [índice em topos]
 ## Chão contínuo (mapa com relevo, Etapa 7). null = mapa sem terreno: o andar mais baixo de cada casa é chão
 ## em todo lugar (como antes). Com terreno, o andar de baixo só tem piso dentro dos cômodos; fora deles
 ## pisa-se no terreno (Caminho: nó TERRENO), subindo ou descendo DEGRAU por casa.
@@ -126,7 +130,10 @@ func _objetos(dados: Dictionary, escondidas: Dictionary) -> void:
 		if escondidas.has(id):
 			continue
 		var e := cat.de(Catalogo.asset_de(o))
-		if Catalogo.hitbox_tipo(e, o) != "barra":
+		var tipo := Catalogo.hitbox_tipo(e, o)
+		if tipo == "sobe":
+			_por_topo(o, id, Catalogo.tamanho(e, o), Catalogo.altura_topo(e, o))
+		if tipo != "barra":
 			continue
 		var h: Dictionary = o.get("hitbox", {}) if typeof(o.get("hitbox")) == TYPE_DICTIONARY else {}
 		var tapa := bool(h.get("tapa_visao", e.get("hitbox", {}).get("tapa_visao", false)))
@@ -142,6 +149,53 @@ func _objetos(dados: Dictionary, escondidas: Dictionary) -> void:
 		for i in 4:
 			_poe(P[i], P[(i + 1) % 4], "objeto_tapa" if tapa else "objeto", id, y)
 			segmentos[-1]["objeto"] = true
+
+
+func _por_topo(o: Dictionary, id: String, tam: Vector3, topo: float) -> void:
+	var pos: Array = o.get("pos", [0, 0, 0])
+	var t := {"id": id, "centro": Vector2(float(pos[0]), float(pos[2])), "giro": -deg_to_rad(float(o.get("giro", 0.0))),
+		"meia": Vector2(tam.x, tam.z) * 0.5, "y0": float(pos[1]), "y": float(pos[1]) + topo}
+	var r := float(t.meia.length())
+	var i := topos.size()
+	topos.append(t)
+	for k in _baldes_de(t.centro - Vector2(r, r), t.centro + Vector2(r, r)):
+		if not _topos_baldes.has(k):
+			_topos_baldes[k] = []
+		_topos_baldes[k].append(i)
+
+
+## Os tampos que cobrem o ponto (folga em m, para fora da pegada) ou cujo centro está na caixa dada.
+func topos_em(p: Vector2, casa := Rect2(), folga := 0.0) -> Array:
+	var saida: Array = []
+	for i: int in _topos_baldes.get(Vector2i(floori(p.x / CELULA), floori(p.y / CELULA)), []):
+		var t: Dictionary = topos[i]
+		var l: Vector2 = (p - t.centro).rotated(-float(t.giro)).abs()
+		if (l.x <= t.meia.x + folga and l.y <= t.meia.y + folga) or casa.has_point(t.centro):
+			saida.append(t)
+	return saida
+
+
+## O tampo (Bloqueios.topos) que o raio acerta primeiro, antes de t_max: {t, topo}; {} se nenhum.
+## pula(topo) -> bool deixa de fora os que não aparecem (andar cortado).
+func topo_no_raio(o: Vector3, d: Vector3, t_max := INF, pula := Callable()) -> Dictionary:
+	var melhor := {}
+	if d.y > -1e-4:
+		return melhor
+	for t in topos:
+		var k := (float(t.y) - o.y) / d.y
+		if k <= 0.0 or k >= t_max:
+			continue
+		var q := Vector2(o.x + d.x * k, o.z + d.z * k)
+		var l: Vector2 = (q - t.centro).rotated(-float(t.giro)).abs()
+		if l.x > t.meia.x or l.y > t.meia.y or (pula.is_valid() and pula.call(t)):
+			continue
+		t_max = k
+		melhor = {"t": k, "topo": t}
+	return melhor
+
+
+static func _chave_topo(t: Dictionary) -> String:
+	return "%s|%s|%s|%s|%s" % [t.centro, t.giro, t.meia, t.y0, t.y]
 
 
 ## Cópia com os objetos da receita no lugar dos de antes (mover ou pôr um armário numa cidade inteira sem
@@ -163,6 +217,14 @@ func com_objetos(dados: Dictionary) -> Bloqueios:
 	var antes := bl.segmentos.size()
 	bl._objetos(dados, Grupos.escondidas(dados))
 	var caixa := Rect2(Vector2.INF, Vector2.ZERO)
+	var topos_velhos := {}
+	for t in topos:
+		topos_velhos[_chave_topo(t)] = t
+	for t in bl.topos:
+		if not topos_velhos.erase(_chave_topo(t)):
+			caixa = _juntar(caixa, t.centro - Vector2.ONE * t.meia.length(), t.centro + Vector2.ONE * t.meia.length())
+	for t in topos_velhos.values():
+		caixa = _juntar(caixa, t.centro - Vector2.ONE * t.meia.length(), t.centro + Vector2.ONE * t.meia.length())
 	for i in range(antes, bl.segmentos.size()):
 		var s: Dictionary = bl.segmentos[i]
 		if not velhos.erase(_chave_borda(s)):
@@ -203,7 +265,7 @@ func com_porta(id: String, aberta: bool) -> Bloqueios:
 	if caixa.position.x == INF:
 		return null
 	var bl := Bloqueios.new()
-	for campo in ["ligacoes", "_baldes", "_pisos", "_chao", "_exata", "_vazios", "telhados", "terreno", "area_terreno"]:
+	for campo in ["ligacoes", "_baldes", "_pisos", "_chao", "_exata", "_vazios", "telhados", "topos", "_topos_baldes", "terreno", "area_terreno"]:
 		bl.set(campo, get(campo))
 	bl.segmentos = novos
 	bl.set_meta("caixa_mudou", caixa)

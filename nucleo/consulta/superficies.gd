@@ -147,11 +147,37 @@ func _calcular(casa: Vector2i) -> Array:
 	var tl := bl.telhado_pano(p)
 	if not tl.is_empty():
 		_por(lista, {"y": float(tl.y), "tipo": "telhado", "andar": bl.andar_sob(float(tl.y)), "construcao": tl.construcao})
+	if not bl.topos.is_empty():
+		_por_topos(lista, p)
 	if lista.size() > 1:
 		lista.sort_custom(func(a, b): return float(a.y) < float(b.y))
 	for i in lista.size():
 		lista[i].livre = float(lista[i + 1].y) - float(lista[i].y) if i + 1 < lista.size() else INF
 	return lista
+
+
+## Mesa, cadeira, caixote (Bloqueios.topos): o tampo vira chão da casa (se cobre o centro dela ou se o
+## objeto pequeno está nela) e tapa o chão onde o objeto está (não se fica debaixo da mesa). Andar e casa
+## são os do chão tapado. Sobe-se como degrau (Bloqueios.DEGRAU): cadeira do chão, mesa pela cadeira.
+func _por_topos(lista: Array, p: Vector2) -> void:
+	var lado := grade.lado_m
+	var achados := bl.topos_em(p, Rect2(p - Vector2(lado, lado) * 0.5, Vector2(lado, lado)))
+	if achados.is_empty():
+		return
+	achados.sort_custom(func(a, b): return float(a.y) < float(b.y))
+	for t in achados:
+		var y0 := float(t.y0)
+		var y := float(t.y)
+		var andar := NAN
+		var construcao := ""
+		for i in range(lista.size() - 1, -1, -1):
+			var c: Dictionary = lista[i]
+			if c.tipo == "objeto" or float(c.y) < y0 - 0.15 or float(c.y) >= y - MESMO:
+				continue
+			andar = float(c.andar)
+			construcao = String(c.construcao)
+			lista.remove_at(i)
+		_por(lista, {"y": y, "tipo": "objeto", "andar": andar, "construcao": construcao, "objeto": t.id})
 
 
 ## Põe o chão na lista, a não ser que já haja um na mesma altura (o piso vence o telhado rente: terraço).

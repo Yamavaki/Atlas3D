@@ -86,6 +86,8 @@ static func normalizar(e: Dictionary, pasta := "") -> Dictionary:
 	d["escala"] = float(d.get("escala", 1.0))
 	var h: Dictionary = d.get("hitbox", {})
 	d["hitbox"] = {"tipo": String(h.get("tipo", "auto")), "tapa_visao": bool(h.get("tapa_visao", false))}
+	if h.has("topo"):
+		d.hitbox["topo"] = float(h.topo)
 	return d
 
 
@@ -140,6 +142,16 @@ static func hitbox_tipo(entrada: Dictionary, objeto := {}) -> String:
 	if tam.y <= SUBIR_MAX_M and minf(tam.x, tam.z) >= 0.4:
 		return "sobe"
 	return "barra"
+
+
+## Altura (m, a partir da base do objeto) onde se pisa quando ele "sobe": hitbox.topo (do objeto ou do
+## catálogo, na escala do catálogo) vezes as escalas; sem ela, o alto da caixa (cadeira: o assento, não o encosto).
+static func altura_topo(entrada: Dictionary, objeto := {}) -> float:
+	var h: Dictionary = objeto.get("hitbox", {}) if typeof(objeto.get("hitbox")) == TYPE_DICTIONARY else {}
+	var t = h.get("topo", entrada.get("hitbox", {}).get("topo"))
+	if t == null:
+		return tamanho(entrada, objeto).y
+	return float(t) * float(entrada.get("escala", 1.0)) * escala_de(objeto).y
 
 
 ## Tamanho no mundo (x, altura, z) do objeto: o do catálogo vezes as escalas (catálogo e objeto).

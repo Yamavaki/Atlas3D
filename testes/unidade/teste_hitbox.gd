@@ -76,3 +76,42 @@ func teste_editor_troca_sem_remontar() -> void:
 	arvore.root.remove_child(cena)
 	cena.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://teste_hitbox.json"))
+
+
+func _chao_plano(dados: Dictionary) -> void:
+	var t := Terreno.de(dados)
+	for j in range(-2, 15):
+		for i in range(-2, 15):
+			t.por_ponto(i, j, 0.0)
+	t.por_ponto(200, 200, 0.01)
+	Historico.new(dados).exec(t.ops_para(dados), "chão")
+
+
+func _tipos(s: Superficies, casa: Vector2i) -> Array:
+	return s.chaos(casa).map(func(c): return "%s %.2f" % [c.tipo, float(c.y)])
+
+
+func teste_sobe_na_mesa_pela_cadeira() -> void:
+	var d := Receita.nova("Subir", 1.0)
+	_chao_plano(d)
+	d.objetos = [{"id": "c", "asset": "cadeira", "pos": [5.5, 0, 5.5]}, {"id": "m", "asset": "mesa_taverna", "pos": [7.0, 0, 5.5]}]
+	var g := Grade.de_receita(d)
+	var bl := Bloqueios.da_receita(d)
+	var s := Superficies.de(bl, g)
+	igual(_tipos(s, Vector2i(5, 5)), ["objeto 0.48"], "cadeira: o assento é o chão (e tapa o terreno)")
+	igual(_tipos(s, Vector2i(6, 5)), ["objeto 0.78"], "mesa cobre a casa 6")
+	igual(_tipos(s, Vector2i(7, 5)), ["objeto 0.78"], "e a 7")
+	igual(_tipos(s, Vector2i(6, 4)), ["terreno 0.00"], "ao lado, o terreno")
+	verdade(s.ligados(s.no_em(Vector2i(3, 5), 0.0), s.no_em(Vector2i(7, 5), 0.78)), "do chão à mesa pela cadeira")
+	var c := Caminho.achar_andares(bl, g, Vector2i(3, 5), 0.0, Vector2i(7, 5), 0.78)
+	verdade(Vector2i(5, 5) in c.get("casas", []), "o caminho passa pela cadeira")
+	d.objetos.remove_at(0)
+	var sem: Bloqueios = bl.com_objetos(d)
+	var cx: Rect2 = sem.get_meta("caixa_mudou")
+	verdade(cx.has_point(Vector2(5.5, 5.5)), "tirar a cadeira muda a caixa")
+	var s2 := s.para(sem, cx)
+	igual(_tipos(s2, Vector2i(5, 5)), ["terreno 0.00"], "sem cadeira, terreno")
+	verdade(not s2.ligados(s2.no_em(Vector2i(3, 5), 0.0), s2.no_em(Vector2i(7, 5), 0.78)), "sem cadeira, a mesa é alta demais")
+	d.objetos[0]["hitbox"] = {"topo": 0.4}
+	var baixa := Superficies.de(Bloqueios.da_receita(d), g)
+	igual(_tipos(baixa, Vector2i(6, 5)), ["objeto 0.40"], "topo ajustado à mão")

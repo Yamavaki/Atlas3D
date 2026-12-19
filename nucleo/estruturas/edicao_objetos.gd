@@ -112,10 +112,13 @@ static func mudar_hitbox(dados: Dictionary, ids: Array, campos: Dictionary) -> D
 		var h: Dictionary = o.get("hitbox", {}).duplicate() if typeof(o.get("hitbox")) == TYPE_DICTIONARY else {}
 		for k in campos:
 			h[k] = campos[k]
+		var e := Catalogo.padrao().de(Catalogo.asset_de(o))
 		if String(h.get("tipo", "auto")) == "auto":
 			h.erase("tipo")
-		if not bool(h.get("tapa_visao", false)):
-			h.erase("tapa_visao")
+		if h.has("tapa_visao") and bool(h.tapa_visao) == bool(e.hitbox.get("tapa_visao", false)):
+			h.erase("tapa_visao")  # igual ao do catálogo
+		if h.get("topo") == null or float(h.get("topo", 0.0)) < 0.0:
+			h.erase("topo")  # topo negativo ou nulo: volta ao do catálogo
 		ops.append(Operacoes.muda(dados, ["objetos", String(id)], {"hitbox": _ou_nada(h)}))
 	return _r(ops, "Hitbox do objeto", "")
 

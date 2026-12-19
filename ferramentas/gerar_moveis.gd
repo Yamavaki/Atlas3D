@@ -11,11 +11,11 @@ func _init() -> void:
 	var cat: Array = []
 	cat.append(_salvar("mesa_taverna", "Mesa de taverna", "moveis", _mesa(), {"Tampo": "#8a5a3a", "Pés": "#5b3a24"}, {"tipo": "sobe"}, ["taverna", "madeira"]))
 	cat.append(_salvar("mesa_redonda", "Mesa redonda", "moveis", _mesa_redonda(), {"Tampo": "#94643f", "Pé": "#5b3a24"}, {"tipo": "sobe"}, ["taverna", "madeira"]))
-	cat.append(_salvar("cadeira", "Cadeira", "moveis", _cadeira(), {"Assento": "#9a6a42", "Estrutura": "#5b3a24"}, {"tipo": "sobe"}, ["taverna", "madeira"]))
+	cat.append(_salvar("cadeira", "Cadeira", "moveis", _cadeira(), {"Assento": "#9a6a42", "Estrutura": "#5b3a24"}, {"tipo": "sobe", "topo": 0.48}, ["taverna", "madeira"]))
 	cat.append(_salvar("banco", "Banco", "moveis", _banco(), {"Assento": "#8f6240", "Pés": "#5b3a24"}, {"tipo": "sobe"}, ["taverna", "madeira"]))
 	cat.append(_salvar("armario", "Armário", "moveis", _armario(), {"Corpo": "#6e4529", "Portas": "#8a5a3a", "Puxadores": "#c9a24a"}, {"tipo": "barra", "tapa_visao": true}, ["quarto", "madeira"]))
 	cat.append(_salvar("estante", "Estante", "moveis", _estante(), {"Estrutura": "#6e4529", "Livros": "#7a2e2e", "Livros 2": "#2e4a7a"}, {"tipo": "barra", "tapa_visao": true}, ["biblioteca", "livros"]))
-	cat.append(_salvar("cama", "Cama", "moveis", _cama(), {"Estrutura": "#6e4529", "Colchão": "#e8e0cc", "Coberta": "#7a3b3b", "Travesseiro": "#f2eee4"}, {"tipo": "sobe"}, ["quarto"]))
+	cat.append(_salvar("cama", "Cama", "moveis", _cama(), {"Estrutura": "#6e4529", "Colchão": "#e8e0cc", "Coberta": "#7a3b3b", "Travesseiro": "#f2eee4"}, {"tipo": "sobe", "topo": 0.46}, ["quarto"]))
 	cat.append(_salvar("balcao", "Balcão", "moveis", _balcao(), {"Tampo": "#8a5a3a", "Frente": "#6e4529"}, {"tipo": "barra"}, ["taverna", "loja"]))
 	cat.append(_salvar("tapete", "Tapete", "diversos", _tapete(), {"Fundo": "#8c3a2e", "Borda": "#d8b25a"}, {"tipo": "passa"}, ["casa"]))
 	cat.append(_salvar("barril_simples", "Barril", "recipientes", _barril(), {"Madeira": "#8a5a3a", "Aros": "#4a4a4f"}, {"tipo": "sobe"}, ["taverna", "adega"]))

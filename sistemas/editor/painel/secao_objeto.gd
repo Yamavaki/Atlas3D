@@ -13,6 +13,8 @@ var _cores: VBoxContainer
 var _linhas_cor: Array = []  ## [{linha, rotulo, botao}]
 var _hitbox: OptionButton
 var _tapa: CheckBox
+var _topo: SpinBox
+var _linha_topo: Control
 var _linha_hitbox: Control
 var _acoes: Control
 
@@ -65,6 +67,11 @@ func montar() -> void:
 	_hitbox.item_selected.connect(func(i): if not mudando() and _f(): _f().mudar_hitbox({"tipo": HITBOX[i][0]}))
 	_tapa = UI.marca(_linha_hitbox, "Tapa a visão", "Estante, pilha de caixas: o token não vê através")
 	_tapa.toggled.connect(func(x): if not mudando() and _f(): _f().mudar_hitbox({"tapa_visao": x}))
+	_linha_topo = UI.linha(_linha_hitbox, "Pisa a")
+	_topo = UI.numero(_linha_topo, 0.0, 5.0, 0.01, 0.5, " m")
+	_topo.tooltip_text = "Altura onde o token fica em cima (cadeira: o assento)"
+	_topo.value_changed.connect(func(v): if not mudando() and _f(): _f().mudar_hitbox({"topo": v / _escala_y()}))
+	UI.botao("↺", _linha_topo, "Volta à altura do catálogo").pressed.connect(func(): if _f(): _f().mudar_hitbox({"topo": -1.0}))
 	_acoes = UI.fileira(self)
 	UI.botao("Duplicar", _acoes, "Cópia ao lado (Ctrl+D)").pressed.connect(func(): if _f(): _f().duplicar())
 	UI.botao("Apagar", _acoes, "Apaga (Delete; Ctrl+Z desfaz)").pressed.connect(func(): if _f(): _f().apagar())
@@ -112,6 +119,18 @@ func atualizar() -> void:
 				_hitbox.select(i)
 		_hitbox.set_item_text(0, "Automático (%s)" % Catalogo.hitbox_tipo(e, objs[0]))
 		_tapa.set_pressed_no_signal(bool(h.get("tapa_visao", e.hitbox.get("tapa_visao", false))))
+		_linha_topo.visible = Catalogo.hitbox_tipo(e, objs[0]) == "sobe"
+		if _linha_topo.visible and not _topo.get_line_edit().has_focus():
+			_topo.set_value_no_signal(Catalogo.altura_topo(e, objs[0]))
+
+
+## Escala de altura do objeto escolhido (o topo fica na receita na escala do catálogo).
+func _escala_y() -> float:
+	var objs := _f().objetos_escolhidos()
+	if objs.is_empty():
+		return 1.0
+	var e := Catalogo.padrao().de(Catalogo.asset_de(objs[0]))
+	return maxf(float(e.escala) * Catalogo.escala_de(objs[0]).y, 0.01)
 
 
 ## A cor da parte como veio no modelo (para o botão de cor começar nela).
