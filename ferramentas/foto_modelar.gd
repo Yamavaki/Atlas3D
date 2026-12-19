@@ -1,0 +1,62 @@
+extends SceneTree
+## Formas modeladas (8B): arco (caixa - cilindro), coluna torneada, portal extrudado com furo, cano
+## varrido e torre (cilindro + cone).
+##   xvfb-run godot --path . -s res://ferramentas/foto_modelar.gd -- medio /tmp/modelar
+
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	var nivel: String = args[0] if args.size() > 0 else "medio"
+	var pre: String = args[1] if args.size() > 1 else "/tmp/modelar"
+	var cena: Node = load("res://cenas/editor_paredes.tscn").instantiate()
+	var ed: EditorCena = cena.get_node("Editor")
+	ed.arquivo = "res://mapas/sala_teste.json"
+	(cena.get_node("Construtor") as ConstrutorMapa).nivel = nivel
+	root.add_child(cena)
+	await process_frame
+	await process_frame
+	var cam: CameraMesa = cena.get_node("Camera")
+	cam.centralizar(Vector3(4.0, 1.0, 13.0))
+	cam.giro = 0.0
+	cam.inclinacao = 25.0
+	cam.distancia = 16.0
+	cam._atualizar(1.0)
+	var t0 := Time.get_ticks_msec()
+	_criar(ed, "caixa", Vector3(0, 1.5, 12), {"tam": [3, 3, 0.6]}, [
+		["cilindro", {"raio": 1.0, "altura": 1.0, "giro": [90, 0, 0], "pos": [0, -0.6, 0], "op": "subtrair"}],
+		["caixa", {"tam": [2, 1.6, 1], "pos": [0, -1.4, 0], "op": "subtrair"}]])
+	var perfil_coluna := {"curvas": [{"pontos": [[0, 0], [0.35, 0], [0.35, 0.15], [0.22, 0.25, 0, -0.05, 0, 0.3], [0.2, 2.2], [0.3, 2.3], [0.3, 2.45], [0, 2.45]], "fechado": true}]}
+	_criar(ed, "torno", Vector3(4, 0, 12), {"perfil": perfil_coluna, "lados": 20}, [])
+	var portal := {"curvas": [Perfil2D.retangulo(Vector2(2, 2.6), Vector2(0, 1.3)),
+		_com_op(Perfil2D.circulo(0.5, Vector2(0, 1.6)), "subtrair")]}
+	_criar(ed, "extrusao", Vector3(7, 0, 12), {"perfil": portal, "profundidade": 0.3}, [])
+	_criar(ed, "varredura", Vector3(0, 0.3, 15), {"perfil": {"curvas": [Perfil2D.circulo(0.12)]},
+		"caminho": {"pontos": [[0, 0], [3, 0, -1, 0, 1, 0], [5, 2]], "fechado": false}, "material": "madeira"}, [])
+	_criar(ed, "cilindro", Vector3(9, 1.5, 15), {"raio": 1.0, "altura": 3.0, "lados": 16}, [
+		["cone", {"raio": 1.3, "altura": 1.5, "pos": [0, 2.25, 0], "material": "telhado"}]])
+	var assar: AssarFormas = (cena.get_node("Construtor") as ConstrutorMapa).assar_formas
+	while assar.pendentes() > 0:
+		await process_frame
+	print("formas assadas em %d ms" % (Time.get_ticks_msec() - t0))
+	await _foto("%s.png" % pre)
+	quit()
+
+
+func _com_op(c: Dictionary, op: String) -> Dictionary:
+	c["op"] = op
+	return c
+
+
+func _criar(ed: EditorCena, tipo: String, pos: Vector3, peca: Dictionary, outras: Array) -> void:
+	var r := EdicaoFormas.criar(ed.dados, tipo, pos, {"peca": peca})
+	ed.aplicar(r)
+	for o in outras:
+		var opc: Dictionary = o[1]
+		ed.aplicar(EdicaoFormas.por_peca(ed.dados, r.novos[0], String(o[0]), opc))
+
+
+func _foto(caminho: String) -> void:
+	for i in 8:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(caminho)
