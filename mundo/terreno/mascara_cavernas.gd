@@ -52,8 +52,6 @@ func montar(dados: Dictionary, t: Terreno, pular := {}) -> bool:
 		var cx: Rect2 = caixas[cid]
 		var p0 := Vector2i(floori((cx.position.x - origem.x) / LADO), floori((cx.position.y - origem.y) / LADO))
 		var n := Vector2i(ceili(cx.size.x / LADO) + 1, ceili(cx.size.y / LADO) + 1)
-		var img := Image.create(n.x, n.y, false, Image.FORMAT_LA8)
-		var raso := Image.create(n.x, n.y, false, Image.FORMAT_LA8)
 		var grossas: Array = []
 		for P in partes:
 			for q in Geometry2D.offset_polygon(P, BORDA, Geometry2D.JOIN_ROUND):
@@ -67,14 +65,28 @@ func montar(dados: Dictionary, t: Terreno, pular := {}) -> bool:
 		var teto := EdicaoCavernas.TETO
 		for q in Planta.do_andar(A).comodos:
 			teto = maxf(teto, EdicaoCavernas.teto_de(q))
+		# linha a linha: os trechos de dentro da pegada (união das partes crescidas)
+		var reg := RegiaoRapida.de(grossas, true, LADO * 2.0)
+		var cheio := PackedByteArray()
+		cheio.resize(n.x * n.y * 2)
+		var bytes_raso := PackedByteArray()
+		bytes_raso.resize(n.x * n.y * 2)
 		for j in n.y:
-			for i in n.x:
-				var p := origem + Vector2(p0.x + i, p0.y + j) * LADO
-				if not grossas.any(func(G): return Geometry2D.is_point_in_polygon(p, G)):
-					continue
-				img.set_pixel(i, j, Color(1, 1, 1, 1))
-				if t and t.altura_em(p) < piso + rel.altura_em(inv * p) + teto - 0.2:
-					raso.set_pixel(i, j, Color(1, 1, 1, 1))
+			var py := origem.y + (p0.y + j) * LADO
+			var iv := reg.intervalos(py)
+			for k in range(0, iv.size(), 2):
+				var i0 := maxi(0, ceili((iv[k] - origem.x) / LADO) - p0.x)
+				var i1 := mini(n.x - 1, floori((iv[k + 1] - origem.x) / LADO) - p0.x)
+				for i in range(i0, i1 + 1):
+					var o := (j * n.x + i) * 2
+					cheio[o] = 255
+					cheio[o + 1] = 255
+					var p := Vector2(origem.x + (p0.x + i) * LADO, py)
+					if t and t.altura_em(p) < piso + rel.altura_em(inv * p) + teto - 0.2:
+						bytes_raso[o] = 255
+						bytes_raso[o + 1] = 255
+		var img := Image.create_from_data(n.x, n.y, false, Image.FORMAT_LA8, cheio)
+		var raso := Image.create_from_data(n.x, n.y, false, Image.FORMAT_LA8, bytes_raso)
 		_base.blend_rect(raso, Rect2i(Vector2i.ZERO, n), p0)
 		_pecas[cid] = {"img": img, "pos": p0}
 	_compor()

@@ -397,7 +397,7 @@ static func por_abertura(dados: Dictionary, andar: Array, id_trecho: String, d: 
 	var lugar := lugar_da_abertura(A, id_trecho, d, float(ab.largura_m))
 	if lugar < 0.0:
 		return _vazio()
-	ab["id"] = Receita.novo_id(w.dados, "b")
+	ab["id"] = w.novo_id("b")
 	ab["tipo"] = tipo
 	ab["trecho"] = id_trecho
 	ab["d"] = lugar
@@ -601,7 +601,7 @@ static func _linha(dados: Dictionary, andar: Array, pontos: Array, fechar: bool,
 static func _segmento(w: Trabalho, a: Vector2, b: Vector2, opc: Dictionary) -> void:
 	a = _arred(a)
 	b = _arred(b)
-	if a.distance_to(b) < TOL * 2:
+	if a.distance_to(b) < TOL:
 		return
 	var na := _no_em(w, a, opc)
 	var nb := _no_em(w, b, opc)
@@ -715,13 +715,13 @@ static func _no_em(w: Trabalho, p: Vector2, _opc: Dictionary) -> String:
 
 static func _cria_no(w: Trabalho, p: Vector2) -> String:
 	p = _arred(p)
-	var id := Receita.novo_id(w.dados, "n")
+	var id := w.novo_id("n")
 	w.faz(Operacoes.cria(w.cam + ["nos"], {"id": id, "p": [p.x, p.y]}))
 	return id
 
 
 static func _cria_trecho(w: Trabalho, de: String, para: String, opc: Dictionary) -> String:
-	var t := {"id": Receita.novo_id(w.dados, "t"), "de": de, "para": para}
+	var t := {"id": w.novo_id("t"), "de": de, "para": para}
 	for k in CAMPOS_PAREDE:
 		if opc.has(k):
 			t[k] = opc[k]
@@ -743,7 +743,7 @@ static func _parte_trecho(w: Trabalho, id_trecho: String, p: Vector2) -> String:
 	var corte: float = nos[String(t.de)].distance_to(nos[m])
 	var fim := String(t.para)
 	var novo: Dictionary = t.duplicate(true)
-	novo.id = Receita.novo_id(w.dados, "t")
+	novo.id = w.novo_id("t")
 	novo.de = m
 	novo.para = fim
 	var muda := {"para": m}
@@ -871,7 +871,7 @@ static func _acerta_comodos(w: Trabalho, faces_antes: Array) -> void:
 			continue
 		var novo: Dictionary = dono_antes[i].duplicate(true)
 		novo.erase("nome")
-		novo.id = Receita.novo_id(w.dados, "q")
+		novo.id = w.novo_id("q")
 		pi = _arred(pi)
 		novo.ponto = [pi.x, pi.y]
 		w.faz(Operacoes.cria(w.cam + ["comodos"], novo))
@@ -882,8 +882,8 @@ static func _acerta_comodos(w: Trabalho, faces_antes: Array) -> void:
 static func _cria_construcao(w: Trabalho, extra := {}) -> Array:
 	if not w.dados.has("construcoes"):
 		w.dados["construcoes"] = []  # (a lista vazia não precisa de operação: a receita nova já tem)
-	var c_id := Receita.novo_id(w.dados, "c")
-	var a_id := Receita.novo_id(w.dados, "a")
+	var c_id := w.novo_id("c")
+	var a_id := w.novo_id("a")
 	var c := {
 		"id": c_id, "nome": Construcoes.nome_novo(w.dados), "pos": [0, 0, 0], "giro": 0, "modo": "completa",
 		"andares": [{"id": a_id, "cota_m": 0, "pe_direito_m": 3, "nos": [], "trechos": [], "aberturas": [], "comodos": [], "escadas": []}],
@@ -931,6 +931,9 @@ class Trabalho:
 	var dados: Dictionary
 	var cam: Array
 	var ops: Array = []
+	var _usados := {}
+	var _prox := {}
+	var _com_ids := false
 
 	func _init(d: Dictionary, andar: Array) -> void:
 		dados = d.duplicate()
@@ -944,6 +947,20 @@ class Trabalho:
 		if typeof(a) == TYPE_DICTIONARY:
 			return a
 		return {}
+
+	## Id novo e único na receita (como Receita.novo_id), sem varrer a receita a cada pedido: os ids são
+	## lidos uma vez e os novos daqui ficam marcados.
+	func novo_id(prefixo: String) -> String:
+		if not _com_ids:
+			_usados = Receita.ids(dados)
+			_com_ids = true
+		var n: int = _prox.get(prefixo, 1)
+		while _usados.has("%s%d" % [prefixo, n]):
+			n += 1
+		var id := "%s%d" % [prefixo, n]
+		_usados[id] = true
+		_prox[prefixo] = n + 1
+		return id
 
 	func faz(op: Dictionary) -> void:
 		if op.is_empty():

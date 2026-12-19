@@ -59,6 +59,33 @@ func teste_salao_tunel_e_juncao() -> void:
 	igual(dados.construcoes.size(), 0, "desfazer tira a caverna")
 
 
+func teste_tunel_junta_cavernas() -> void:
+	var dados := Receita.nova("Caverna", 1.0)
+	var h := Historico.new(dados)
+	_faz(h, EdicaoCavernas.salao(dados, [], EdicaoCavernas.contorno([Vector2(0, 0)], 4.0, 0.0)))
+	_faz(h, EdicaoCavernas.salao(dados, [], EdicaoCavernas.contorno([Vector2(20, 0)], 4.0, 0.0)))
+	igual(dados.construcoes.size(), 2, "dois salões longe = duas cavernas")
+	var c2: Dictionary = dados.construcoes[1]
+	var cam2 := ["construcoes", String(c2.id), "andares", String(c2.andares[0].id)]
+	_faz(h, EdicaoCavernas.chao(dados, cam2, "descer", Vector2(20, 0), 2.0, 1.0))
+	_faz(h, EdicaoCavernas.teto(dados, cam2, Vector2(20, 0), 6.0))
+	_faz(h, EdicaoCavernas.boca(dados, cam2, Vector2(24, 0)))
+	var bocas := (c2.andares[0].aberturas as Array).size()
+	verdade(bocas == 1, "boca no segundo salão")
+	# túnel entre os dois: uma caverna só, um salão, relevo e boca do segundo continuam
+	_faz(h, EdicaoCavernas.salao(dados, [], EdicaoCavernas.contorno([Vector2(2, 0), Vector2(18, 0)], 1.2, 0.0)))
+	igual(dados.construcoes.size(), 1, "túnel junta as cavernas")
+	var A: Dictionary = dados.construcoes[0].andares[0]
+	igual(Planta.do_andar(A).comodos.size(), 1, "um salão só")
+	igual((A.get("aberturas", []) as Array).size(), 1, "a boca veio junto")
+	var r := Relevo.de(A)
+	perto(r.altura_em(Vector2(20, 0)), -1.0, 0.05, "o relevo veio junto")
+	var v := Receita.validar(dados)
+	igual(v.erros.size(), 0, "receita válida %s" % [v.erros])
+	h.desfazer()
+	igual(dados.construcoes.size(), 2, "desfazer separa de novo")
+
+
 func teste_relevo_e_teto() -> void:
 	var dados := Receita.nova("Caverna", 1.0)
 	var h := Historico.new(dados)
@@ -152,3 +179,30 @@ func teste_modo_caverna_no_editor() -> void:
 	arvore.root.remove_child(cena)
 	cena.free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(arq))
+
+
+func teste_pilar_e_regiao_rapida() -> void:
+	var dados := Receita.nova("Caverna", 1.0)
+	var h := Historico.new(dados)
+	_faz(h, EdicaoCavernas.salao(dados, [], EdicaoCavernas.contorno([Vector2(0, 0)], 8.0, 0.0)))
+	# tirar no meio deixa um pilar: dois contornos de parede, sem ponta solta
+	_faz(h, EdicaoCavernas.salao(dados, [], EdicaoCavernas.contorno([Vector2(0, 0)], 2.0, 0.0), "tirar"))
+	var A: Dictionary = dados.construcoes[0].andares[0]
+	var grau := {}
+	for t in A.trechos:
+		grau[t.de] = grau.get(t.de, 0) + 1
+		grau[t.para] = grau.get(t.para, 0) + 1
+	verdade(grau.values().all(func(g): return g == 2), "toda parede liga em duas")
+	var area := EdicaoCavernas._area_das_faces(Planta.faces_do_andar(A))
+	var reg := RegiaoRapida.de(area)
+	verdade(reg.dentro(Vector2(5, 0)), "chão do salão")
+	verdade(not reg.dentro(Vector2(0, 0)), "pilar fora")
+	verdade(not reg.dentro(Vector2(12, 0)), "fora do salão")
+	verdade(not reg.longe(Vector2(2.05, 0), 0.2) and reg.longe(Vector2(5, 0), 0.5), "longe da borda")
+	# somar por cima do pilar tira ele
+	_faz(h, EdicaoCavernas.salao(dados, [], EdicaoCavernas.contorno([Vector2(0, 0)], 3.0, 0.0)))
+	A = dados.construcoes[0].andares[0]
+	igual(Planta.faces_do_andar(A).size(), 1, "pilar coberto: uma face")
+	var u := RegiaoRapida.de([PackedVector2Array([Vector2(0, 0), Vector2(4, 0), Vector2(4, 4), Vector2(0, 4)]), PackedVector2Array([Vector2(2, 2), Vector2(6, 2), Vector2(6, 6), Vector2(2, 6)])], true)
+	verdade(u.dentro(Vector2(3, 3)), "união: o pedaço comum fica dentro")
+	igual(u.intervalos(3.0), PackedFloat32Array([0.0, 6.0]), "união: um trecho só na linha")

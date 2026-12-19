@@ -49,23 +49,122 @@ static func contorno(pontos: Array, raio: float, irregular := IRREGULAR, semente
 			P = q
 	if P.size() < 3:
 		return P
-	return _torto(_reamostra(P, PASSO), minf(raio * 0.35, 0.8) * clampf(irregular, 0.0, 1.0), semente)
+	return _sem_colados(_torto(_reamostra(P, PASSO), minf(raio * 0.35, 0.8) * clampf(irregular, 0.0, 1.0), semente), PASSO * 0.2)
 
 
 ## Andar (caminho na receita) da caverna que o contorno toca na cota local "cota" (m); [] se nenhuma.
 static func andar_tocado(dados: Dictionary, P: PackedVector2Array, cota := 0.0) -> Array:
+	var todos := andares_tocados(dados, P, cota)
+	return todos[0] if not todos.is_empty() else []
+
+
+## Todos os andares (um por caverna) que o contorno P (mundo) toca na cota local "cota".
+static func andares_tocados(dados: Dictionary, P: PackedVector2Array, cota := 0.0) -> Array:
+	var saida: Array = []
 	for c in dados.get("construcoes", []):
 		if not e_caverna(c):
 			continue
 		var inv := Construcoes.xf(c).affine_inverse()
 		var Q := inv * P
+		var cq := Vetor2D.caixa(Q)
 		for A in c.get("andares", []):
 			if absf(float(A.get("cota_m", 0.0)) - cota) > 0.01:
 				continue
+			if not _caixa_dos_nos(A).grow(0.5).intersects(cq):
+				continue
 			for F in Planta.faces_do_andar(A):
 				if not Geometry2D.intersect_polygons(F.pontos, Q).is_empty():
-					return ["construcoes", String(c.id), "andares", String(A.id)]
-	return []
+					saida.append(["construcoes", String(c.id), "andares", String(A.id)])
+					break
+	return saida
+
+
+static func _caixa_dos_nos(A: Dictionary) -> Rect2:
+	var r := Rect2()
+	var primeiro := true
+	for n in A.get("nos", []):
+		var v := Vector2(float(n.p[0]), float(n.p[1]))
+		if primeiro:
+			r = Rect2(v, Vector2.ZERO)
+			primeiro = false
+		else:
+			r = r.expand(v)
+	return r
+
+
+## Ops que passam o andar de cada caverna em "outros" para dentro do andar "alvo" (nós, paredes, bocas,
+## salões com o teto; o relevo é copiado na grade do alvo) e apagam a caverna de onde saíram. Só junta
+## caverna de um andar só e sem escadas; as outras ficam como estão. Devolve {ops, dados} (dados = cópia
+## com as ops aplicadas, para o passo seguinte enxergar).
+static func juntar(dados: Dictionary, alvo: Array, outros: Array) -> Dictionary:
+	var d := dados.duplicate()
+	d["construcoes"] = dados.get("construcoes", []).duplicate(true)
+	var ops: Array = []
+	var cons_alvo = Receita.resolver(d, alvo.slice(0, 2))
+	var A = Receita.resolver(d, alvo)
+	if typeof(cons_alvo) != TYPE_DICTIONARY or typeof(A) != TYPE_DICTIONARY:
+		return {"ops": ops, "dados": d}
+	var para_alvo := Construcoes.xf(cons_alvo).affine_inverse()
+	var y_alvo := Construcoes.base(cons_alvo) + float(A.get("cota_m", 0.0))
+	var rel := Relevo.de(A)
+	var mexeu_relevo := false
+	for cam in outros:
+		var c = Receita.resolver(d, cam.slice(0, 2))
+		var B = Receita.resolver(d, cam)
+		if typeof(c) != TYPE_DICTIONARY or typeof(B) != TYPE_DICTIONARY or (c.andares as Array).size() != 1:
+			continue
+		if not (B.get("escadas", []) as Array).is_empty():
+			continue
+		var xf: Transform2D = para_alvo * Construcoes.xf(c)
+		for n in B.get("nos", []):
+			var p: Vector2 = xf * Vector2(float(n.p[0]), float(n.p[1]))
+			var m: Dictionary = n.duplicate(true)
+			m.p = [snappedf(p.x, 0.0001), snappedf(p.y, 0.0001)]
+			_faz(d, ops, Operacoes.cria(alvo + ["nos"], m))
+		for lista in ["trechos", "aberturas"]:
+			for t in B.get(lista, []):
+				_faz(d, ops, Operacoes.cria(alvo + [lista], t.duplicate(true)))
+		for q in B.get("comodos", []):
+			var m: Dictionary = q.duplicate(true)
+			if m.has("ponto"):
+				var p: Vector2 = xf * Vector2(float(m.ponto[0]), float(m.ponto[1]))
+				m.ponto = [snappedf(p.x, 0.0001), snappedf(p.y, 0.0001)]
+			_faz(d, ops, Operacoes.cria(alvo + ["comodos"], m))
+		# relevo: a grade do outro, levada para a do alvo (altura relativa ao chão do alvo)
+		var rb := Relevo.de(B)
+		var dy := Construcoes.base(c) + float(B.get("cota_m", 0.0)) - y_alvo
+		if not rb.vazio() or absf(dy) > 0.005:
+			var caixa := Rect2()
+			var Bnos: Array = B.get("nos", [])
+			for k in Bnos.size():
+				var v: Vector2 = xf * Vector2(float(Bnos[k].p[0]), float(Bnos[k].p[1]))
+				caixa = Rect2(v, Vector2.ZERO) if k == 0 else caixa.expand(v)
+			var faces := Planta.faces_do_andar(B)
+			var volta := xf.affine_inverse()
+			rel.cobrir(caixa.grow(rel.lado))
+			for j in rel.nz:
+				for i in rel.nx:
+					var pl := rel.origem + Vector2(i, j) * rel.lado
+					if not caixa.grow(rel.lado).has_point(pl):
+						continue
+					var pb := volta * pl
+					if faces.any(func(F): return Geometry2D.is_point_in_polygon(pb, F.pontos)):
+						rel.h[j * rel.nx + i] = rb.altura_em(pb) + dy
+			mexeu_relevo = true
+		_faz(d, ops, Operacoes.apaga(d, ["construcoes"], String(c.id)))
+	if mexeu_relevo:
+		var dr := rel.para_receita()
+		var novo: Variant = null
+		if not dr.is_empty():
+			novo = dr
+		var op := Operacoes.muda(d, alvo, {"relevo": novo})
+		_faz(d, ops, op)
+	return {"ops": ops, "dados": d}
+
+
+static func _faz(d: Dictionary, ops: Array, op: Dictionary) -> void:
+	if not op.is_empty() and Operacoes.aplicar(d, op, 1):
+		ops.append(op)
 
 
 ## Salão: soma (ou tira, operacao = "tirar") o contorno P (mundo) no andar da caverna. andar = [] escolhe sozinho
@@ -73,8 +172,15 @@ static func andar_tocado(dados: Dictionary, P: PackedVector2Array, cota := 0.0) 
 static func salao(dados: Dictionary, andar: Array, P: PackedVector2Array, operacao := "somar", cota := 0.0) -> Dictionary:
 	if P.size() < 3:
 		return _vazio()
+	var antes: Array = []
 	if andar.is_empty():
-		andar = andar_tocado(dados, P, cota)
+		var tocados := andares_tocados(dados, P, cota) if operacao == "somar" else [andar_tocado(dados, P, cota)]
+		andar = tocados[0] if not tocados.is_empty() else []
+		if tocados.size() > 1:
+			# o salão liga cavernas separadas: viram uma só (a primeira recebe as outras)
+			var j := juntar(dados, andar, tocados.slice(1))
+			antes = j.ops
+			dados = j.dados
 	var c = Receita.resolver(dados, andar.slice(0, 2)) if not andar.is_empty() else null
 	var Q := P
 	if typeof(c) == TYPE_DICTIONARY:
@@ -86,10 +192,215 @@ static func salao(dados: Dictionary, andar: Array, P: PackedVector2Array, operac
 		# descer, o pincel do chão cava dali
 		var y := snappedf(Terreno.de(dados).altura_em(P[0]), 0.01)
 		opc.construcao["pos"] = [0, y, 0]
-	var r := EdicaoParedes.sala_combinada(dados, andar, {"tipo": "poligono", "pontos": Q}, operacao, opc)
+	var r: Dictionary
+	if andar.is_empty():
+		r = EdicaoParedes.sala_combinada(dados, andar, {"tipo": "poligono", "pontos": Q}, operacao, opc)
+	else:
+		r = _combinar(dados, andar, Q, operacao)
+	if not antes.is_empty():
+		r.ops = antes + r.get("ops", [])
 	if not r.get("ops", []).is_empty():
 		r.nome = "Tirar da caverna" if operacao == "tirar" else "Salão de caverna"
 	return r
+
+
+## Soma (ou tira) o polígono Q (local) da área da caverna com polígonos (Clipper) e refaz as paredes pela
+## diferença: parede que continua igual fica (com o id e a boca), a que sobrou sai, a que falta entra.
+## Mais firme que cortar parede por parede quando o traço é torto e cheio de pontos.
+static func _combinar(dados: Dictionary, andar: Array, Q: PackedVector2Array, operacao: String) -> Dictionary:
+	var w := EdicaoParedes.Trabalho.new(dados, andar)
+	var A := w.do_andar()
+	if A.is_empty():
+		return _vazio()
+	var faces_antes := Planta.faces_do_andar(A)
+	var area := _area_das_faces(faces_antes)
+	if operacao == "tirar" and not area.any(func(P): return not Geometry2D.intersect_polygons(P, Q).is_empty()):
+		return _vazio()
+	var nova := _booleana(area, Q, operacao)
+	# nós e paredes que a área nova pede (chave = posição em cm)
+	var nos := Planta.pontos(A)
+	var id_do_no := {}
+	for id in nos:
+		var k := _chave(nos[id])
+		if not id_do_no.has(k):
+			id_do_no[k] = id
+	var pos_nova := {}
+	var lig_nova := {}
+	for P: PackedVector2Array in nova:
+		var ks: Array = []
+		for p in P:
+			var k := _chave(p)
+			if ks.is_empty() or ks[ks.size() - 1] != k:
+				ks.append(k)
+				if not pos_nova.has(k):
+					pos_nova[k] = Vector2(snappedf(p.x, 0.01), snappedf(p.y, 0.01))
+		while ks.size() > 1 and ks[0] == ks[ks.size() - 1]:
+			ks.pop_back()
+		if ks.size() < 3:
+			continue
+		for i in ks.size():
+			lig_nova[_par(ks[i], ks[(i + 1) % ks.size()])] = [ks[i], ks[(i + 1) % ks.size()]]
+	# paredes de antes: ficam as que a área nova ainda tem
+	var chave_do_no := {}
+	for id in nos:
+		chave_do_no[id] = _chave(nos[id])
+	var ficam := {}
+	var sai: Array = []
+	for t in A.get("trechos", []):
+		var par := _par(chave_do_no.get(String(t.de), "?"), chave_do_no.get(String(t.para), "?"))
+		if lig_nova.has(par) and not ficam.has(par) and id_do_no.get(chave_do_no[String(t.de)]) == String(t.de) and id_do_no.get(chave_do_no[String(t.para)]) == String(t.para):
+			ficam[par] = String(t.id)
+		else:
+			sai.append(t)
+	if sai.is_empty() and ficam.size() == lig_nova.size():
+		return _vazio()
+	var bocas_soltas: Array = []
+	var ids_sai := {}
+	for t in sai:
+		ids_sai[String(t.id)] = t
+	for b in A.get("aberturas", []).duplicate():
+		if ids_sai.has(String(b.get("trecho", ""))):
+			var t: Dictionary = ids_sai[String(b.trecho)]
+			var a: Vector2 = nos[String(t.de)]
+			var c: Vector2 = nos[String(t.para)]
+			var L := maxf(a.distance_to(c), 0.001)
+			bocas_soltas.append([b.duplicate(true), a.lerp(c, clampf(float(b.get("d", 0.0)) / L, 0.0, 1.0))])
+			w.faz(Operacoes.apaga(w.dados, andar + ["aberturas"], String(b.id)))
+	for t in sai:
+		w.faz(Operacoes.apaga(w.dados, andar + ["trechos"], String(t.id)))
+	# nós que faltam e paredes novas (com o jeito de rocha de uma parede de antes, se houver)
+	var opc := ROCHA.duplicate()
+	for t in A.get("trechos", []):
+		for k in EdicaoParedes.CAMPOS_PAREDE:
+			if t.has(k) and k != "curva_m" and k != "altura_m":
+				opc[k] = t[k]
+		break
+	var usados := {}
+	for par in lig_nova:
+		for k in lig_nova[par]:
+			if not id_do_no.has(k):
+				var p: Vector2 = pos_nova[k]
+				var id := w.novo_id("n")
+				w.faz(Operacoes.cria(andar + ["nos"], {"id": id, "p": [p.x, p.y]}))
+				id_do_no[k] = id
+			usados[id_do_no[k]] = true
+	var novas := {}
+	for par in lig_nova:
+		if ficam.has(par):
+			continue
+		var t := {"id": w.novo_id("t"), "de": id_do_no[lig_nova[par][0]], "para": id_do_no[lig_nova[par][1]]}
+		for k in opc:
+			t[k] = opc[k]
+		w.faz(Operacoes.cria(andar + ["trechos"], t))
+		novas[t.id] = t
+	for id in nos:
+		if not usados.has(id):
+			w.faz(Operacoes.apaga(w.dados, andar + ["nos"], id))
+	# bocas cuja parede mudou: vão para a parede nova mais perto, se couberem
+	if not bocas_soltas.is_empty():
+		var B := w.do_andar()
+		var nb := Planta.pontos(B)
+		for par in bocas_soltas:
+			var b: Dictionary = par[0]
+			var centro: Vector2 = par[1]
+			var melhor := ""
+			var dist := 0.4
+			for t in B.get("trechos", []):
+				var dd := Vetor2D.dist_seg(centro, nb[String(t.de)], nb[String(t.para)])
+				if dd < dist and (nb[String(t.de)] as Vector2).distance_to(nb[String(t.para)]) >= float(b.get("largura_m", 1.0)) + 0.2:
+					dist = dd
+					melhor = String(t.id)
+			if melhor == "":
+				continue
+			var tb: Dictionary = EdicaoParedes._trecho(B, melhor)
+			var a: Vector2 = nb[String(tb.de)]
+			var c: Vector2 = nb[String(tb.para)]
+			var L := a.distance_to(c)
+			var meia := float(b.get("largura_m", 1.0)) * 0.5
+			b.trecho = melhor
+			b.d = snappedf(clampf((centro - a).dot((c - a) / L), meia + 0.05, L - meia - 0.05), 0.001)
+			w.faz(Operacoes.cria(andar + ["aberturas"], b))
+	EdicaoParedes._acerta_comodos(w, faces_antes)
+	return w.resultado("Tirar da caverna" if operacao == "tirar" else "Salão de caverna")
+
+
+## A área de dentro da caverna: faces de profundidade par (face dentro de face = pilar, dentro dele de novo
+## = chão), juntas em polígonos (os buracos vêm no sentido do relógio).
+static func _area_das_faces(faces: Array) -> Array:
+	var cheias: Array = []
+	var buracos: Array = []
+	for i in faces.size():
+		var F: Dictionary = faces[i]
+		var p := Planta.ponto_interno(F.pontos)
+		var fundo := 0
+		for j in faces.size():
+			if j != i and float(faces[j].area) > float(F.area) and Geometry2D.is_point_in_polygon(p, faces[j].pontos):
+				fundo += 1
+		(cheias if fundo % 2 == 0 else buracos).append(F.pontos)
+	var area: Array = []
+	for P in cheias:
+		area = _booleana(area, P, "somar")
+	for P in buracos:
+		area = _booleana(area, P, "tirar")
+	return area
+
+
+## area (lista de polígonos, buracos no sentido do relógio) somada com Q ou sem Q.
+static func _booleana(area: Array, Q: PackedVector2Array, operacao: String) -> Array:
+	var fora: Array = []
+	var buracos: Array = []
+	for P: PackedVector2Array in area:
+		(buracos if Geometry2D.is_polygon_clockwise(P) else fora).append(P)
+	var saida: Array = []
+	if operacao == "somar":
+		var acc := Q.duplicate()
+		var acc_buracos: Array = []
+		var resto: Array = []
+		for P in fora:
+			if Geometry2D.intersect_polygons(P, acc).is_empty():
+				resto.append(P)
+				continue
+			var m := Geometry2D.merge_polygons(P, acc)
+			acc = PackedVector2Array()
+			for R: PackedVector2Array in m:
+				if Geometry2D.is_polygon_clockwise(R):
+					acc_buracos.append(R)
+				elif absf(Vetor2D.area(R)) > absf(Vetor2D.area(acc)):
+					acc = R
+		saida.append_array(resto)
+		saida.append(acc)
+		saida.append_array(acc_buracos)
+		for H in buracos:
+			for R in Geometry2D.clip_polygons(H, Q):
+				saida.append(R if Geometry2D.is_polygon_clockwise(R) else _inverte(R))
+	else:
+		# buracos que o corte toca entram no corte (dois buracos nunca se cruzam)
+		var corte := Q.duplicate()
+		for H in buracos:
+			if Geometry2D.intersect_polygons(H, corte).is_empty():
+				saida.append(H)
+				continue
+			for R: PackedVector2Array in Geometry2D.merge_polygons(_inverte(H), corte):
+				if not Geometry2D.is_polygon_clockwise(R) and absf(Vetor2D.area(R)) > absf(Vetor2D.area(corte)):
+					corte = R
+		for P in fora:
+			for R in Geometry2D.clip_polygons(P, corte):
+				saida.append(R)
+	return saida.filter(func(R): return absf(Vetor2D.area(R)) > 0.05)
+
+
+static func _inverte(P: PackedVector2Array) -> PackedVector2Array:
+	var R := P.duplicate()
+	R.reverse()
+	return R
+
+
+static func _chave(p: Vector2) -> String:
+	return "%d,%d" % [roundi(p.x * 100.0), roundi(p.y * 100.0)]
+
+
+static func _par(a: String, b: String) -> String:
+	return a + "|" + b if a < b else b + "|" + a
 
 
 ## Pincel no chão do andar (centro c no mundo). junta: a pincelada inteira vira um passo.
@@ -245,6 +556,18 @@ static func _reamostra(P: PackedVector2Array, passo: float) -> PackedVector2Arra
 	if saida.size() < 3:
 		return P
 	return saida
+
+
+## Tira pontos a menos de "dist" m do anterior (e o último colado no primeiro): parede de milímetros
+## não fecha o contorno.
+static func _sem_colados(P: PackedVector2Array, dist: float) -> PackedVector2Array:
+	var saida := PackedVector2Array()
+	for p in P:
+		if saida.is_empty() or p.distance_to(saida[saida.size() - 1]) >= dist:
+			saida.append(p)
+	while saida.size() > 3 and saida[saida.size() - 1].distance_to(saida[0]) < dist:
+		saida.resize(saida.size() - 1)
+	return saida if saida.size() >= 3 else P
 
 
 ## Empurra cada ponto pela normal com ruído (amplitude em m); depois tira o que se cruzou.
