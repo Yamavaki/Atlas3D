@@ -202,9 +202,21 @@ static func _cores(m: ShaderMaterial, t: Terreno) -> void:
 func montar_fundacoes(dados: Dictionary, pular := {}) -> void:
 	for id in _fundacoes.keys():
 		tirar_fundacao(id)
+	if typeof(dados.get("terreno")) != TYPE_DICTIONARY:
+		return
+	var casas: Array = []
 	for c in dados.get("construcoes", []):
 		if not pular.has(String(c.get("id", ""))):
-			montar_fundacao(dados, c)
+			casas.append(c)
+	# As malhas (só contas no terreno e na casa) saem uma por núcleo; pôr na cena fica aqui.
+	var t: Terreno = terreno if terreno else Terreno.de(dados)
+	var malhas: Array = []
+	malhas.resize(casas.size())
+	var tarefa := WorkerThreadPool.add_group_task(func(i: int) -> void:
+		malhas[i] = Fundacao.arrays(casas[i], t), casas.size(), -1, true, "fundações")
+	WorkerThreadPool.wait_for_group_task_completion(tarefa)
+	for i in casas.size():
+		_por_fundacao(String(casas[i].get("id", "")), Fundacao.de_arrays(malhas[i]))
 
 
 ## Saia de pedra embaixo da casa, onde o chão desce (só com terreno na receita).
@@ -213,7 +225,10 @@ func montar_fundacao(dados: Dictionary, c: Dictionary) -> void:
 	tirar_fundacao(id)
 	if typeof(dados.get("terreno")) != TYPE_DICTIONARY:
 		return
-	var malha := Fundacao.malha(c, terreno if terreno else Terreno.de(dados))
+	_por_fundacao(id, Fundacao.malha(c, terreno if terreno else Terreno.de(dados)))
+
+
+func _por_fundacao(id: String, malha: ArrayMesh) -> void:
 	if malha == null:
 		return
 	if _mat_fundacao == null:

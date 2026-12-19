@@ -37,6 +37,11 @@ var _explorados := {}  ## cota*10 -> explorado de cada andar (Image L8); o do an
 var _andar_nevoa := 0
 var _bl: Bloqueios
 const CAMADAS := 4  ## andar do token + até 3 outros vistos pelos vãos (texturas no shader)
+## Na primeira montagem, desenha uma vez o olho e a névoa fora da tela: o Godot compila os shaders na
+## abertura do mapa, e não ao escolher o primeiro token (era uma travada de ~0,3 s no PC, mais no i3).
+var aquecer_shaders := true
+const _CAMADA_AQUECER := 1 << 19
+
 const ANDAR_TERRENO := -10000.0  ## chave da névoa "explorada" de quem anda no terreno (fora das casas)
 
 
@@ -67,7 +72,10 @@ func _ready() -> void:
 			explorado3d.marcar(pontos))
 	olho.rodada_pronta.connect(_subir_explorado3d)
 	if construtor:
-		construtor.mapa_construido.connect(func(_i): marcar(true))
+		construtor.mapa_construido.connect(func(i: Dictionary) -> void:
+			marcar(true)
+			if bool(i.get("primeira", false)) and aquecer_shaders:
+				_aquecer.call_deferred(i.get("centro", Vector3.ZERO)))
 	if editor:
 		editor.mudou.connect(func(): marcar(true))
 		editor.visao_mudou.connect(func(): marcar(false))
@@ -687,3 +695,31 @@ func _subir(nome: String, img: Image) -> void:
 		t = ImageTexture.create_from_image(img)
 		_tex[nome] = t
 		_mat.set_shader_parameter("tex_" + nome, t)
+
+
+## Pré-aquecer: os 6 lados do olho (profundidade, materiais do mapa sem luz) e um quadro da névoa numa
+## tela de 8 x 8 que ninguém vê. Some no quadro seguinte; a visão de verdade refaz o olho quando precisa.
+func _aquecer(centro: Vector3) -> void:
+	if not is_inside_tree() or olho == null:
+		return
+	olho.olhar(centro + Vector3.UP * 1.6, 12.0)
+	var vp := SubViewport.new()
+	vp.size = Vector2i(8, 8)
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var cam := Camera3D.new()
+	cam.cull_mask = _CAMADA_AQUECER
+	cam.position = centro + Vector3(0, 20, 0)
+	cam.rotation_degrees = Vector3(-90, 0, 0)
+	vp.add_child(cam)
+	var q := MeshInstance3D.new()
+	q.mesh = _quadro.mesh
+	q.material_override = _mat
+	q.extra_cull_margin = 16384.0
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	q.layers = _CAMADA_AQUECER
+	vp.add_child(q)
+	add_child(vp)
+	cam.current = true
+	await get_tree().process_frame
+	await get_tree().process_frame
+	vp.queue_free()

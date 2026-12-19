@@ -119,15 +119,20 @@ func montar(receita_v2: Dictionary) -> void:
 	_sombras.tochas = _tochas
 	_sombras.rever()
 
+	var tf := Time.get_ticks_usec()
+	var fases := {}
 	_aplicar_qualidade()
 	_mats = _criar_materiais(dados.get("materiais", {}))
+	tf = _fase(fases, "materiais", tf)
 	recorte.limpar()
 	_cortes_sujos = true
 	_escondidas = Grupos.escondidas(dados)
 	for c in dados.get("construcoes", []):
 		if not _escondidas.has(String(c.get("id", ""))):
 			_montar_construcao(c)
+	tf = _fase(fases, "casas", tf)
 	var n_pecas := _refazer_lotes()
+	tf = _fase(fases, "lotes", tf)
 	var caixa := caixa_construcoes()
 	_terreno_m = MontagemTerreno.new(_raiz, _mats, int(ajustes().get("passo_terreno", 1)))
 	_terreno_m.lotes = lotes
@@ -135,6 +140,7 @@ func montar(receita_v2: Dictionary) -> void:
 	_terreno_m.montar(dados, caixa)
 	_terreno_m.montar_fundacoes(dados, _escondidas)
 	lotes.refazer()  # as fundações entram nos lotes
+	tf = _fase(fases, "terreno", tf)
 	var n_obj := 0
 	_modulares = Modulares.resolver(dados, grade)
 	for o in dados.get("objetos", []):
@@ -143,11 +149,13 @@ func montar(receita_v2: Dictionary) -> void:
 	for l in dados.get("luzes", []):
 		if not _escondidas.has(String(l.get("id", ""))):
 			_criar_luz(l)
+	tf = _fase(fases, "objetos_luzes", tf)
 	espalhados = LotesEspalhados.new()
 	espalhados.alcance_m = float(ajustes().get("espalhados_m", 35.0))
 	espalhados.modelo_baixo = bool(ajustes().modelo_baixo)
 	_raiz.add_child(espalhados)
 	espalhados.montar(dados, terreno())
+	tf = _fase(fases, "espalhados", tf)
 	if formas_m:
 		formas_m.soltar()
 	formas_m = MontagemFormas.new(_raiz, _mats, assar_formas, bool(ajustes().modelo_baixo))
@@ -160,14 +168,23 @@ func montar(receita_v2: Dictionary) -> void:
 	decals.montar(dados, _escondidas)
 	decals.montar_detalhes(dados)
 	tokens.criar(_raiz)
+	_fase(fases, "formas_decals_tokens", tf)
 	mapa_construido.emit({
 		"nivel": nivel,
 		"pedacos": n_pecas,
 		"objetos": n_obj,
 		"centro": caixa.get_center(),
 		"primeira": not _ja_montou,
+		"fases_ms": fases,
 	})
 	_ja_montou = true
+
+
+## Guarda quanto a fase levou (ms) e devolve a hora de agora (para a próxima fase).
+static func _fase(fases: Dictionary, nome: String, desde: int) -> int:
+	var agora := Time.get_ticks_usec()
+	fases[nome] = snappedf((agora - desde) / 1000.0, 0.1)
+	return agora
 
 
 var _escondidas := {}  ## peças de grupos desligados (Grupos.escondidas): não se desenham

@@ -10,9 +10,23 @@ const MINIMO := 0.05  ## m: abaixo disto de vão, não faz fundação
 
 
 static func malha(c: Dictionary, t: Terreno) -> ArrayMesh:
+	return de_arrays(arrays(c, t))
+
+
+## A malha a partir de arrays() (na linha principal); null se vazio.
+static func de_arrays(a: Array) -> ArrayMesh:
+	if a.is_empty():
+		return null
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return m
+
+
+## Só as contas (sem recurso de render): pode rodar em qualquer thread. [] = sem fundação.
+static func arrays(c: Dictionary, t: Terreno) -> Array:
 	var A := Construcoes.andar_de_baixo(c)
 	if A.is_empty() or t == null:
-		return null
+		return []
 	var topo := Construcoes.cota_mundo(c, A)
 	var meia := 0.1
 	for tf in EdicaoAndares.trechos_de_fora(A):
@@ -51,9 +65,9 @@ static func malha(c: Dictionary, t: Terreno) -> ArrayMesh:
 				tem = true
 			u += L
 	if not tem:
-		return null
+		return []
 	st.generate_tangents()
-	return st.commit()
+	return st.commit_to_arrays()
 
 
 ## Pedra em fiadas, feita no shader (fundacao.gdshader): não precisa de textura de arquivo.

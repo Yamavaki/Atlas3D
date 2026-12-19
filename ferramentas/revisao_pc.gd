@@ -34,6 +34,7 @@ func _ready() -> void:
 	cm = cena.get_node("Construtor")
 	cm.nivel = nivel
 	cam = cena.get_node("Camera")
+	cm.mapa_construido.connect(func(i: Dictionary) -> void: _diz("fases da montagem (ms): %s" % str(i.get("fases_ms", {}))), CONNECT_ONE_SHOT)
 	var t0 := Time.get_ticks_usec()
 	add_child(cena)
 	await get_tree().process_frame
@@ -46,7 +47,7 @@ func _ready() -> void:
 		tempos.append(_ms(t))
 		if tempos.size() > 600:
 			break
-	_diz("assentar (formas assadas): %d quadros, %.0f ms; %s" % [tempos.size(), _ms(t1), _stats(tempos)])
+	_diz("assentar (formas assadas): %d quadros, %.0f ms; %s; primeiros %s" % [tempos.size(), _ms(t1), _stats(tempos), str(tempos.slice(0, 4).map(func(x): return roundi(x)))])
 	# vistas fixas no modo Parede
 	ed.trocar_modo("parede")
 	await _vista("cidade_inteira", Vector3(100, 0, 100), 20.0, 55.0, 200.0)
@@ -114,7 +115,9 @@ func _jogar() -> void:
 	t = Time.get_ticks_usec()
 	fj.escolhido = id
 	ed.ver_como_token(id)
-	_diz("escolher token: %.1f ms; depois: %s" % [_ms(t), _stats(await _quadros(30))])
+	var custo := _ms(t)
+	var depois := await _quadros(30)
+	_diz("escolher token: %.1f ms; depois: %s; primeiros %s" % [custo, _stats(depois), str(depois.slice(0, 4).map(func(x): return roundi(x)))])
 	var tk: Dictionary = ed.estado.tokens[id]
 	var bl := ed.bloqueios()
 	var pior_previa := 0.0

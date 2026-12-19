@@ -37,6 +37,7 @@ static func giro(cm: Dictionary) -> float:
 ## Só refaz o Texture2DArray se o conjunto de texturas mudou (mudar tamanho ou giro é só uniform).
 ## n = quantas camadas o shader tem (o terreno 7; a pintura das formas 4, no material_mesa).
 static func aplicar(m: ShaderMaterial, camadas: Array, lado: int, n := Terreno.MAX_CAMADAS) -> void:
+	_preparar_juntas(camadas, lado, n)
 	var fatias: Array = []  ## bases, na ordem das fatias
 	var indice := PackedInt32Array()
 	var escala := PackedFloat32Array()
@@ -78,33 +79,66 @@ static func _imagem(base: String, lado: int) -> Array:
 	var chave := "%s|%d" % [base, lado]
 	if _imagens.has(chave):
 		return _imagens[chave]
-	var img: Image = null
+	var saida := _tratar(_ler(base, lado), lado)
+	_imagens[chave] = saida
+	return saida
+
+
+## Prepara de uma vez as texturas das camadas que ainda não estão guardadas, uma por núcleo
+## (ler o arquivo fica na linha principal; converter, redimensionar e mipmaps vão para o pool).
+static func _preparar_juntas(camadas: Array, lado: int, n: int) -> void:
+	var bases: Array[String] = []
+	var brutas: Array = []
+	for k in mini(n, camadas.size()):
+		var cm: Dictionary = camadas[k]
+		var base := base_da_camada(cm) if not cm.is_empty() else ""
+		if base == "" or base in bases or _imagens.has("%s|%d" % [base, lado]):
+			continue
+		bases.append(base)
+		brutas.append(_ler(base, lado))
+	if bases.size() < 2:
+		return  # uma só: _imagem resolve na hora
+	var prontas: Array = []
+	prontas.resize(bases.size())
+	var tarefa := WorkerThreadPool.add_group_task(func(i: int) -> void:
+		prontas[i] = _tratar(brutas[i], lado), bases.size(), -1, true, "texturas do terreno")
+	WorkerThreadPool.wait_for_group_task_completion(tarefa)
+	for i in bases.size():
+		_imagens["%s|%d" % [bases[i], lado]] = prontas[i]
+
+
+## Imagem crua do arquivo (cópia, pode ir para outra thread) ou null.
+static func _ler(base: String, lado: int) -> Image:
 	var nomes: Array = [base + "_cor512", base + "_cor"] if lado <= 512 else [base + "_cor", base + "_cor512"]
 	for n in nomes:
 		for ext in [".png", ".jpg"]:
-			if img == null and ResourceLoader.exists(n + ext):
+			if ResourceLoader.exists(n + ext):
 				var tex: Texture2D = load(n + ext)
-				img = tex.get_image() if tex else null
-	var saida: Array = []
-	if img != null:
-		img = img.duplicate()
-		if img.is_compressed():
-			img.decompress()
-		img.clear_mipmaps()
-		img.convert(Image.FORMAT_RGBA8)
-		if img.get_width() != lado or img.get_height() != lado:
-			img.resize(lado, lado, Image.INTERPOLATE_BILINEAR)
-		img.generate_mipmaps()
-		var media := img.duplicate() as Image
-		media.resize(16, 16, Image.INTERPOLATE_TRILINEAR)  # usa os mipmaps: média de verdade
-		var soma := 0.0
-		for y in 16:
-			for x in 16:
-				var c := media.get_pixel(x, y).srgb_to_linear()
-				soma += (c.r + c.g + c.b) / 3.0
-		saida = [img, maxf(0.05, soma / 256.0)]
-	_imagens[chave] = saida
-	return saida
+				var img: Image = tex.get_image() if tex else null
+				if img != null:
+					return img.duplicate() as Image
+	return null
+
+
+## Converte para RGBA8 lado×lado com mipmaps e mede a luz média. Só mexe na imagem recebida.
+static func _tratar(img: Image, lado: int) -> Array:
+	if img == null:
+		return []
+	if img.is_compressed():
+		img.decompress()
+	img.clear_mipmaps()
+	img.convert(Image.FORMAT_RGBA8)
+	if img.get_width() != lado or img.get_height() != lado:
+		img.resize(lado, lado, Image.INTERPOLATE_BILINEAR)
+	img.generate_mipmaps()
+	var media := img.duplicate() as Image
+	media.resize(16, 16, Image.INTERPOLATE_TRILINEAR)  # usa os mipmaps: média de verdade
+	var soma := 0.0
+	for y in 16:
+		for x in 16:
+			var c := media.get_pixel(x, y).srgb_to_linear()
+			soma += (c.r + c.g + c.b) / 3.0
+	return [img, maxf(0.05, soma / 256.0)]
 
 
 ## Esquece as imagens guardadas (textura nova na pasta).
