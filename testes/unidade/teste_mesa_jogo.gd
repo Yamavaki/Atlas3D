@@ -89,7 +89,7 @@ func teste_porta_janela_e_token_pelo_mouse() -> void:
 	var tk := fj.escolhido
 	verdade(tk != "", "o token novo fica escolhido")
 	igual(ed.estado.casa_do_token(tk), Vector2i(1, 1))
-	verdade(co._tokens.has(tk), "o token aparece na cena")
+	verdade(co.token_no(tk) != null, "o token aparece na cena")
 
 	# porta fechada: não passa para a outra sala
 	m.clicar(Vector3(4.5, 0, 1.5))

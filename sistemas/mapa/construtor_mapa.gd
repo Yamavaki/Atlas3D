@@ -26,7 +26,8 @@ var _mats: Dictionary = {}
 var _mat_padrao: ShaderMaterial
 var _construcoes: Dictionary = {}  # id -> Node3D
 var _folhas: Dictionary = {}  # id da abertura -> Node3D (com um pivô por folha)
-var _tokens: Dictionary = {}  # id do token -> TokenEmPe
+## Os tokens em pé no mapa (nós, andar pelo caminho, esconder acima do corte).
+var tokens := TokensMapa.new(self)
 var _tochas: Array = []
 var _sombras := SombrasTochas.new()  ## quais tochas fazem sombra (as mais perto da câmera)
 var _luz_pintada := false
@@ -93,7 +94,7 @@ func construir() -> void:
 ## Monta a partir de uma receita já carregada (o editor e os testes usam esta).
 func montar(receita_v2: Dictionary) -> void:
 	dados = receita_v2
-	_casa_do_token.clear()
+	tokens.esquecer_casas()
 	grade = Grade.de_receita(dados)
 	if is_instance_valid(_raiz):
 		remove_child(_raiz)
@@ -114,7 +115,6 @@ func montar(receita_v2: Dictionary) -> void:
 	_luzes.clear()
 	_versao_partes += 1
 	_folhas.clear()
-	_tokens.clear()
 	_tochas.clear()
 	_sombras.tochas = _tochas
 	_sombras.rever()
@@ -159,7 +159,7 @@ func montar(receita_v2: Dictionary) -> void:
 	_raiz.add_child(decals)
 	decals.montar(dados, _escondidas)
 	decals.montar_detalhes(dados)
-	_criar_tokens()
+	tokens.criar(_raiz)
 	mapa_construido.emit({
 		"nivel": nivel,
 		"pedacos": n_pecas,
@@ -191,7 +191,7 @@ func _ids_das_formas() -> Array:
 ## Refaz só o que um lote do Histórico mexeu. Construções: só as tocadas; o resto: tudo.
 func atualizar(lote: Dictionary, _sentido := 1) -> void:
 	var al := Historico.alcance(lote)
-	_casa_do_token.clear()
+	tokens.esquecer_casas()
 	if al.tudo or al.secoes.any(func(x): return not x in ["construcoes", "tokens_iniciais", "terreno", "grupos", "objetos", "materiais", "luzes", "espalhados", "formas", "decals", "detalhes"]):
 		montar(dados)
 		return
@@ -204,7 +204,7 @@ func atualizar(lote: Dictionary, _sentido := 1) -> void:
 	if "espalhados" in al.secoes:
 		espalhados.atualizar(dados, terreno(), al.ids)
 	if "tokens_iniciais" in al.secoes:
-		_criar_tokens()
+		tokens.criar(_raiz)
 	if "formas" in al.secoes or "grupos" in al.secoes:
 		formas_m.atualizar(dados, _ids_das_formas() if "grupos" in al.secoes else al.ids, Grupos.escondidas(dados))
 		decals.formas_mudaram(dados, _ids_das_formas() if "grupos" in al.secoes else al.ids, Grupos.escondidas(dados))
@@ -336,8 +336,7 @@ var _camadas_sujas := true
 func _reaplicar_cortes() -> void:
 	for id in _construcoes:
 		_aplicar_corte(_construcoes[id])
-	for id in _tokens:
-		_corte_token(id)
+	tokens.reaplicar_cortes()
 
 
 ## Altura do corte de uma construção (a dela, senão o corte geral).
@@ -450,6 +449,8 @@ func _aplicar_qualidade() -> void:
 	var vp := get_viewport()
 	if vp:
 		vp.msaa_3d = q.msaa
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+		vp.scaling_3d_scale = float(q.get("escala_3d", 1.0))
 	# sol e lua da cena. SSAO funciona no Compatibility do Godot 4.8 (não no Mobile).
 	if get_parent():
 		for luz in get_parent().find_children("*", "DirectionalLight3D", true, false):
@@ -476,7 +477,7 @@ const MATERIAIS_PADRAO := {
 	"telhado": {"textura": "res://assets/terceiros/texturas/telhado_telhas", "metros_por_repeticao": 2.0, "tinta": "#e6d8cc"},
 	"vidro": {"vidro": true, "tinta": "#9fc3d1"},
 	"madeira": {"tinta": "#6b452a"},  # caixilho do lanternim, borda do furo no telhado
-	"pedra": {"textura": "res://assets/proprios/texturas/pedras", "metros_por_repeticao": 2.0, "tinta": "#c9c2b6"},  # formas
+	"pedra": {"textura": "res://assets/proprios/texturas/pedras", "metros_por_repeticao": 2.0, "tinta": "#a39b8f"},  # formas (sob o sol, mais claro ficava branco)
 }
 
 
@@ -801,13 +802,25 @@ func pintar_luzes(sim: bool) -> void:
 			t.pintada = sim
 
 
+# ---------- tokens (TokensMapa) ----------
 func ids_tokens() -> Array:
-	return _tokens.keys()
+	return tokens.ids()
 
 
 func token_no(id: String) -> Node3D:
-	var no: Node3D = _tokens.get(id)
-	return no if is_instance_valid(no) else null
+	return tokens.no(id)
+
+
+func token_no_corte(id: String) -> bool:
+	return tokens.no_corte(id)
+
+
+func cota_token(id: String) -> float:
+	return tokens.cota(id)
+
+
+func token_na_tela(cam: Camera3D, tela: Vector2, raio := 28.0) -> String:
+	return tokens.na_tela(cam, tela, raio)
 
 
 # ---------- estado da partida ----------
@@ -815,7 +828,7 @@ func _ao_mudar_estado(o_que: String, id: String) -> void:
 	if o_que == "porta":
 		_por_folha(id, true)
 	elif o_que == "token":
-		_andar_token(id)
+		tokens.andar(id)
 
 
 ## Gira as folhas da porta conforme o estado (com animação ou na hora). Porta dupla: as duas folhas.
@@ -865,28 +878,6 @@ func folha_no_raio(id: String, o: Vector3, d: Vector3, folga := 0.08) -> float:
 	return melhor
 
 
-## Leva o token à casa do estado, passando pelas casas do caminho.
-func _andar_token(id: String) -> void:
-	var tk: TokenEmPe = _tokens.get(id)
-	if not is_instance_valid(tk) or estado == null or not estado.tokens.has(id):
-		return
-	var e: Dictionary = estado.tokens[id]
-	var tam := int(e.tamanho)
-	var cam: Array = e.get("caminho", [])
-	var cotas: Array = e.get("cotas", [])
-	_corte_token(id)
-	if cam.is_empty() or not is_inside_tree():
-		tk.position = _pos_token(e.casa, tam, float(e.cota))
-		return
-	var tw := _trocar_tween(tk)
-	for i in range(1, cam.size()):
-		var y := float(cotas[i]) if i < cotas.size() else float(e.cota)
-		var y_antes := float(cotas[i - 1]) if i - 1 < cotas.size() else y
-		# escada: o pulo do pé ao topo leva o tempo das casas que ela atravessa
-		var tempo := TEMPO_CASA * (Caminho._pulo(cam[i - 1], cam[i]) if absf(y - y_antes) > 0.01 else 1)
-		tw.tween_property(tk, "position", _pos_token(cam[i], tam, y), tempo)
-
-
 ## Tween preso ao próprio nó (morre junto se o nó for refeito); o anterior é parado.
 static func _trocar_tween(no: Node) -> Tween:
 	if no.has_meta("tween"):
@@ -896,119 +887,3 @@ static func _trocar_tween(no: Node) -> Tween:
 	var tw := no.create_tween()
 	no.set_meta("tween", tw)
 	return tw
-
-
-func _pos_token(casa: Vector2i, tamanho: int, cota := 0.0) -> Vector3:
-	var c := grade.centro(casa, tamanho)
-	return Vector3(c.x, cota, c.y)
-
-
-## Token num andar acima do corte da casa em que ele está fica escondido (junto com o andar).
-func _corte_token(id: String) -> void:
-	var tk: Node3D = _tokens.get(id)
-	if is_instance_valid(tk) and estado and estado.tokens.has(id):
-		tk.visible = token_no_corte(id)
-
-
-## O token está abaixo do corte (da casa onde ele está; fora de casa, do corte geral)?
-var _casa_do_token := {}  ## id -> [lugar, construção]: procurar entre 140 casas custava ~1,4 ms por token
-
-
-## A construção sob o token (guardada enquanto ele não sai da casa da grade e a receita não muda).
-func _construcao_do_token(id: String, e: Dictionary) -> String:
-	var lugar := Vector3i(e.casa.x, e.casa.y, int(e.tamanho))
-	var c: Array = _casa_do_token.get(id, [])
-	if c.is_empty() or c[0] != lugar:
-		c = [lugar, EdicaoAndares.construcao_em(dados, grade.centro(e.casa, int(e.tamanho)))]
-		_casa_do_token[id] = c
-	return c[1]
-
-
-func token_no_corte(id: String) -> bool:
-	if estado == null or not estado.tokens.has(id):
-		return true
-	var e: Dictionary = estado.tokens[id]
-	var casa := _construcao_do_token(id, e)
-	var corte := corte_de(casa) if casa != "" else corte_m
-	var cota := float(e.cota)
-	if cota <= corte + FOLGA_CORTE:
-		return true
-	# num degrau da escada (entre dois andares): aparece para quem olha o andar de baixo da escada (e o
-	# de cima). Em cima do telhado (acima do último andar) ou num andar cortado: escondido.
-	if casa == "":
-		return typeof(dados.get("terreno")) == TYPE_DICTIONARY  # no relevo, fora de casa: sempre aparece
-	for c in dados.get("construcoes", []):
-		if String(c.get("id", "")) == casa:
-			var y := Construcoes.base(c)
-			var abaixo := -INF  # o andar logo abaixo do token
-			var acima := INF    # o andar logo acima
-			for a in c.get("andares", []):
-				var ya := y + float(a.get("cota_m", 0))
-				if absf(ya - cota) < 0.05:
-					return false
-				if ya < cota:
-					abaixo = maxf(abaixo, ya)
-				else:
-					acima = minf(acima, ya)
-			return acima < INF and abaixo <= corte + FOLGA_CORTE
-	return false
-
-
-## A cota (m) do token no estado, ou 0.
-func cota_token(id: String) -> float:
-	return float(estado.tokens[id].cota) if estado and estado.tokens.has(id) else 0.0
-
-
-# ---------- tokens ----------
-## O token visível mais perto do mouse na tela (o boneco inteiro, da base à cabeça), até raio px; "" se nenhum.
-## Acha também token fora do andar que se vê (por exemplo, sobrou num andar apagado).
-func token_na_tela(cam: Camera3D, tela: Vector2, raio := 28.0) -> String:
-	var melhor := ""
-	var dist := raio
-	for id in _tokens:
-		var tk: Node3D = _tokens[id]
-		if not is_instance_valid(tk) or not tk.is_visible_in_tree():
-			continue
-		var base := tk.global_position
-		var cabeca := base + Vector3.UP * float(tk.get("altura_m"))
-		if cam.is_position_behind(base) or cam.is_position_behind(cabeca):
-			continue
-		var a := cam.unproject_position(base)
-		var b := cam.unproject_position(cabeca)
-		var q := Geometry2D.get_closest_point_to_segment(tela, a, b)
-		if q.distance_to(tela) < dist:
-			dist = q.distance_to(tela)
-			melhor = String(id)
-	return melhor
-
-
-func _criar_tokens() -> void:
-	for id in _tokens:
-		var velho: Node = _tokens[id]
-		if is_instance_valid(velho):
-			velho.get_parent().remove_child(velho)
-			velho.queue_free()
-	_tokens.clear()
-	for t in dados.get("tokens_iniciais", []):
-		_criar_token(t)
-
-
-func _criar_token(t: Dictionary) -> void:
-	var tk := TokenEmPe.new()
-	tk.name = String(t.get("nome", "Token"))
-	var img := String(t.get("imagem", ""))
-	tk.imagem = load(img) if img != "" and ResourceLoader.exists(img) else null
-	tk.altura_m = float(t.get("altura_m", 1.8))
-	var tamanho := int(t.get("tamanho", 1))
-	tk.raio_base_m = grade.lado_m * tamanho * 0.4
-	var casa: Array = t.get("casa", [0, 0])
-	var id := String(t.get("id", tk.name))
-	var onde := Vector2i(int(casa[0]), int(casa[1]))
-	var cota := float(t.get("cota_m", 0))
-	if estado and estado.tokens.has(id):
-		onde = estado.tokens[id].casa
-		cota = float(estado.tokens[id].cota)
-	tk.position = _pos_token(onde, tamanho, cota)
-	_raiz.add_child(tk)
-	_tokens[id] = tk
-	_corte_token(id)

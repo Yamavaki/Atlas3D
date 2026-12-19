@@ -16,6 +16,7 @@ const NIVEIS := {
 	"baixo": {
 		"aparelho": "notebook i3-7020U + Intel HD 620, 4 GB (30 quadros por segundo estáveis)",
 		"msaa": Viewport.MSAA_DISABLED,
+		"escala_3d": 0.75,  # a cena 3D é desenhada a 75% da tela e esticada (a HD 620 pesa nos pixels); a interface não
 		"ssao": false,
 		"sombra_sol": false,
 		"divisoes_sol": 2,
