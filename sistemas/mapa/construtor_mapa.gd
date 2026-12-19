@@ -269,6 +269,11 @@ var _terreno_m: MontagemTerreno  ## pedaços do terreno, água e fundações
 
 
 ## Material do terreno (a grade do editor desenha nele), ou null sem terreno.
+## Materiais do mapa (nome -> material), como estão agora.
+func materiais_mapa() -> Dictionary:
+	return _mats
+
+
 func material_terreno() -> ShaderMaterial:
 	return _terreno_m.material if _terreno_m else null
 

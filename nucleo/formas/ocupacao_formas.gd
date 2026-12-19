@@ -21,6 +21,27 @@ const MODOS := ["auto", "barra", "sobe", "nada"]
 static var _cache := {}
 static var _trava := Mutex.new()
 
+enum { SOMAR, SUBTRAIR, CRUZAR }
+enum { CAIXA, CILINDRO, ESFERA, EXTRUSAO, TORNO, VARREDURA, GRUPO }
+const TIPOS := {"caixa": CAIXA, "cilindro": CILINDRO, "cone": CILINDRO, "prisma": CILINDRO, "esfera": ESFERA,
+	"extrusao": EXTRUSAO, "torno": TORNO, "varredura": VARREDURA, "grupo": GRUPO}
+# Peça compilada = [PackedFloat64Array números, polígonos, buracos, caminho, peças do grupo]. Números em
+# array empacotado (não Dictionary nem objeto): ler campo por nome trava entre threads (medido: 4 threads
+# ficavam 5x mais lentas que uma) e índice em array empacotado não.
+const _TIPO := 0
+const _OP := 1
+const _I := 2
+const _INV := 3  ## 12: linhas da base (3 x 3) e origem
+const _CX := 15  ## 6: caixa (posição, tamanho)
+const _COL := 21  ## 4: coluna (x, z, largura, fundo)
+const _MEIA := 25  ## 3
+const _R0 := 28
+const _R1 := 29
+const _H := 30
+const _R := 31
+const _D := 32
+const _N := 33
+
 
 static func modo(f: Dictionary) -> String:
 	var m := String(f.get("barra", "auto"))
@@ -29,13 +50,33 @@ static func modo(f: Dictionary) -> String:
 
 ## {bordas: [{a, b: Vector2, y0, y1}], topos: [{centro: Vector2, meia: Vector2, y}], base} no quadro da forma
 ## (u = x girado, v = z girado; alturas a partir do pos.y da forma). Vazio se a forma não barra.
+## Calcula de uma vez, em todos os núcleos (WorkerThreadPool), as formas que ainda não estão no cache
+## (abrir um mapa com muitas formas). Espera terminar; depois da_forma só lê o cache.
+static func preparar(formas: Array) -> void:
+	var faltam: Array = []
+	_trava.lock()
+	for f in formas:
+		if typeof(f) == TYPE_DICTIONARY and modo(f) != "nada" and not _cache.has(_chave(f)):
+			faltam.append(f)
+	_trava.unlock()
+	if faltam.size() < 2:
+		return
+	var tarefa := WorkerThreadPool.add_group_task(func(i: int): da_forma(faltam[i]), faltam.size(), -1, true, "Ocupação das formas")
+	WorkerThreadPool.wait_for_group_task_completion(tarefa)
+
+
+static func _chave(f: Dictionary) -> String:
+	var g := Formas._v3(f.get("giro"), Vector3.ZERO)
+	return "%s|%s|%s|%s|%s" % [Formas.hash_forma(f), g.x, g.z, Formas._v3_ou_num(f.get("escala")), modo(f)]
+
+
 static func da_forma(f: Dictionary) -> Dictionary:
 	var m := modo(f)
 	if m == "nada":
 		return {}
 	var g := Formas._v3(f.get("giro"), Vector3.ZERO)
 	var esc := Formas._v3_ou_num(f.get("escala"))
-	var chave := "%s|%s|%s|%s|%s" % [Formas.hash_forma(f), g.x, g.z, esc, m]
+	var chave := _chave(f)
 	_trava.lock()
 	var pronto: Variant = _cache.get(chave)
 	_trava.unlock()
@@ -44,7 +85,7 @@ static func da_forma(f: Dictionary) -> Dictionary:
 	var base := Basis.from_euler(Vector3(g.x, 0.0, g.z) * (PI / 180.0)).scaled_local(esc)
 	var r := calcular(f.get("pecas", []), Transform3D(base, Vector3.ZERO), m)
 	_trava.lock()
-	if _cache.size() > 256:
+	if _cache.size() > 2048:
 		_cache.clear()
 	_cache[chave] = r
 	_trava.unlock()
@@ -54,9 +95,15 @@ static func da_forma(f: Dictionary) -> Dictionary:
 ## A conta (sem cache): peças, transformação delas para o quadro e o modo.
 static func calcular(pecas: Array, xf: Transform3D, m: String) -> Dictionary:
 	var plano := _compilar(pecas)
-	for c: Dictionary in plano:
-		var q: AABB = xf * (c.caixa as AABB)
-		c["coluna"] = Rect2(q.position.x, q.position.z, q.size.x, q.size.z)
+	for pc: Array in plano:
+		var n: PackedFloat64Array = pc[0]
+		var a := Vector3(n[_CX], n[_CX + 1], n[_CX + 2])
+		var q: AABB = xf * AABB(a, Vector3(n[_CX + 3], n[_CX + 4], n[_CX + 5]) - a)
+		n[_COL] = q.position.x
+		n[_COL + 1] = q.position.z
+		n[_COL + 2] = q.end.x
+		n[_COL + 3] = q.end.z
+		pc[0] = n
 	var cx_local := Formas.caixa(pecas)
 	if plano.is_empty() or cx_local.size == Vector3.ZERO:
 		return {}
@@ -120,33 +167,56 @@ static func _classificar(faixas: Array, b: float, m: String) -> Variant:
 static func _compilar(pecas: Array) -> Array:
 	var saida: Array = []
 	for p: Dictionary in Formas.visiveis(pecas):
-		var c := {"i": saida.size(), "inv": Formas.xf_da_peca(p).affine_inverse(), "tipo": String(p.get("tipo", "caixa")), "op": Formas.op(p),
-			"caixa": Formas.caixa_da_peca(p).grow(0.01)}
-		match c.tipo:
+		var nome := String(p.get("tipo", "caixa"))
+		var n := PackedFloat64Array()
+		n.resize(_N)
+		n[_TIPO] = int(TIPOS.get(nome, CAIXA))
+		n[_OP] = int({"subtrair": SUBTRAIR, "cruzar": CRUZAR}.get(Formas.op(p), SOMAR))
+		n[_I] = saida.size()
+		var inv := Formas.xf_da_peca(p).affine_inverse()
+		for k in 3:
+			n[_INV + k * 3] = inv.basis.x[k]
+			n[_INV + k * 3 + 1] = inv.basis.y[k]
+			n[_INV + k * 3 + 2] = inv.basis.z[k]
+			n[_INV + 9 + k] = inv.origin[k]
+		var cx := Formas.caixa_da_peca(p).grow(0.01)
+		for k in 3:
+			n[_CX + k] = cx.position[k]
+			n[_CX + 3 + k] = cx.end[k]  # guarda o fim (a caixa do calcular converte de volta)
+		var polis: Array[PackedVector2Array] = []
+		var buracos := PackedByteArray()
+		var caminho := PackedVector2Array()
+		var dentro: Array = []
+		match nome:
 			"caixa":
-				c["meia"] = Formas._v3(Formas.param(p, "tam"), Vector3.ONE) * 0.5
+				var m := Formas._v3(Formas.param(p, "tam"), Vector3.ONE) * 0.5
+				n[_MEIA] = m.x
+				n[_MEIA + 1] = m.y
+				n[_MEIA + 2] = m.z
 			"cilindro", "cone", "prisma":
 				var r := float(Formas.param(p, "raio"))
-				var topo := float(Formas.param(p, "raio_topo")) if c.tipo == "cilindro" else r
-				if c.tipo == "cone":
+				var topo := float(Formas.param(p, "raio_topo")) if nome == "cilindro" else r
+				if nome == "cone":
 					topo = 0.0
-				elif c.tipo == "prisma":
+				elif nome == "prisma":
 					r *= cos(PI / clampi(int(Formas.param(p, "lados")), 3, 64))
 					topo = r
-				c["r0"] = r
-				c["r1"] = topo if topo >= 0.0 else r
-				c["h"] = float(Formas.param(p, "altura"))
+				n[_R0] = r
+				n[_R1] = topo if topo >= 0.0 else r
+				n[_H] = float(Formas.param(p, "altura"))
 			"esfera":
-				c["r"] = float(Formas.param(p, "raio"))
+				n[_R] = float(Formas.param(p, "raio"))
 			"extrusao", "torno", "varredura":
-				c["polis"] = Perfil2D.poligonos(Formas.param(p, "perfil"))
-				if c.tipo == "extrusao":
-					c["d"] = float(Formas.param(p, "profundidade"))
-				if c.tipo == "varredura":
-					c["caminho"] = Perfil2D.pontos(Formas.param(p, "caminho"))
+				for pl: Dictionary in Perfil2D.poligonos(Formas.param(p, "perfil")):
+					polis.append(pl.pontos)
+					buracos.append(1 if bool(pl.buraco) else 0)
+				if nome == "extrusao":
+					n[_D] = float(Formas.param(p, "profundidade"))
+				if nome == "varredura":
+					caminho = Perfil2D.pontos(Formas.param(p, "caminho"))
 			"grupo":
-				c["dentro"] = _compilar(p.get("pecas", []))
-		saida.append(c)
+				dentro = _compilar(p.get("pecas", []))
+		saida.append([n, polis, buracos, caminho, dentro])
 	return saida
 
 
@@ -155,69 +225,78 @@ static func _na_coluna(plano: Array, uv: Vector2) -> Array:
 	var saida: Array = []
 	var algum := false
 	for i in plano.size():
-		var c: Dictionary = plano[i]
-		if (c.coluna as Rect2).has_point(uv):
-			saida.append(c)
-			if i == 0 or c.op == "somar":
+		var pc: Array = plano[i]
+		var n: PackedFloat64Array = pc[0]
+		var op := int(n[_OP])
+		if uv.x >= n[_COL] and uv.x <= n[_COL + 2] and uv.y >= n[_COL + 1] and uv.y <= n[_COL + 3]:
+			saida.append(pc)
+			if i == 0 or op == SOMAR:
 				algum = true
-		elif c.op == "cruzar":
+		elif op == CRUZAR:
 			return []  # cruzar com nada = nada
 	return saida if algum else []
 
 
 static func _dentro(plano: Array, q: Vector3) -> bool:
 	var tem := false
-	for c: Dictionary in plano:
-		var o := "somar" if int(c.i) == 0 else String(c.op)
-		if o == "somar" and tem:
+	for pc: Array in plano:
+		var n: PackedFloat64Array = pc[0]
+		var o: int = SOMAR if n[_I] == 0.0 else int(n[_OP])
+		if o == SOMAR and tem:
 			continue
-		if o != "somar" and not tem:
+		if o != SOMAR and not tem:
 			continue
-		var d := (c.caixa as AABB).has_point(q) and _na_peca(c, c.inv * q)
+		var d := false
+		if q.x >= n[_CX] and q.x <= n[_CX + 3] and q.y >= n[_CX + 1] and q.y <= n[_CX + 4] and q.z >= n[_CX + 2] and q.z <= n[_CX + 5]:
+			var l := Vector3(n[_INV] * q.x + n[_INV + 1] * q.y + n[_INV + 2] * q.z + n[_INV + 9],
+				n[_INV + 3] * q.x + n[_INV + 4] * q.y + n[_INV + 5] * q.z + n[_INV + 10],
+				n[_INV + 6] * q.x + n[_INV + 7] * q.y + n[_INV + 8] * q.z + n[_INV + 11])
+			d = _na_peca(pc, n, l)
 		match o:
-			"somar":
+			SOMAR:
 				tem = d
-			"subtrair":
+			SUBTRAIR:
 				tem = not d
-			"cruzar":
+			CRUZAR:
 				tem = d
 	return tem
 
 
-static func _na_peca(c: Dictionary, q: Vector3) -> bool:
-	match String(c.tipo):
-		"caixa":
-			var m: Vector3 = c.meia
-			return absf(q.x) <= m.x and absf(q.y) <= m.y and absf(q.z) <= m.z
-		"cilindro", "cone", "prisma":
-			var h := float(c.h)
+static func _na_peca(pc: Array, n: PackedFloat64Array, q: Vector3) -> bool:
+	match int(n[_TIPO]):
+		CAIXA:
+			return absf(q.x) <= n[_MEIA] and absf(q.y) <= n[_MEIA + 1] and absf(q.z) <= n[_MEIA + 2]
+		CILINDRO:
+			var h := n[_H]
 			if absf(q.y) > h * 0.5:
 				return false
-			var r := lerpf(float(c.r0), float(c.r1), q.y / h + 0.5)
+			var r := lerpf(n[_R0], n[_R1], q.y / h + 0.5)
 			return q.x * q.x + q.z * q.z <= r * r
-		"esfera":
-			return q.length_squared() <= float(c.r) * float(c.r)
-		"extrusao":
-			return absf(q.z) <= float(c.d) * 0.5 and _no_perfil(c.polis, Vector2(q.x, q.y))
-		"torno":
-			return _no_perfil(c.polis, Vector2(Vector2(q.x, q.z).length(), q.y))
-		"varredura":
-			var cam: PackedVector2Array = c.caminho
+		ESFERA:
+			return q.length_squared() <= n[_R] * n[_R]
+		EXTRUSAO:
+			return absf(q.z) <= n[_D] * 0.5 and _no_perfil(pc, Vector2(q.x, q.y))
+		TORNO:
+			return _no_perfil(pc, Vector2(Vector2(q.x, q.z).length(), q.y))
+		VARREDURA:
+			var cam: PackedVector2Array = pc[3]
 			var p2 := Vector2(q.x, q.z)
 			var melhor := INF
 			for i in cam.size() - 1:
 				melhor = minf(melhor, p2.distance_to(Geometry2D.get_closest_point_to_segment(p2, cam[i], cam[i + 1])))
-			return _no_perfil(c.polis, Vector2(melhor, q.y)) or _no_perfil(c.polis, Vector2(-melhor, q.y))
-		"grupo":
-			return _dentro(c.dentro, q)
+			return _no_perfil(pc, Vector2(melhor, q.y)) or _no_perfil(pc, Vector2(-melhor, q.y))
+		GRUPO:
+			return _dentro(pc[4], q)
 	return false
 
 
-static func _no_perfil(polis: Array, q: Vector2) -> bool:
+static func _no_perfil(pc: Array, q: Vector2) -> bool:
+	var polis: Array = pc[1]
+	var buracos: PackedByteArray = pc[2]
 	var fora := false
-	for pl: Dictionary in polis:
-		if Geometry2D.is_point_in_polygon(q, pl.pontos):
-			if pl.buraco:
+	for k in polis.size():
+		if Geometry2D.is_point_in_polygon(q, polis[k]):
+			if buracos[k] == 1:
 				return false
 			fora = true
 	return fora

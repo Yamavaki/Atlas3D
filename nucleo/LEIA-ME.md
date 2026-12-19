@@ -104,7 +104,8 @@ espessuras) vira chanfro. Lado A da parede = à esquerda de quem anda de `de` pa
 - `Perfil2D`: curvas Bézier com alças de entrada e saída separadas (`pontos`) e booleanas 2D
   (`poligonos`: união dos de fora menos os buracos).
 - `EdicaoFormas`: criar, pôr/mudar/ordenar/duplicar/apagar peças, agrupar/desagrupar; devolve `{ops, nome}`.
-- `OcupacaoFormas`: onde a forma barra o token e onde se pisa nela (amostra dentro/fora por colunas de 25 cm, sem CSG; qualquer thread; cache por hash, girar em y e mover não refazem). `barra` da forma: auto/sobe/barra/nada. Bloqueios._formas põe no mundo.
+- `OcupacaoFormas`: onde a forma barra o token e onde se pisa nela (amostra dentro/fora por colunas de 25 cm, sem CSG; qualquer thread; cache por hash, girar em y e mover não refazem). `barra` da forma: auto/sobe/barra/nada. Bloqueios._formas põe no mundo (OcupacaoFormas.preparar calcula as que faltam em todos os núcleos). No laço quente, só arrays empacotados: ler Dictionary/objeto por nome trava entre threads (medido).
+- `SalvarForma` (sistemas/mapa): guarda a forma assada como asset do mestre (UV em metros, material do mapa vira Standard; pintura e decals não vão). Usa `ImportarAsset.gravar`.
 - `PinturaFormas`: pintura em camadas (até 4) de uma forma: máscara 3D RGBA no espaço da forma (<= 64 voxels por lado, >= 5 cm), zstd + base64 na receita; pincel esférico; imagens para ImageTexture3D. O material_mesa (com_pintura) mistura as camadas.
 - `Decals` (`assets/`): decals soltos (imagem do atlas, pos, normal, giro, tamanho, cor, preso_a forma, camada do andar); lugar no mundo e editar com desfazer. Desenho: LotesDecals (sistemas/mapa, MultiMesh por região, decal.gdshader); raio: RaioSuperficie (sistemas/editor).
 - `Detalhes` (`assets/`): pincel de detalhes, decals aos milhares em blocos de 32 m (12 bytes cada: x/z cm, y cm, normal octaedro, quadro, giro, tamanho, camada da lista do bloco); recebe os pontos que o editor achou na superfície.

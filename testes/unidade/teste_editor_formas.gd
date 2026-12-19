@@ -307,3 +307,42 @@ func teste_pintar() -> void:
 	verdade(m0 == null or m0.get_shader_parameter("com_pintura") != true, "material do mapa de volta")
 	arvore.root.remove_child(cena)
 	cena.free()
+
+
+func teste_salvar_como_asset() -> void:
+	var cena: Node = await _abrir()
+	var ed: EditorCena = cena.get_node("Editor")
+	var f: FerramentaFormas = ed.get_node("Formas")
+	verdade(f.salvar_como_asset().has("erro"), "sem forma escolhida: erro")
+	f.escolher_tipo("caixa")
+	var fid := f.criar_em(Vector3(30.5, 0, 30.5))
+	f.escolher_tipo("")
+	f.escolher_forma(fid)
+	f.mudar_forma({"escala": 2.0, "nome": "Bloco teste"})
+	var assar := ed.construtor.assar_formas
+	for i in 20:
+		if assar.pendentes() == 0 and ed.construtor.formas_m.no(fid).mesh != null:
+			break
+		await arvore.process_frame
+	var r := f.salvar_como_asset("moveis")
+	igual(r.get("erro", ""), "", "salvou")
+	var id := String(r.get("id", ""))
+	var e := Catalogo.padrao().de(id)
+	igual(String(e.get("nome", "")), "Bloco teste", "nome da forma")
+	igual(e.get("partes", []), ["pedra"], "parte pelo material do mapa")
+	verdade("forma" in e.get("tags", []), "tag forma")
+	perto(float(e.tamanho[0]), 2.0, 0.02, "escala da forma entra no tamanho")
+	perto(float(e.tamanho[1]), 2.0, 0.02, "altura")
+	var mod := BibliotecaAssets.modelo(id)
+	verdade(not mod.is_empty(), "o modelo carrega")
+	var cx: AABB = mod.caixa
+	perto(cx.position.y, 0.0, 0.01, "base no chão")
+	perto(cx.get_center().x, 0.0, 0.01, "meio no centro")
+	var m: Mesh = mod.pecas[0].malha
+	var uv: PackedVector2Array = m.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+	verdade(uv.size() > 0, "tem UV em metros")
+	# a forma no mapa fica como estava
+	verdade(not EdicaoFormas.forma(ed.dados, fid).is_empty(), "forma continua no mapa")
+	verdade(ImportarAsset.apagar(id), "tirou o asset do teste")
+	arvore.root.remove_child(cena)
+	cena.free()

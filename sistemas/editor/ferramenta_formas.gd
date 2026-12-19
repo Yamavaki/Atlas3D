@@ -179,6 +179,16 @@ func mudar_forma(campos: Dictionary, junta := "") -> void:
 		editor.aplicar(EdicaoFormas.mudar_forma(editor.dados, forma_id, campos, junta))
 
 
+## Guarda a forma escolhida como asset do mestre (catálogo); {id, tris, avisos} ou {erro}.
+func salvar_como_asset(categoria := "diversos") -> Dictionary:
+	var f := forma()
+	if f.is_empty():
+		return {"erro": "Escolha uma forma"}
+	var mi := editor.construtor.formas_m.no(forma_id)
+	var m: ArrayMesh = mi.mesh as ArrayMesh if mi else null
+	return SalvarForma.salvar(f, m, editor.construtor.materiais_mapa(), {"categoria": categoria})
+
+
 # ------------------------------------------------------------------ escolher pelo mouse
 ## {forma, peca, t} do que o raio acerta primeiro (peça só da forma em edição); {} se nada.
 func alvo_em(tela: Vector2) -> Dictionary:

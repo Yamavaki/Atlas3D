@@ -53,11 +53,24 @@ static func importar(arquivo: String, opc := {}) -> Dictionary:
 		malha.surface_set_name(i, nome)
 		partes.append(nome)
 		tris += _tris(malha, i)
+	var id := String(opc.get("id", "")) if String(opc.get("id", "")) != "" else _id_livre(arquivo.get_file().get_basename())
+	var o := opc.duplicate()
+	o.id = id
+	o.nome = String(opc.get("nome", arquivo.get_file().get_basename().capitalize()))
+	o.origem = arquivo.get_file()
+	return gravar(malha, partes, tris, avisos, o)
+
+
+## Grava uma malha pronta (base no chão, meio no centro) como asset do mestre: .res (+ _baixo se pesada) e a
+## entrada no catálogo. opc: {id, nome, categoria, tags, origem}. Saída: {id, tris, avisos} ou {erro}.
+static func gravar(malha: ArrayMesh, partes: Array, tris: int, avisos: Array, opc: Dictionary) -> Dictionary:
 	if partes.size() > Catalogo.MAX_PARTES:
 		avisos.append("%d materiais: as partes depois da %dª mudam de cor juntas" % [partes.size(), Catalogo.MAX_PARTES])
 	if tris > LIMITE_TRIS:
 		avisos.append("Modelo pesado (%d triângulos): de longe e no nível baixo usa o modelo baixo" % tris)
-	var id := String(opc.get("id", "")) if String(opc.get("id", "")) != "" else _id_livre(arquivo.get_file().get_basename())
+	var id := String(opc.get("id", ""))
+	if id == "":
+		id = _id_livre(String(opc.get("nome", "asset")))
 	DirAccess.make_dir_recursive_absolute(PASTA.path_join("modelos"))
 	var arq := PASTA.path_join("modelos").path_join(id)
 	if ResourceSaver.save(malha, arq + ".res") != OK:
@@ -68,10 +81,10 @@ static func importar(arquivo: String, opc := {}) -> Dictionary:
 		if baixo != null:
 			ResourceSaver.save(baixo, arq + "_baixo.res")
 	var tam := malha.get_aabb().size
-	_gravar_no_catalogo({"id": id, "nome": String(opc.get("nome", arquivo.get_file().get_basename().capitalize())),
+	_gravar_no_catalogo({"id": id, "nome": String(opc.get("nome", id.capitalize())),
 		"categoria": String(opc.get("categoria", "diversos")), "arquivo": "modelos/" + id, "tris": tris,
 		"tamanho": [snappedf(tam.x, 0.01), snappedf(tam.y, 0.01), snappedf(tam.z, 0.01)], "partes": partes.slice(0, Catalogo.MAX_PARTES),
-		"hitbox": {"tipo": "auto"}, "tags": ["importado"], "origem": arquivo.get_file()})
+		"hitbox": {"tipo": "auto"}, "tags": opc.get("tags", ["importado"]), "origem": String(opc.get("origem", ""))})
 	Catalogo.recarregar()
 	BibliotecaAssets.esquecer()
 	return {"id": id, "tris": tris, "avisos": avisos}

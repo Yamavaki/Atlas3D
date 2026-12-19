@@ -155,6 +155,7 @@ func _objetos(dados: Dictionary, escondidas: Dictionary) -> void:
 ## Formas modeladas (Etapa 8B, B5): OcupacaoFormas diz, no quadro da forma, as bordas que barram e os tampos
 ## onde se pisa; aqui só giram (y) e vão para o lugar. Bordas: tipo "objeto_tapa" (tapam a visão).
 func _formas(dados: Dictionary, escondidas: Dictionary) -> void:
+	OcupacaoFormas.preparar(dados.get("formas", []))
 	for f in dados.get("formas", []):
 		var id := String(f.get("id", ""))
 		if escondidas.has(id):

@@ -24,6 +24,7 @@ var _op_nova: OptionButton
 var _gizmo := {}  ## modo -> Button
 var _nome_forma: LineEdit
 var _barra: OptionButton
+var _aviso: Label
 var _lista: ItemList
 var _ids_lista: Array = []
 var _caixa_peca: VBoxContainer
@@ -97,6 +98,11 @@ func montar() -> void:
 	UI.botao("Peças (Tab)", fa, "Entra nas peças da forma (ou volta à forma inteira)").pressed.connect(func(): if _f(): _f().trocar_edicao())
 	UI.botao("Duplicar", fa, "Ctrl+D").pressed.connect(func(): if _f(): _f().duplicar())
 	UI.botao("Apagar", fa, "Delete (Ctrl+Z desfaz)").pressed.connect(func(): if _f(): _f().apagar())
+	var fs := UI.fileira(self)
+	UI.botao("Salvar como asset", fs, "Guarda a forma no catálogo (Decorar), para pôr como móvel").pressed.connect(_salvar_asset)
+	_aviso = Label.new()
+	_aviso.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(_aviso)
 
 	_caixa_peca = VBoxContainer.new()
 	add_child(_caixa_peca)
@@ -254,6 +260,16 @@ func _mover(passo: int) -> void:
 	if i < 0:
 		return
 	editor.aplicar(EdicaoFormas.mover_peca(editor.dados, f.forma_id, String(f.pecas_sel[0]), clampi(i + passo, 0, _ids_lista.size() - 1)))
+
+
+func _salvar_asset() -> void:
+	if _f() == null:
+		return
+	var r := _f().salvar_como_asset()
+	if r.has("erro"):
+		_aviso.text = String(r.erro)
+	else:
+		_aviso.text = "Asset \"%s\" no catálogo (%d triângulos)" % [r.id, int(r.tris)]
 
 
 func _desagrupar() -> void:
