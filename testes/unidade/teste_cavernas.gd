@@ -86,3 +86,30 @@ func teste_relevo_e_teto() -> void:
 	var q: Dictionary = Receita.resolver(dados, cam).comodos[0]
 	perto(EdicaoCavernas.teto_de(q), 6.0, 0.001, "teto do salão")
 	igual(EdicaoCavernas.teto_de({}), EdicaoCavernas.TETO, "padrão")
+
+
+func teste_boca_e_caminho_ate_o_fundo() -> void:
+	var dados: Dictionary = Receita.ler("res://mapas/caverna_teste.json").dados
+	var c: Dictionary = dados.construcoes[0]
+	igual((c.andares[0].aberturas as Array).size(), 1, "a boca é um vão")
+	igual(String(c.andares[0].aberturas[0].tipo), "vao", "tipo vão")
+	var g := Grade.de_receita(dados)
+	var b := Bloqueios.da_receita(dados)
+	var s := Superficies.de(b, g)
+	var fundo := g.casa_de(Vector2(38, 32))
+	var tipos: Array = s.chaos(fundo).map(func(ch): return String(ch.tipo))
+	verdade("piso" in tipos and "terreno" in tipos, "no fundo: chão da caverna e morro em cima %s" % [tipos])
+	var piso: Dictionary = s.chaos(fundo).filter(func(ch): return ch.tipo == "piso")[0]
+	perto(float(piso.y), -3.0, 0.1, "chão do salão fundo a -3 m")
+	var fora := s.no_em(g.casa_de(Vector2(5, 22)), 0.0)
+	var dentro := s.no_em(fundo, float(piso.y))
+	verdade(fora != Superficies.SEM and dentro != Superficies.SEM, "nós achados")
+	verdade(s.ligados(fora, dentro), "de fora, pela boca e pela rampa, chega-se ao fundo")
+	var morro := s.no_em(fundo, Terreno.de(dados).altura_em(g.centro(fundo)))
+	verdade(morro != Superficies.SEM, "dá para ficar no morro em cima do salão")
+	verdade(not s.ligados(morro, dentro) or s.ligados(fora, morro), "o morro é do lado de fora")
+	# sem a boca, o fundo fica separado
+	var dados2: Dictionary = dados.duplicate(true)
+	dados2.construcoes[0].andares[0].aberturas = []
+	var s2 := Superficies.de(Bloqueios.da_receita(dados2), g)
+	verdade(not s2.ligados(s2.no_em(g.casa_de(Vector2(5, 22)), 0.0), s2.no_em(fundo, float(piso.y))), "sem boca não se entra")

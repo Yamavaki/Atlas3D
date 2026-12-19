@@ -20,6 +20,11 @@ uniform sampler2D mascaras_b : hint_default_black, repeat_disable, filter_linear
 uniform vec2 masc_origem = vec2(0.0);  // ponto (i, j) do pixel 0
 uniform vec2 masc_tam = vec2(1.0);  // pixels
 uniform float masc_lado = 1.0;  // metros entre pontos
+// cavernas (MascaraCavernas): onde a imagem é branca o terreno some (boca rasa, ou caverna aberta)
+uniform bool com_caverna = false;
+uniform sampler2D mascara_caverna : filter_linear, repeat_disable, hint_default_black;
+uniform vec2 cav_origem = vec2(0.0);
+uniform vec2 cav_tam = vec2(1.0);  // metros
 #include "res://sistemas/mapa/grade.gdshaderinc"
 
 varying vec3 mundo;
@@ -42,6 +47,12 @@ vec3 cor_da(int k, vec2 p, float n) {
 
 void fragment() {
 	vec2 p = mundo.xz;
+	if (com_caverna) {
+		vec2 uvc = (p - cav_origem + vec2(0.25)) / cav_tam;
+		if (uvc.x >= 0.0 && uvc.y >= 0.0 && uvc.x <= 1.0 && uvc.y <= 1.0 && texture(mascara_caverna, uvc).r > 0.5) {
+			discard;
+		}
+	}
 	float n = texture(ruido, p * 0.09).r * 0.6 + texture(ruido, p * 0.37).r * 0.4;
 	float quebra = texture(ruido, p * 0.71 + vec2(0.31, 0.17)).r - 0.5;
 	vec3 c = cor_da(0, p, n);

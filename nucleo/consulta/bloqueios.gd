@@ -383,8 +383,13 @@ func terreno_andavel(p: Vector2) -> bool:
 		if y < h - DEGRAU:
 			continue
 		var pz := piso_em(p, y)
+		var yr := y + altura_relevo(pz, p)  # caverna: o chão de verdade (túnel fundo embaixo do morro)
+		if not pz.is_empty() and pz.has("relevo"):
+			if yr + float(pz["teto"]) < h - 0.2:
+				continue  # a rocha da caverna fica toda embaixo do chão: anda-se por cima
+			return false  # a caverna sai do chão aqui (boca, parte rasa): ali se está nela
 		# debaixo do andar de baixo de uma casa (mesmo alto, numa fundação): é a fundação, não se fica ali
-		if not pz.is_empty() and (y <= h + CABECA or pz.get("de_baixo", false)):
+		if not pz.is_empty() and (yr <= h + CABECA or pz.get("de_baixo", false)):
 			return false
 	return true
 
@@ -513,6 +518,19 @@ func piso_em(p: Vector2, cota := 0.0) -> Dictionary:
 	return {}
 
 
+## Altura (mundo) do piso do andar "cota" em p: a cota, mais o relevo do chão nas cavernas.
+func altura_piso(p: Vector2, cota := 0.0) -> float:
+	var pz := piso_em(p, cota)
+	return cota + altura_relevo(pz, p)
+
+
+## Quanto o chão do piso pz sobe (ou desce) da cota em p; 0 sem relevo.
+static func altura_relevo(pz: Dictionary, p: Vector2) -> float:
+	if pz.is_empty() or not pz.has("relevo"):
+		return 0.0
+	return (pz["relevo"] as Relevo).altura_em((pz["inv"] as Transform2D) * p)
+
+
 func _pisos_do_andar(c: Dictionary, a: Dictionary, xf: Transform2D, cota: float, de_baixo := false) -> void:
 	var buracos: Array = []
 	for b in c.get("andares", []):
@@ -531,7 +549,12 @@ func _pisos_do_andar(c: Dictionary, a: Dictionary, xf: Transform2D, cota: float,
 		var furos: Array = buracos.duplicate()
 		for f in q.furos:
 			furos.append(xf * PackedVector2Array(f))
-		lista.append({"caixa": Vetor2D.caixa(P), "poli": P, "furos": furos, "construcao": String(c.get("id", "")), "de_baixo": de_baixo})
+		var pz := {"caixa": Vetor2D.caixa(P), "poli": P, "furos": furos, "construcao": String(c.get("id", "")), "de_baixo": de_baixo}
+		if a.has("relevo"):  # caverna: chão irregular (altura somada à cota, no espaço da construção)
+			pz["relevo"] = Relevo.de(a)
+			pz["inv"] = xf.affine_inverse()
+			pz["teto"] = EdicaoCavernas.teto_de(q)
+		lista.append(pz)
 	_pisos[_chave_cota(cota)] = lista
 
 

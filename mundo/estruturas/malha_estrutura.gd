@@ -33,6 +33,8 @@ static func construir(c: Dictionary, mats: Dictionary, pedaco_m: float, mat_padr
 	for a_receita in c.get("andares", []):
 		# parede curva: pedacinhos retos na resolução do nível gráfico
 		var a := Planta.expandir(a_receita, passos_curva, INF)
+		if EdicaoCavernas.e_caverna(c):
+			a = _paredes_de_caverna(a)
 		var no_andar := Node3D.new()
 		no_andar.name = "Andar_%s" % a.get("id", "?")
 		no_andar.position.y = float(a.get("cota_m", 0))
@@ -102,6 +104,28 @@ static func construir(c: Dictionary, mats: Dictionary, pedaco_m: float, mat_padr
 		pecas += MalhaTelhado.montar(raiz, c, t, mats, pedaco_m, mat_padrao, faixas_telhado)
 	_reg = null
 	return {"no": raiz, "pecas": pecas, "folhas": folhas}
+
+
+## Andar de caverna: cada parede de rocha sobe até o teto do salão em cima do chão onde ela está (o chão
+## desce no túnel: a parede desce junto). Cópia do andar com altura_m em cada trecho.
+static func _paredes_de_caverna(a: Dictionary) -> Dictionary:
+	var b := a.duplicate()
+	var rel := Relevo.de(a)
+	var nos := Planta.pontos(a)
+	var pl := Planta.do_andar(a)
+	var trechos: Array = []
+	for t in a.get("trechos", []):
+		var t2: Dictionary = t.duplicate()
+		var m: Vector2 = ((nos.get(String(t.de), Vector2.ZERO) as Vector2) + (nos.get(String(t.para), Vector2.ZERO) as Vector2)) * 0.5
+		var teto := EdicaoCavernas.TETO
+		for q in pl.comodos:
+			if Vetor2D.caixa(q.contorno).grow(1.0).has_point(m):
+				teto = maxf(teto, EdicaoCavernas.teto_de(q))
+		var chao := minf(rel.altura_em(m), minf(rel.altura_em(nos.get(String(t.de), m)), rel.altura_em(nos.get(String(t.para), m))))
+		t2["altura_m"] = snappedf(maxf(1.0, teto + chao + 0.3), 0.05)
+		trechos.append(t2)
+	b["trechos"] = trechos
+	return b
 
 
 ## Grade das superfícies de caverna: mais grossa nos níveis com curva grossa (baixo).

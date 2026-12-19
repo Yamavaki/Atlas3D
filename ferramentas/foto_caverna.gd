@@ -17,11 +17,15 @@ func _initialize() -> void:
 	for ct in cena.find_children("*", "Control", true, false):
 		(ct as Control).visible = false
 	var cmr: CameraMesa = cena.get_node("Camera")
-	var vistas: Array = [[Vector3(30, 0, 25), 20.0, 55.0, 40.0, true], [Vector3(30, 0, 25), 20.0, 55.0, 40.0, false], [Vector3(26, 0, 24), 200.0, 35.0, 22.0, false]]
+	var co: ConstrutorMapa = cena.get_node("Construtor")
+	var cid := String(ed.dados.construcoes[0].id)
+	# [centro, giro, inclinação, distância, caverna aberta]
+	var vistas: Array = [[Vector3(28, 0, 28), 20.0, 50.0, 50.0, false], [Vector3(28, 0, 28), 20.0, 50.0, 50.0, true], [Vector3(30, -2, 28), 200.0, 40.0, 26.0, true], [Vector3(10, 0, 22), 250.0, 25.0, 18.0, false]]
 	var i := 0
+	ed.trocar_modo("jogar")
 	for v in vistas:
-		ed.ver_tudo = v[4]
-		ed._atualizar_corte()
+		co.cortes[cid] = Construcoes.base(ed.dados.construcoes[0]) if v[4] else 1000.0
+		co._aplicar_corte(co._construcoes[cid])
 		cmr.centralizar(v[0])
 		cmr.giro = v[1]
 		cmr.inclinacao = v[2]

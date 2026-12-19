@@ -141,7 +141,12 @@ func _calcular(casa: Vector2i) -> Array:
 			var cota := float(n)
 			if not bl.tem_piso(p, cota) or bl.na_escada(p, cota):
 				continue
-			_por(lista, {"y": cota, "tipo": "piso", "andar": cota, "construcao": String(bl.piso_em(p, cota).get("construcao", ""))})
+			var pz := bl.piso_em(p, cota)
+			var ch := {"y": cota, "tipo": "piso", "andar": cota, "construcao": String(pz.get("construcao", ""))}
+			if pz.has("relevo"):  # chão de caverna: sobe e desce como o terreno
+				ch.y = cota + Bloqueios.altura_relevo(pz, p)
+				ch["relevo"] = true
+			_por(lista, ch)
 	for d in _degraus.get(casa, []):
 		_por(lista, {"y": float(d.y), "tipo": "degrau", "andar": bl.andar_de(float(d.y)), "construcao": d.construcao, "escada": d.escada})
 	var tl := bl.telhado_pano(p)
@@ -287,6 +292,9 @@ func passa(a: Vector2i, A: Dictionary, b: Vector2i, B: Dictionary) -> bool:
 	var ya: float = A.y
 	var yb: float = B.y
 	if A.tipo == "piso" and B.tipo == "piso":
+		if A.has("relevo") or B.has("relevo"):  # caverna: rampa e degrau como no terreno, paredes do andar
+			return absf(float(A.andar) - float(B.andar)) < MESMO and Bloqueios.sobe(grade.centro(a), ya, grade.centro(b), yb) \
+				and Caminho.pode_passo(bl, grade, a, b, 1, float(A.andar))
 		return absf(ya - yb) < MESMO and Caminho.pode_passo(bl, grade, a, b, 1, ya)
 	if A.tipo == "terreno" and B.tipo == "terreno":
 		var pa := grade.centro(a)

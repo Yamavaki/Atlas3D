@@ -139,6 +139,7 @@ func montar(receita_v2: Dictionary) -> void:
 	_terreno_m.lado_textura = 512 if String(ajustes().textura_cor).begins_with("_cor512") else 1024
 	_terreno_m.montar(dados, caixa)
 	_terreno_m.montar_fundacoes(dados, _escondidas)
+	_montar_mascara_cavernas()
 	lotes.refazer()  # as fundações entram nos lotes
 	tf = _fase(fases, "terreno", tf)
 	var n_obj := 0
@@ -274,11 +275,48 @@ func atualizar(lote: Dictionary, _sentido := 1) -> void:
 	for id in _construcoes.keys():
 		if not existentes.has(id):
 			_tirar_construcao(id)
+	if ids.keys().any(func(id): return _e_caverna(String(id))) or not _cav_abertas.is_empty() or cavernas_m.textura != null:
+		_montar_mascara_cavernas()
 	_refazer_lotes()
 	if decals and not dados.get("decals", []).is_empty():
 		decals.montar(dados, _escondidas)  # as camadas do corte de andar podem ter trocado de número
 	if decals and not dados.get("detalhes", []).is_empty():
 		decals.montar_detalhes(dados)
+
+
+# ------------------------------------------------------------------ cavernas
+var cavernas_m := MascaraCavernas.new()  ## onde o terreno some sobre as cavernas
+var _cav_abertas := {}  ## id da caverna -> true (capa cortada: o foco está dentro)
+
+
+func _e_caverna(id: String) -> bool:
+	var no: Node3D = _construcoes.get(id)
+	return is_instance_valid(no) and no.has_meta("caverna")
+
+
+func _montar_mascara_cavernas() -> void:
+	if _terreno_m == null:
+		return
+	cavernas_m.montar(dados, _terreno_m.terreno if _terreno_m.terreno else Terreno.de(dados), _escondidas)
+	cavernas_m.abrir(_cav_abertas)
+	cavernas_m.aplicar(material_terreno())
+
+
+## A capa de rocha da caverna foi cortada (foco dentro): o terreno em cima dela some; voltou: aparece.
+func _ver_caverna_aberta(no: Node3D) -> void:
+	var aberta := false
+	for filho in no.get_children():
+		if filho.name.begins_with("Telhado_caverna") and bool(filho.get_meta("cortado", false)):
+			aberta = true
+	var cid := String(no.name)
+	if aberta == _cav_abertas.has(cid):
+		return
+	if aberta:
+		_cav_abertas[cid] = true
+	else:
+		_cav_abertas.erase(cid)
+	if cavernas_m.abrir(_cav_abertas):
+		cavernas_m.aplicar(material_terreno())
 
 
 # ------------------------------------------------------------------ terreno
@@ -318,6 +356,8 @@ func caixa_construcoes() -> AABB:
 func _montar_construcao(c: Dictionary) -> int:
 	var r := MalhaEstrutura.construir(c, _mats, pedaco_m, _material_padrao(), int(ajustes().get("faixas_telhado", Telhado.FAIXAS)), recorte, int(ajustes().get("passos_curva", Arco.PASSOS_QUARTO)))
 	lotes.registrar(String(c.get("id", "")), r.no)
+	if EdicaoCavernas.e_caverna(c):
+		r.no.set_meta("caverna", true)
 	_raiz.add_child(r.no)
 	_construcoes[String(c.get("id", ""))] = r.no
 	_versao_partes += 1
@@ -377,6 +417,8 @@ func _aplicar_corte(no: Node3D) -> void:
 		elif andar and andar.name.begins_with("Telhado_"):
 			# o telhado some quando o corte fica abaixo do beiral dele (olhando o último andar ou de dentro)
 			_cortar_parte(andar, no.position.y + float(andar.get_meta("cota", 0.0)) > corte)
+	if no.has_meta("caverna"):
+		_ver_caverna_aberta(no)
 	lotes.subir()  # só a textura das camadas: as regiões não mudam com o corte
 	folhas_lote.sujar_construcao(String(no.name))
 

@@ -81,6 +81,11 @@ static func salao(dados: Dictionary, andar: Array, P: PackedVector2Array, operac
 		Q = Construcoes.xf(c).affine_inverse() * P
 	var opc := ROCHA.duplicate()
 	opc["construcao"] = {"tipo": TIPO, "nome": nome_novo(dados), "andar": {"pe_direito_m": TETO, "piso_padrao": "rocha"}}
+	if andar.is_empty() and typeof(dados.get("terreno")) == TYPE_DICTIONARY:
+		# caverna nova no terreno: o chão começa na altura do terreno no começo do traço (a boca); para
+		# descer, o pincel do chão cava dali
+		var y := snappedf(Terreno.de(dados).altura_em(P[0]), 0.01)
+		opc.construcao["pos"] = [0, y, 0]
 	var r := EdicaoParedes.sala_combinada(dados, andar, {"tipo": "poligono", "pontos": Q}, operacao, opc)
 	if not r.get("ops", []).is_empty():
 		r.nome = "Tirar da caverna" if operacao == "tirar" else "Salão de caverna"
@@ -124,6 +129,84 @@ static func teto(dados: Dictionary, andar: Array, p: Vector2, metros: float) -> 
 	if not r.get("ops", []).is_empty():
 		r.nome = "Altura do teto"
 	return r
+
+
+## Boca: abre a parede de rocha perto de p (mundo) num vão de "largura" m. As paredes curtas em volta (o
+## contorno é feito de pedaços de ~1 m) viram uma só, reta, para o vão caber. Um passo do Histórico.
+static func boca(dados: Dictionary, andar: Array, p: Vector2, largura := 2.0, altura := 2.6) -> Dictionary:
+	var A = Receita.resolver(dados, andar)
+	var cons = Receita.resolver(dados, andar.slice(0, 2))
+	if typeof(A) != TYPE_DICTIONARY or typeof(cons) != TYPE_DICTIONARY:
+		return _vazio()
+	var q: Vector2 = Construcoes.xf(cons).affine_inverse() * p
+	var perto := EdicaoParedes.trecho_perto(A, q, 2.0)
+	if perto.is_empty():
+		return _vazio()
+	var nos := Planta.pontos(A)
+	var trechos := {}
+	var por_no := {}
+	for t in A.get("trechos", []):
+		trechos[String(t.id)] = t
+		for k in ["de", "para"]:
+			if not por_no.has(String(t[k])):
+				por_no[String(t[k])] = []
+			por_no[String(t[k])].append(String(t.id))
+	# junta pedaços dos dois lados (só por nós de 2 paredes) até a corda caber o vão com folga
+	var t0: Dictionary = trechos[String(perto.id)]
+	var cadeia: Array = [String(t0.id)]
+	var ponta_a := String(t0.de)
+	var ponta_b := String(t0.para)
+	var lado := 0
+	while (nos[ponta_a] as Vector2).distance_to(nos[ponta_b]) < largura + 0.6 and cadeia.size() < 12:
+		var ponta := ponta_a if lado % 2 == 0 else ponta_b
+		lado += 1
+		var lista: Array = por_no.get(ponta, [])
+		if lista.size() != 2:
+			if lado > 24:
+				break
+			continue
+		var outro := String(lista[0]) if String(lista[1]) in cadeia else String(lista[1])
+		if outro in cadeia:
+			continue
+		cadeia.append(outro)
+		var to: Dictionary = trechos[outro]
+		var nova := String(to.para) if String(to.de) == ponta else String(to.de)
+		if lado % 2 == 1:
+			ponta_a = nova
+		else:
+			ponta_b = nova
+	var pa: Vector2 = nos[ponta_a]
+	var pb: Vector2 = nos[ponta_b]
+	if pa.distance_to(pb) < largura + 0.3:
+		return _vazio()
+	# um trabalho numa cópia: tirar a cadeia, ligar as pontas com uma parede reta, pôr o vão no meio
+	var copia := dados.duplicate(true)
+	var h := Historico.new(copia)
+	var ops: Array = []
+	var fazer := func(lote: Array) -> void:
+		var limpos := lote.filter(func(o): return not (o as Dictionary).is_empty())
+		if not limpos.is_empty():
+			h.exec(limpos, "boca")
+			ops.append_array(limpos)
+	var tirar: Array = []
+	for b in A.get("aberturas", []):
+		if String(b.get("trecho", "")) in cadeia:
+			tirar.append(Operacoes.apaga(copia, andar + ["aberturas"], String(b.id)))
+	fazer.call(tirar)
+	fazer.call(cadeia.slice(1).map(func(tid): return Operacoes.apaga(copia, andar + ["trechos"], String(tid))))
+	var meio_nos: Array = []
+	for tid in cadeia:
+		for k in ["de", "para"]:
+			var n := String(trechos[tid][k])
+			if n != ponta_a and n != ponta_b and not n in meio_nos:
+				meio_nos.append(n)
+	fazer.call(meio_nos.map(func(n): return Operacoes.apaga(copia, andar + ["nos"], n)))
+	fazer.call([Operacoes.muda(copia, andar + ["trechos", String(t0.id)], {"de": ponta_a, "para": ponta_b, "curva_m": null})])
+	var r := EdicaoParedes.por_abertura(copia, andar, String(t0.id), pa.distance_to(pb) * 0.5, "vao", {"largura_m": largura, "altura_m": altura})
+	if r.get("ops", []).is_empty():
+		return _vazio()
+	ops.append_array(r.ops)
+	return {"ops": ops, "nome": "Boca da caverna", "andar": andar}
 
 
 ## Altura do teto do cômodo q (registro da receita, cômodo da Planta ou {}), em m acima do chão.
