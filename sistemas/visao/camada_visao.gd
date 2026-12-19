@@ -720,6 +720,5 @@ func _aquecer(centro: Vector3) -> void:
 	vp.add_child(q)
 	add_child(vp)
 	cam.current = true
-	await get_tree().process_frame
-	await get_tree().process_frame
-	vp.queue_free()
+	# Sai depois do quadro que desenha (sem await: a camada pode sumir antes, como nos testes).
+	get_tree().create_timer(0.05).timeout.connect(vp.queue_free)
