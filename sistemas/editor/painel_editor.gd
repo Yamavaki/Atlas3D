@@ -35,6 +35,8 @@ var materiais: FerramentaMateriais
 var espalhar: FerramentaEspalhar
 var secao_espalhar: SecaoEspalhar
 var secao_materiais: SecaoMateriais
+var formas: FerramentaFormas
+var secao_formas: SecaoFormas
 var navegador: NavegadorAssets
 var topo: BarraTopo
 var ferramentas: BarraFerramentas
@@ -50,6 +52,7 @@ func _ready() -> void:
 	objetos = _do_tipo(editor.ferramentas, "FerramentaObjetos") as FerramentaObjetos
 	materiais = _do_tipo(editor.ferramentas, "FerramentaMateriais") as FerramentaMateriais
 	espalhar = _do_tipo(editor.ferramentas, "FerramentaEspalhar") as FerramentaEspalhar
+	formas = _do_tipo(editor.ferramentas, "FerramentaFormas") as FerramentaFormas
 	# a coluna da direita primeiro (os campos dela vêm antes na árvore)
 	propriedades = Propriedades.new(self)
 	_por(propriedades)
@@ -64,7 +67,8 @@ func _ready() -> void:
 	objeto = SecaoObjeto.new(self)
 	secao_materiais = SecaoMateriais.new(self)
 	secao_espalhar = SecaoEspalhar.new(self)
-	for s: SecaoPainel in [casa, andar, parede, pecas, telhado, terreno, grupos, token, objeto, secao_espalhar, secao_materiais]:
+	secao_formas = SecaoFormas.new(self)
+	for s: SecaoPainel in [casa, andar, parede, pecas, telhado, terreno, grupos, token, objeto, secao_espalhar, secao_materiais, secao_formas]:
 		propriedades.por(s)
 	topo = BarraTopo.new(self)
 	_por(topo)
@@ -91,6 +95,8 @@ func _ready() -> void:
 		objetos.asset_mudou.connect(atualizar)
 	if materiais:
 		materiais.material_mudou.connect(atualizar)
+	if formas:
+		formas.escolha_mudou.connect(atualizar)
 	_ao_mudar_receita()
 
 

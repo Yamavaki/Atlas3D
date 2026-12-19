@@ -39,6 +39,14 @@ func _initialize() -> void:
 		await process_frame
 	print("formas assadas em %d ms" % (Time.get_ticks_msec() - t0))
 	await _foto("%s.png" % pre)
+	# espaço Modelar: o arco escolhido, nas peças, com o furo escolhido e o gizmo de girar
+	ed.trocar_modo("formas")
+	var f: FerramentaFormas = ed.get_node("Formas")
+	f.escolher_forma(String(ed.dados.formas[0].id))
+	f.trocar_edicao()
+	f.escolher_pecas([String(ed.dados.formas[0].pecas[1].id)])
+	f.modo_gizmo("girar")
+	await _foto("%s_modelar.png" % pre)
 	quit()
 
 

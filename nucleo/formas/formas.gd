@@ -144,6 +144,14 @@ static func caixa(pecas: Array) -> AABB:
 
 ## Caixa da peça (no espaço de quem a contém).
 static func caixa_da_peca(p: Dictionary) -> AABB:
+	var local := _caixa_local_peca(p)
+	if local.size == Vector3.ZERO:
+		return local
+	return xf_da_peca(p) * local
+
+
+## Caixa da peça no espaço dela (sem a própria transformação).
+static func _caixa_local_peca(p: Dictionary) -> AABB:
 	var local := AABB()
 	match String(p.get("tipo", "caixa")):
 		"caixa":
@@ -160,9 +168,7 @@ static func caixa_da_peca(p: Dictionary) -> AABB:
 			local = _caixa_perfil(p)
 		"grupo":
 			local = caixa(p.get("pecas", []))
-	if local.size == Vector3.ZERO:
-		return local
-	return xf_da_peca(p) * local
+	return local
 
 
 static func _caixa_perfil(p: Dictionary) -> AABB:

@@ -10,7 +10,7 @@ extends RefCounted
 ## não existe mais (peça apagada por outro comando) é ignorado. Entrada: a receita. Saída: {ops, nome}
 ## para o Histórico (um passo, um Ctrl+Z), ou dados de leitura (membros, caixa).
 
-const LISTAS := ["construcoes", "objetos", "luzes"]  ## onde moram as peças que entram em grupo
+const LISTAS := ["construcoes", "objetos", "luzes", "formas"]  ## onde moram as peças que entram em grupo
 const LISTA := "grupos"
 const VAZIO := {"ops": [], "nome": ""}
 
@@ -317,8 +317,14 @@ static func mover(dados: Dictionary, ids: Array, delta: Vector3, giro := 0.0, no
 			pos.append(0)
 		var p := pivo + rot * (Vector2(float(pos[0]), float(pos[2])) - pivo) + Vector2(delta.x, delta.z)
 		var novos := {"pos": [snappedf(p.x, 0.001), snappedf(float(pos[1]) + delta.y, 0.001), snappedf(p.y, 0.001)]}
-		if absf(giro) > 1e-4 and (onde == "construcoes" or item.has("giro")):
+		if absf(giro) > 1e-4 and typeof(item.get("giro")) == TYPE_ARRAY:  # forma: giro [x, y, z]
+			var g: Array = (item.giro as Array).duplicate()
+			g[1] = snappedf(fposmod(float(g[1]) + giro, 360.0), 0.01)
+			novos["giro"] = g
+		elif absf(giro) > 1e-4 and (onde == "construcoes" or item.has("giro") or onde == "formas"):
 			novos["giro"] = snappedf(fposmod(float(item.get("giro", 0.0)) + giro, 360.0), 0.01)
+			if onde == "formas":
+				novos["giro"] = [0, novos.giro, 0]
 		ops.append(Operacoes.muda(dados, [onde, id], novos))
 	return {"ops": _limpo(ops), "nome": nome}
 

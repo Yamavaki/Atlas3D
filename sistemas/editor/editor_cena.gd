@@ -32,13 +32,14 @@ const MODOS := [
 	["grupos", "Grupos", KEY_F3, "grupos", ""],
 	["objetos", "Objetos", KEY_F4, "decorar", "Decorar"], ["espalhar", "Espalhar", KEY_NONE, "decorar", "Decorar"],
 	["materiais", "Materiais", KEY_NONE, "decorar", "Decorar"],
+	["formas", "Formas", KEY_NONE, "modelar", "Modelar"],
 	["jogar", "Jogar", KEY_T, "jogar", ""],
 ]
 ## Partes da receita que mudam o que barra movimento e visão (Bloqueios) e as caixas das casas (RaioCasas).
-const SECOES_QUE_BARRAM := ["construcoes", "terreno", "grupos", "grade"]
+const SECOES_QUE_BARRAM := ["construcoes", "terreno", "grupos", "grade"]  ## formas: B5
 ## Espaços de trabalho (barra de cima): [id, nome, modo em que entra da primeira vez].
 const ESPACOS := [["construir", "Construir", "parede"], ["terreno", "Terreno", "terreno"],
-	["grupos", "Grupos", "grupos"], ["decorar", "Decorar", "objetos"], ["jogar", "Jogar", "jogar"]]
+	["grupos", "Grupos", "grupos"], ["decorar", "Decorar", "objetos"], ["modelar", "Modelar", "formas"], ["jogar", "Jogar", "jogar"]]
 
 @export var construtor: ConstrutorMapa
 ## Opcional: a câmera sobe e desce junto com o andar ativo.
@@ -98,7 +99,7 @@ func _ready() -> void:
 	destaque.editor = self
 	add_child(destaque)
 	# ferramentas criadas aqui (a cena do editor pode ter sido regravada pelo Godot de cada máquina)
-	for par in [[FerramentaObjetos.new(), "Objetos"], [FerramentaEspalhar.new(), "Espalhar"], [FerramentaMateriais.new(), "Materiais"]]:
+	for par in [[FerramentaObjetos.new(), "Objetos"], [FerramentaEspalhar.new(), "Espalhar"], [FerramentaMateriais.new(), "Materiais"], [FerramentaFormas.new(), "Formas"]]:
 		var f: FerramentaBase = par[0]
 		f.name = par[1]
 		f.editor = self
@@ -406,7 +407,7 @@ func ir_para_casa(id_c: String) -> bool:
 ## a casa debaixo do mouse vira a ativa antes da ferramenta agir.
 func _trocar_casa_pelo_clique(tela: Vector2) -> void:
 	# pintar material não troca a casa editada: o corte dela esconderia o telhado que se quer pintar
-	if modo in ["jogar", "parede", "sala", "terreno", "materiais"] or historico == null:
+	if modo in ["jogar", "parede", "sala", "terreno", "materiais", "formas", "espalhar"] or historico == null:
 		return
 	if get_viewport().gui_get_hovered_control() != null:
 		return
