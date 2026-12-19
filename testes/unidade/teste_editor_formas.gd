@@ -119,3 +119,102 @@ func teste_criar_e_mexer() -> void:
 	verdade(Receita.validar(ed.dados).erros.is_empty(), "receita válida: %s" % [Receita.validar(ed.dados).erros])
 	arvore.root.remove_child(cena)
 	cena.free()
+
+
+## B4: modo Vetor (desenhar curvas no plano e virar extrusão, torno e varredura).
+func teste_vetor() -> void:
+	var cena: Node = await _abrir()
+	var ed: EditorCena = cena.get_node("Editor")
+	ed.trocar_modo("vetor")
+	var v: FerramentaVetor = ed.get_node("Vetor")
+	verdade(v.ativa(), "modo Vetor")
+	igual(EditorCena.espaco_de("vetor"), "modelar", "Vetor no Modelar")
+	# extrusão no chão
+	v.plano_tipo = "chao"
+	v.comecar_plano(Vector3(3, 0, 3))
+	verdade(v.extrudar() == "", "sem curva não extruda")
+	verdade(v.aviso != "", "avisa por quê")
+	for q in [Vector2(0, 0), Vector2(2, 0), Vector2(2, 1), Vector2(0, 1)]:
+		v.por_ponto(q)
+	v.fechar()
+	igual(v.curvas.size(), 1, "uma curva")
+	verdade(bool(v.curvas[0].fechado), "fechada")
+	v.op_curva = "subtrair"
+	for q in [Vector2(0.5, 0.25), Vector2(1, 0.25), Vector2(1, 0.75)]:
+		v.por_ponto(q)
+	v.puxar_alcas(Vector2(0.2, 0))
+	igual((v.curvas[1].pontos[-1] as Array).size(), 6, "ponto com alças")
+	v.fechar()
+	igual(String(v.curvas[1].get("op", "")), "subtrair", "buraco")
+	var polys := Perfil2D.poligonos(v.perfil())
+	var buracos := polys.filter(func(x: Dictionary) -> bool: return bool(x.buraco))
+	igual(polys.size() - buracos.size(), 1, "um contorno")
+	verdade(buracos.size() >= 1, "com buraco")
+	v.profundidade = 0.4
+	var fid := v.extrudar()
+	verdade(fid != "", "extrudou")
+	igual(v.curvas.size(), 0, "desenho limpo")
+	var f := EdicaoFormas.forma(ed.dados, fid)
+	var p: Dictionary = f.pecas[0]
+	igual(String(p.tipo), "extrusao", "peça de extrusão")
+	perto(float(p.giro[0]), -90.0, 1e-6, "deitada no chão")
+	perto(float(p.pos[1]), 0.2, 1e-6, "em cima do chão")
+	var cx := Formas.caixa(f.pecas)
+	perto(cx.position.y, 0.0, 1e-3, "base no chão")
+	perto(cx.size.y, 0.4, 1e-3, "altura = espessura")
+	perto(cx.position.z, -1.0, 1e-3, "v do plano = -z")
+	# editar o perfil da peça
+	verdade(v.editar_peca(fid, String(p.id)), "editar perfil")
+	igual(v.curvas.size(), 2, "curvas da peça")
+	v.curvas.remove_at(1)
+	v.aplicar_na_peca()
+	p = EdicaoFormas.forma(ed.dados, fid).pecas[0]
+	igual((p.perfil.curvas as Array).size(), 1, "buraco tirado")
+	ed.desfazer()
+	p = EdicaoFormas.forma(ed.dados, fid).pecas[0]
+	igual((p.perfil.curvas as Array).size(), 2, "desfazer volta o buraco")
+	v.limpar()
+	# torno só na parede
+	v.comecar_plano(Vector3(6, 0, 0))
+	for q in [Vector2(0, 0), Vector2(0.5, 0), Vector2(0.3, 1)]:
+		v.por_ponto(q)
+	v.fechar()
+	igual(v.tornear(), "", "torno no chão não")
+	v.limpar()
+	v.plano_tipo = "parede"
+	v.comecar_plano(Vector3(6, 0, 0))
+	for q in [Vector2(0, 0), Vector2(0.5, 0), Vector2(0.3, 1), Vector2(0, 1)]:
+		v.por_ponto(q)
+	v.fechar()
+	var tid := v.tornear()
+	verdade(tid != "", "torneou")
+	var tc := Formas.caixa(EdicaoFormas.forma(ed.dados, tid).pecas)
+	perto(tc.size.y, 1.0, 0.02, "torno de 1 m")
+	verdade(tc.size.x > 0.98 and tc.size.x < 1.42, "raio 0,5 (caixa girada): %s" % tc.size.x)
+	# varredura aberta no chão
+	v.plano_tipo = "chao"
+	v.comecar_plano(Vector3(0, 0, 8))
+	for q in [Vector2(0, 0), Vector2(2, 0), Vector2(2, 2)]:
+		v.por_ponto(q)
+	v.terminar()
+	verdade(not bool(v.curvas[0].fechado), "curva aberta")
+	v.raio_varredura = 0.15
+	var sid := v.varrer()
+	verdade(sid != "", "varreu")
+	var sp: Dictionary = EdicaoFormas.forma(ed.dados, sid).pecas[0]
+	igual(String(sp.tipo), "varredura", "peça de varredura")
+	perto(float(sp.caminho.pontos[2][1]), -2.0, 1e-6, "caminho em z da peça")
+	# editar o caminho
+	verdade(v.editar_peca(sid, String(sp.id), "caminho"), "editar caminho")
+	igual(v.curvas.size(), 1, "uma curva de caminho")
+	v.curvas[0].pontos.append([0.0, -2.0])
+	v.aplicar_na_peca()
+	sp = EdicaoFormas.forma(ed.dados, sid).pecas[0]
+	igual((sp.caminho.pontos as Array).size(), 4, "caminho com 4 pontos")
+	# painel
+	var painel: PainelEditor = cena.get_node("PainelEditor")
+	painel.atualizar()
+	verdade(painel.secao_vetor.serve(), "seção Vetor no modo")
+	verdade(Receita.validar(ed.dados).erros.is_empty(), "receita válida: %s" % [Receita.validar(ed.dados).erros])
+	arvore.root.remove_child(cena)
+	cena.free()

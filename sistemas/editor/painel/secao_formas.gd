@@ -35,6 +35,8 @@ var _campos := {}  ## chave -> {linha, spin}
 var _pos: Array = []
 var _giro: Array = []
 var _acoes_peca: Control
+var _editar_curva: Button
+var _editar_caminho: Button
 
 
 func titulo() -> String:
@@ -128,6 +130,10 @@ func montar() -> void:
 	UI.botao("Esconder (H)", _acoes_peca, "Esconde a peça (continua na lista)").pressed.connect(
 		func(): if _f() and not _f().peca().is_empty(): _mudar({"oculto": FerramentaFormas.se(not _f().peca().get("oculto", false), true)}))
 	UI.botao("Escala 1×", _acoes_peca, "Tira a escala do gizmo").pressed.connect(func(): _mudar({"escala": null}))
+	_editar_curva = UI.botao("Editar curva", _acoes_peca, "Mexe nos pontos do perfil no modo Vetor")
+	_editar_curva.pressed.connect(func(): _editar("perfil"))
+	_editar_caminho = UI.botao("Editar caminho", _acoes_peca, "Mexe nos pontos do caminho no modo Vetor")
+	_editar_caminho.pressed.connect(func(): _editar("caminho"))
 
 
 func atualizar() -> void:
@@ -168,6 +174,8 @@ func atualizar() -> void:
 
 func _atualizar_peca(p: Dictionary) -> void:
 	var tipo := String(p.get("tipo", "caixa"))
+	_editar_curva.visible = tipo in ["extrusao", "torno", "varredura"]
+	_editar_caminho.visible = tipo == "varredura"
 	_titulo_peca.text = "Peça: %s" % tipo.capitalize()
 	UI.escolher(_op, OPS, Formas.op(p))
 	_encher_materiais(String(p.get("material", AssarFormas.MATERIAL_PADRAO)))
@@ -186,6 +194,17 @@ func _atualizar_peca(p: Dictionary) -> void:
 	for k in 3:
 		_por_valor(_pos[k], pos[k])
 		_por_valor(_giro[k], giro[k])
+
+
+## Leva a peça para o modo Vetor (pontos do perfil ou do caminho).
+func _editar(campo: String) -> void:
+	var f := _f()
+	if f == null or f.peca().is_empty() or painel.vetor == null:
+		return
+	var fid := f.forma_id
+	var pid := String(f.peca().id)
+	editor.trocar_modo("vetor")
+	painel.vetor.editar_peca(fid, pid, campo)
 
 
 func _por_valor(s: SpinBox, v: float) -> void:

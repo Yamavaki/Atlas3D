@@ -47,6 +47,31 @@ func _initialize() -> void:
 	f.escolher_pecas([String(ed.dados.formas[0].pecas[1].id)])
 	f.modo_gizmo("girar")
 	await _foto("%s_modelar.png" % pre)
+	# modo Vetor: estrela no chão com um furo (curva de Bézier) e extrudada ao lado
+	ed.trocar_modo("vetor")
+	var v: FerramentaVetor = ed.get_node("Vetor")
+	v.comecar_plano(Vector3(2, 0.01, 18))
+	for i in 10:
+		var a := TAU * i / 10.0
+		var r := 1.5 if i % 2 == 0 else 0.7
+		v.por_ponto(Vector2(cos(a), sin(a)) * r)
+	v.fechar()
+	v.op_curva = "subtrair"
+	v.por_ponto(Vector2(-0.3, 0))
+	v.puxar_alcas(Vector2(0, -0.3))
+	v.por_ponto(Vector2(0.3, 0))
+	v.puxar_alcas(Vector2(0, 0.3))
+	v.por_ponto(Vector2(0, 0.35))
+	v.fechar()
+	var pf := v.perfil()
+	v.profundidade = 0.5
+	v.extrudar()
+	v.comecar_plano(Vector3(6, 0.01, 18))
+	v.curvas = pf.curvas
+	v.terminar()
+	while assar.pendentes() > 0:
+		await process_frame
+	await _foto("%s_vetor.png" % pre)
 	quit()
 
 
