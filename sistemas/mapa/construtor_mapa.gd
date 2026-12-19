@@ -881,6 +881,15 @@ func folhas_da_porta(id: String) -> Array:
 	return saida
 
 
+## A parede da porta id está cortada pelo recorte agora (a folha some ou vira toco: não se vê a porta)?
+func porta_cortada(id: String) -> bool:
+	var f = _folhas.get(id)
+	if not is_instance_valid(f):
+		return false
+	var i := int((f as Node3D).get_meta("parede", 0))
+	return i > 0 and recorte.altura(i) < RecorteParedes.SEM_CORTE
+
+
 ## Distância até a primeira folha da porta id que o raio o + d·t acerta (INF se nenhuma). folga engorda a
 ## folha (fina demais para o mouse acertar de lado).
 func folha_no_raio(id: String, o: Vector3, d: Vector3, folga := 0.08) -> float:

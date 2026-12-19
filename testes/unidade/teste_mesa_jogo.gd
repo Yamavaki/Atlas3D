@@ -62,6 +62,12 @@ func teste_porta_janela_e_token_pelo_mouse() -> void:
 	var centro := EdicaoParedes.abertura_perto(Receita.resolver(ed.dados, ed.andar), Vector2(3, 1.5), 0.05)
 	verdade(not centro.is_empty(), "porta centrada na casa (3; 1,5)")
 	verdade(co._folhas.has(String(porta.get("id", ""))), "a porta tem folha na cena")
+	var pid := String(porta.get("id", ""))
+	verdade(not co.porta_cortada(pid), "parede de pé: porta não está cortada")
+	var ip := int((co._folhas[pid] as Node3D).get_meta("parede", 0)) if co._folhas.has(pid) else 0
+	co.recorte._cortadas[ip] = 0.5
+	verdade(ip > 0 and co.porta_cortada(pid), "parede rebaixada: porta cortada (não se clica)")
+	co.recorte._cortadas.erase(ip)
 
 	# janela na parede de cima da sala da esquerda
 	m.tecla(KEY_J)

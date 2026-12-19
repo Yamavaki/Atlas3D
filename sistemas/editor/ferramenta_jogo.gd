@@ -346,6 +346,8 @@ func porta_no_raio(tela: Vector2) -> Dictionary:
 				var id0 := String(ab0.get("id", ""))
 				if not editor.estado.portas.has(id0):
 					continue
+				if editor.construtor and editor.construtor.porta_cortada(id0):
+					continue  # parede rebaixada para ver dentro: a porta não aparece, não se clica
 				var tf := editor.construtor.folha_no_raio(id0, o, dir) if editor.construtor else INF
 				if tf < t_min:
 					t_min = tf
