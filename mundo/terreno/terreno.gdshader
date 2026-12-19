@@ -1,13 +1,19 @@
 // Terreno pintado em camadas (como no Photoshop): a primeira cobre tudo; cada uma de cima cobre as de
 // baixo onde a máscara dela está pintada (texturas mascaras_a r,g,b,a e mascaras_b r,g, um pixel por
-// ponto do terreno: MascarasTerreno). Cada camada tem duas cores
-// misturadas por ruído (cara pintada à mão, sem textura): funciona no Compatibility e pesa pouco.
+// ponto do terreno: MascarasTerreno). Cada camada tem duas cores misturadas por ruído e, se quiser, uma
+// textura (fatia do Texture2DArray, TexturasTerreno) com tamanho em metros e giro; a cor tinge a textura
+// (a textura entra dividida pela luz média dela). Só lê a textura da camada que aparece no pixel.
 shader_type spatial;
 render_mode cull_back;
 
 uniform int n_camadas = 1;
 uniform vec3 cores[7];
 uniform vec3 cores2[7];
+uniform sampler2DArray texturas : source_color, filter_linear_mipmap, repeat_enable;
+uniform int tex_indice[7];  // fatia da camada; -1 = sem textura
+uniform float tex_escala[7];  // 1 / metros
+uniform float tex_giro[7];  // radianos
+uniform float tex_luz[7];  // luz média da textura (linear)
 uniform sampler2D ruido : hint_default_white, repeat_enable, filter_linear_mipmap;
 uniform sampler2D mascaras_a : hint_default_black, repeat_disable, filter_linear;
 uniform sampler2D mascaras_b : hint_default_black, repeat_disable, filter_linear;
@@ -23,7 +29,15 @@ void vertex() {
 }
 
 vec3 cor_da(int k, vec2 p, float n) {
-	return mix(cores[k], cores2[k], smoothstep(0.35, 0.68, n));
+	vec3 c = mix(cores[k], cores2[k], smoothstep(0.35, 0.68, n));
+	if (tex_indice[k] >= 0) {
+		float s = sin(tex_giro[k]);
+		float co = cos(tex_giro[k]);
+		vec2 uv = mat2(vec2(co, s), vec2(-s, co)) * p * tex_escala[k];
+		// 0,8: a textura dá o desenho sem estourar o contraste da cor escolhida
+		c *= mix(vec3(1.0), texture(texturas, vec3(uv, float(tex_indice[k]))).rgb / tex_luz[k], 0.8);
+	}
+	return c;
 }
 
 void fragment() {
@@ -48,7 +62,9 @@ void fragment() {
 		}
 		// borda com quebra (não fica um degradê liso de pincel)
 		float w = smoothstep(0.3, 0.7, m[k] + quebra * 0.4);
-		c = mix(c, cor_da(k, p, n), w);
+		if (w > 0.001) {
+			c = mix(c, cor_da(k, p, n), w);
+		}
 	}
 	c = grade_aplicar(c, mundo);
 	ALBEDO = c;

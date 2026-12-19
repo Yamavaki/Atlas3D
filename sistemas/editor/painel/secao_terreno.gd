@@ -159,7 +159,8 @@ func _encher_camadas(t: Terreno) -> void:
 		mat.select(maxi(0, FerramentaTerreno.MATERIAIS.map(func(x): return x[1]).find(String(cm.get("material", "grama")))))
 		mat.item_selected.connect(func(i): _mudar(id, {"material": FerramentaTerreno.MATERIAIS[i][1]}))
 		h2.add_child(mat)
-		UI.botao("↺", h2, "Volta às cores do material").pressed.connect(func(): _mudar(id, {"cor": null, "cor2": null}))
+		UI.botao("↺", h2, "Volta às cores e à textura do material").pressed.connect(
+			func(): _mudar(id, {"cor": null, "cor2": null, "textura": null, "metros": null, "giro": null}))
 		var sobe := UI.botao("▲", h2, "Sobe a camada")
 		sobe.disabled = fundo or k == t.camadas.size() - 1
 		sobe.pressed.connect(func(): editor.aplicar(EdicaoTerreno.mover_camada(editor.dados, id, 1)))
@@ -169,6 +170,41 @@ func _encher_camadas(t: Terreno) -> void:
 		var apaga := UI.botao("✕", h2, "Apaga a camada e a pintura dela (Ctrl+Z desfaz)")
 		apaga.disabled = fundo
 		apaga.pressed.connect(func(): editor.aplicar(EdicaoTerreno.apagar_camada(editor.dados, id)))
+		_linha_textura(bloco, cm, id)
+
+
+## Terceira linha da camada: textura (com miniatura), tamanho da textura (m) e giro.
+func _linha_textura(bloco: Node, cm: Dictionary, id: String) -> void:
+	var h3 := HBoxContainer.new()
+	bloco.add_child(h3)
+	var recuo := Control.new()
+	recuo.custom_minimum_size.x = 48
+	h3.add_child(recuo)
+	var tex := OptionButton.new()
+	tex.focus_mode = Control.FOCUS_NONE
+	tex.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tex.fit_to_longest_item = false
+	tex.tooltip_text = "Textura da camada (a cor da camada tinge a textura)"
+	var bases: Array = [""]
+	tex.add_item("Sem textura")
+	for t in BibliotecaTexturas.lista():
+		bases.append(t.base)
+		tex.add_icon_item(BibliotecaTexturas.miniatura(t.base), String(t.nome))
+	var atual := TexturasTerreno.base_da_camada(cm)
+	if not atual in bases:
+		bases.append(atual)
+		tex.add_item(atual.get_file())
+	tex.select(bases.find(atual))
+	tex.item_selected.connect(func(i): _mudar(id, {"textura": bases[i]}))
+	h3.add_child(tex)
+	var tam := UI.numero(h3, 0.25, 64.0, 0.25, TexturasTerreno.metros(cm), " m", 64)
+	tam.tooltip_text = "Tamanho da textura no chão (metros por repetição)"
+	tam.value_changed.connect(func(v): _mudar(id, {"metros": v}))
+	var gi := UI.numero(h3, -180.0, 180.0, 15.0, TexturasTerreno.giro(cm), "°", 58)
+	gi.tooltip_text = "Giro da textura"
+	gi.value_changed.connect(func(v): _mudar(id, {"giro": v}))
+	tam.editable = atual != ""
+	gi.editable = atual != ""
 
 
 ## Mostra ou esconde a camada (visível = tira o campo; escondida = visivel false).

@@ -12,6 +12,8 @@ var material: ShaderMaterial
 var _raiz: Node3D
 var _mats: Dictionary
 var _passo := 1
+## Lado das texturas das camadas (512 no baixo, 1024 nos outros; ConstrutorMapa põe).
+var lado_textura := 1024
 var _no: Node3D  ## "Terreno": pedaços TP_x_y e "Agua"
 var _area := Rect2()
 var _pedacos := {}  ## Vector2i -> MeshInstance3D
@@ -44,6 +46,7 @@ func montar(dados: Dictionary, casas: AABB) -> void:
 	_no.name = "Terreno"
 	_raiz.add_child(_no)
 	material = _material(terreno)
+	TexturasTerreno.aplicar(material, terreno.camadas, lado_textura)
 	_mascaras = MascarasTerreno.new()
 	_mascaras.montar(terreno, _area, material)
 	for kp in MalhaTerreno.pedacos_da_area(terreno, _area):
@@ -89,7 +92,7 @@ func _atualizar_malha(dados: Dictionary, lote: Dictionary, casas: AABB) -> void:
 				agua = true
 			"camadas":
 				cores = true
-				var so_cor: bool = String(o.get("op", "")) == "muda" and cam.size() > 2 and o.get("para", {}).keys().all(func(x): return x in ["cor", "cor2", "nome", "material"])
+				var so_cor: bool = String(o.get("op", "")) == "muda" and cam.size() > 2 and o.get("para", {}).keys().all(func(x): return x in ["cor", "cor2", "nome", "material", "textura", "metros", "giro"])
 				if not so_cor:
 					todos = true
 			_:
@@ -97,6 +100,7 @@ func _atualizar_malha(dados: Dictionary, lote: Dictionary, casas: AABB) -> void:
 				return
 	if cores:
 		_cores(material, terreno)
+		TexturasTerreno.aplicar(material, terreno.camadas, lado_textura)
 	if todos:
 		_mascaras.atualizar(terreno, [])
 	elif not pintados.is_empty():

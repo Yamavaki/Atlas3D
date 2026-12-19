@@ -2,7 +2,7 @@ extends SceneTree
 ## Gera as texturas próprias das estruturas (estilizadas, sem licença de terceiros) em
 ## assets/proprios/texturas/<nome>_cor.png (1024) e _cor512.png. Claras e quase sem cor: a tinta do
 ## material dá a cor (o editor de materiais muda depois).
-## Rodar: godot --headless --path . -s res://ferramentas/gerar_texturas.gd
+## Rodar: godot --headless --path . -s res://ferramentas/gerar_texturas.gd  (-- chao: só as do terreno)
 
 const PASTA := "res://assets/proprios/texturas"
 const T := 1024
@@ -14,12 +14,21 @@ func _init() -> void:
 	_ruido.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_ruido.frequency = 0.004
 	_ruido.fractal_octaves = 4
-	_salvar("reboco", _reboco())
-	_salvar("tabuas", _tabuas())
-	_salvar("tijolos", _tijolos())
-	_salvar("pedras", _pedras())
-	_salvar("ardosia", _ardosia())
-	_salvar("ladrilho", _ladrilho())
+	var so_chao := "chao" in OS.get_cmdline_user_args()
+	if not so_chao:
+		_salvar("reboco", _reboco())
+		_salvar("tabuas", _tabuas())
+		_salvar("tijolos", _tijolos())
+		_salvar("pedras", _pedras())
+		_salvar("ardosia", _ardosia())
+		_salvar("ladrilho", _ladrilho())
+	# chão do terreno (M3): cinza claro com desenho; a cor vem da camada
+	_salvar("chao_grama", _grama())
+	_salvar("chao_terra", _terra())
+	_salvar("chao_areia", _areia())
+	_salvar("chao_neve", _neve())
+	_salvar("chao_lama", _lama())
+	_salvar("chao_musgo", _musgo())
 	print("texturas geradas")
 	quit()
 
@@ -170,4 +179,89 @@ func _ladrilho() -> Image:
 			var junta := dx < 6.0 or dy < 6.0
 			var v := 0.6 if junta else 0.9 + (_n(x, y, 4.0) - 0.5) * 0.12
 			img.set_pixel(x, y, Color(v, v * 0.97, v * 0.93))
+	return img
+
+
+# ------------------------------------------------------------------ chão do terreno
+func _base(img: Image, f: Callable) -> void:
+	for y in T:
+		for x in T:
+			var v: float = f.call(x, y)
+			img.set_pixel(x, y, Color(v, v, v))
+
+
+## Traços curtos (folhas de grama), emendando nas bordas.
+func _tracos(img: Image, n: int, comp: Vector2, tom: Vector2, semente: int, incl := 0.5) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = semente
+	for i in n:
+		var p := Vector2(rng.randf() * T, rng.randf() * T)
+		var d := Vector2(rng.randf_range(-incl, incl), -1.0).normalized()
+		var l := rng.randf_range(comp.x, comp.y)
+		var v := rng.randf_range(tom.x, tom.y)
+		for k in int(l):
+			var q := p + d * k
+			var x := posmod(int(q.x), T)
+			var y := posmod(int(q.y), T)
+			var t := float(k) / l
+			var c := img.get_pixel(x, y)
+			img.set_pixel(x, y, c.lerp(Color(v, v, v), 0.8 * (1.0 - t * 0.5)))
+
+
+## Pedrinhas (círculos pequenos mais claros ou escuros).
+func _pedrinhas(img: Image, n: int, raio: Vector2, tom: Vector2, semente: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = semente
+	for i in n:
+		var c := Vector2(rng.randf() * T, rng.randf() * T)
+		var r := rng.randf_range(raio.x, raio.y)
+		var v := rng.randf_range(tom.x, tom.y)
+		for oy in range(-int(r) - 1, int(r) + 2):
+			for ox in range(-int(r) - 1, int(r) + 2):
+				var d := Vector2(ox, oy).length() / r
+				if d > 1.0:
+					continue
+				var x := posmod(int(c.x) + ox, T)
+				var y := posmod(int(c.y) + oy, T)
+				var luz := v * (1.0 - 0.25 * d) + 0.08 * (-oy / r)
+				img.set_pixel(x, y, Color(luz, luz, luz))
+
+
+func _grama() -> Image:
+	var img := _img()
+	_base(img, func(x, y): return 0.62 + (_n(x, y, 2.0) - 0.5) * 0.3 + (_n(x, y, 20.0) - 0.5) * 0.2)
+	_tracos(img, 26000, Vector2(6, 16), Vector2(0.55, 1.0), 7)
+	return img
+
+
+func _terra() -> Image:
+	var img := _img()
+	_base(img, func(x, y): return 0.72 + (_n(x, y, 3.0) - 0.5) * 0.3 + (_n(x, y, 30.0) - 0.5) * 0.14)
+	_pedrinhas(img, 900, Vector2(2, 6), Vector2(0.55, 0.95), 11)
+	return img
+
+
+func _areia() -> Image:
+	var img := _img()
+	_base(img, func(x, y): return 0.86 + (_n(x, y, 40.0) - 0.5) * 0.12 + sin((y + _n(x, y, 1.5) * 300.0) / T * TAU * 10.0) * 0.035)
+	return img
+
+
+func _neve() -> Image:
+	var img := _img()
+	_base(img, func(x, y): return 0.9 + (_n(x, y, 2.5) - 0.5) * 0.14 + (_n(x, y, 35.0) - 0.5) * 0.05)
+	return img
+
+
+func _lama() -> Image:
+	var img := _img()
+	_base(img, func(x, y): return 0.62 + (_n(x, y, 1.8) - 0.5) * 0.45 + (_n(x, y, 12.0) - 0.5) * 0.12)
+	_pedrinhas(img, 250, Vector2(2, 4), Vector2(0.45, 0.75), 13)
+	return img
+
+
+func _musgo() -> Image:
+	var img := _img()
+	_base(img, func(x, y): return 0.7 + (_n(x, y, 8.0) - 0.5) * 0.4 + (_n(x, y, 40.0) - 0.5) * 0.18)
+	_tracos(img, 9000, Vector2(3, 6), Vector2(0.6, 1.0), 17, 1.0)
 	return img

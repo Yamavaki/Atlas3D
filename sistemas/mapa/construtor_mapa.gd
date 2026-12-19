@@ -131,6 +131,7 @@ func montar(receita_v2: Dictionary) -> void:
 	var caixa := caixa_construcoes()
 	_terreno_m = MontagemTerreno.new(_raiz, _mats, int(ajustes().get("passo_terreno", 1)))
 	_terreno_m.lotes = lotes
+	_terreno_m.lado_textura = 512 if String(ajustes().textura_cor).begins_with("_cor512") else 1024
 	_terreno_m.montar(dados, caixa)
 	_terreno_m.montar_fundacoes(dados, _escondidas)
 	lotes.refazer()  # as fundações entram nos lotes
