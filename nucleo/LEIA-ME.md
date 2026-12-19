@@ -104,3 +104,4 @@ espessuras) vira chanfro. Lado A da parede = à esquerda de quem anda de `de` pa
 - `Perfil2D`: curvas Bézier com alças de entrada e saída separadas (`pontos`) e booleanas 2D
   (`poligonos`: união dos de fora menos os buracos).
 - `EdicaoFormas`: criar, pôr/mudar/ordenar/duplicar/apagar peças, agrupar/desagrupar; devolve `{ops, nome}`.
+- `OcupacaoFormas`: onde a forma barra o token e onde se pisa nela (amostra dentro/fora por colunas de 25 cm, sem CSG; qualquer thread; cache por hash, girar em y e mover não refazem). `barra` da forma: auto/sobe/barra/nada. Bloqueios._formas põe no mundo.

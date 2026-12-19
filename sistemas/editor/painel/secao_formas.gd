@@ -7,6 +7,7 @@ extends SecaoPainel
 const TIPOS_NOVOS := [["Caixa", "caixa"], ["Cilindro", "cilindro"], ["Esfera", "esfera"], ["Cone", "cone"], ["Prisma", "prisma"]]
 const OPS := [["Somar", "somar"], ["Subtrair", "subtrair"], ["Cruzar", "cruzar"]]
 const GIZMO := [["Mover (G)", "mover"], ["Girar (R)", "girar"], ["Escalar (F)", "escalar"]]
+const BARRAS := [["Auto", "auto"], ["Sobe (chão)", "sobe"], ["Barra", "barra"], ["Nada", "nada"]]
 ## Campos numéricos por parâmetro: [chave, rótulo, mín, máx, passo, sufixo, tipos que usam].
 const CAMPOS := [
 	["raio", "Raio", 0.05, 50.0, 0.05, " m", ["cilindro", "esfera", "cone", "prisma"]],
@@ -22,6 +23,7 @@ var _novos := {}  ## tipo -> Button
 var _op_nova: OptionButton
 var _gizmo := {}  ## modo -> Button
 var _nome_forma: LineEdit
+var _barra: OptionButton
 var _lista: ItemList
 var _ids_lista: Array = []
 var _caixa_peca: VBoxContainer
@@ -77,6 +79,10 @@ func montar() -> void:
 	_nome_forma.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_nome_forma.text_submitted.connect(func(x): if _f(): _f().mudar_forma({"nome": x}); _nome_forma.release_focus())
 	ln.add_child(_nome_forma)
+	var lb := UI.linha(self, "No jogo")
+	_barra = UI.escolha(lb, BARRAS)
+	_barra.tooltip_text = "Auto: baixo vira chão, alto barra · Sobe: plataforma (anda-se em cima) · Barra · Nada"
+	_barra.item_selected.connect(func(i): if _f(): _f().mudar_forma({"barra": FerramentaFormas.se(BARRAS[i][1] != "auto", BARRAS[i][1])}))
 	_lista = ItemList.new()
 	_lista.custom_minimum_size.y = 130
 	_lista.select_mode = ItemList.SELECT_MULTI
@@ -149,6 +155,8 @@ func atualizar() -> void:
 	_nome_forma.editable = not forma.is_empty()
 	if not _nome_forma.has_focus():
 		_nome_forma.text = String(forma.get("nome", "")) if not forma.is_empty() else "(clique numa forma)"
+	_barra.disabled = forma.is_empty()
+	UI.escolher(_barra, BARRAS, OcupacaoFormas.modo(forma))
 	_lista.clear()
 	_ids_lista = []
 	for pc in forma.get("pecas", []):

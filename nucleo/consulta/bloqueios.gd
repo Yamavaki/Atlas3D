@@ -149,12 +149,39 @@ func _objetos(dados: Dictionary, escondidas: Dictionary) -> void:
 		for i in 4:
 			_poe(P[i], P[(i + 1) % 4], "objeto_tapa" if tapa else "objeto", id, y)
 			segmentos[-1]["objeto"] = true
+	_formas(dados, escondidas)
+
+
+## Formas modeladas (Etapa 8B, B5): OcupacaoFormas diz, no quadro da forma, as bordas que barram e os tampos
+## onde se pisa; aqui só giram (y) e vão para o lugar. Bordas: tipo "objeto_tapa" (tapam a visão).
+func _formas(dados: Dictionary, escondidas: Dictionary) -> void:
+	for f in dados.get("formas", []):
+		var id := String(f.get("id", ""))
+		if escondidas.has(id):
+			continue
+		var oc := OcupacaoFormas.da_forma(f)
+		if oc.is_empty():
+			continue
+		var pos := Formas._v3(f.get("pos"), Vector3.ZERO)
+		var c := Vector2(pos.x, pos.z)
+		var giro := -deg_to_rad(Formas._v3(f.get("giro"), Vector3.ZERO).y)
+		var cota := pos.y + float(oc.base)
+		for e in oc.bordas:
+			_altura = Vector2(pos.y + float(e.y0), pos.y + float(e.y1))
+			_poe(c + (e.a as Vector2).rotated(giro), c + (e.b as Vector2).rotated(giro), "objeto_tapa", id, cota)
+			segmentos[-1]["objeto"] = true
+		for t in oc.topos:
+			_guardar_topo({"id": id, "centro": c + (t.centro as Vector2).rotated(giro), "giro": giro, "meia": t.meia,
+				"y0": cota, "y": pos.y + float(t.y)})
 
 
 func _por_topo(o: Dictionary, id: String, tam: Vector3, topo: float) -> void:
 	var pos: Array = o.get("pos", [0, 0, 0])
-	var t := {"id": id, "centro": Vector2(float(pos[0]), float(pos[2])), "giro": -deg_to_rad(float(o.get("giro", 0.0))),
-		"meia": Vector2(tam.x, tam.z) * 0.5, "y0": float(pos[1]), "y": float(pos[1]) + topo}
+	_guardar_topo({"id": id, "centro": Vector2(float(pos[0]), float(pos[2])), "giro": -deg_to_rad(float(o.get("giro", 0.0))),
+		"meia": Vector2(tam.x, tam.z) * 0.5, "y0": float(pos[1]), "y": float(pos[1]) + topo})
+
+
+func _guardar_topo(t: Dictionary) -> void:
 	var r := float(t.meia.length())
 	var i := topos.size()
 	topos.append(t)

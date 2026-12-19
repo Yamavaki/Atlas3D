@@ -218,3 +218,33 @@ func teste_vetor() -> void:
 	verdade(Receita.validar(ed.dados).erros.is_empty(), "receita válida: %s" % [Receita.validar(ed.dados).erros])
 	arvore.root.remove_child(cena)
 	cena.free()
+
+
+## B5: a forma barra no editor e o Bloqueios acompanha mover e trocar "No jogo".
+func teste_forma_barra_no_editor() -> void:
+	var cena: Node = await _abrir()
+	var ed: EditorCena = cena.get_node("Editor")
+	var f: FerramentaFormas = ed.get_node("Formas")
+	f.escolher_tipo("caixa")
+	var fid := f.criar_em(Vector3(20.5, 0, 20.5))
+	f.escolher_tipo("")
+	f.mudar_forma({"escala": [1, 2.5, 1]})
+	verdade(ed.bloqueios().cruza(Vector2(18.5, 20.5), Vector2(22.5, 20.5)), "caixa de 2,5 m barra")
+	f.mudar_forma({"pos": [25.5, 0, 20.5]})
+	verdade(not ed.bloqueios().cruza(Vector2(18.5, 20.5), Vector2(22.5, 20.5)), "moveu: livre")
+	verdade(ed.bloqueios().cruza(Vector2(23.5, 20.5), Vector2(27.5, 20.5)), "barra no lugar novo")
+	var painel: PainelEditor = cena.get_node("PainelEditor")
+	painel.atualizar()
+	var sec := painel.secao_formas
+	sec._barra.select(3)
+	sec._barra.item_selected.emit(3)
+	igual(String(f.forma().barra), "nada", "No jogo: nada")
+	verdade(not ed.bloqueios().cruza(Vector2(23.5, 20.5), Vector2(27.5, 20.5)), "nada não barra")
+	sec._barra.item_selected.emit(0)
+	verdade(not f.forma().has("barra"), "auto tira o campo")
+	f.mudar_forma({"escala": [1, 0.4, 1]})
+	var t := ed.bloqueios().topos_em(Vector2(25.5, 20.5))
+	igual(t.size(), 1, "baixa vira chão")
+	igual(String(t[0].id), fid, "o chão é da forma")
+	arvore.root.remove_child(cena)
+	cena.free()

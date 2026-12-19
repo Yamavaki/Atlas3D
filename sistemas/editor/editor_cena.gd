@@ -36,7 +36,7 @@ const MODOS := [
 	["jogar", "Jogar", KEY_T, "jogar", ""],
 ]
 ## Partes da receita que mudam o que barra movimento e visão (Bloqueios) e as caixas das casas (RaioCasas).
-const SECOES_QUE_BARRAM := ["construcoes", "terreno", "grupos", "grade"]  ## formas: B5
+const SECOES_QUE_BARRAM := ["construcoes", "terreno", "grupos", "grade"]  ## objetos e formas: Bloqueios.com_objetos
 ## Espaços de trabalho (barra de cima): [id, nome, modo em que entra da primeira vez].
 const ESPACOS := [["construir", "Construir", "parede"], ["terreno", "Terreno", "terreno"],
 	["grupos", "Grupos", "grupos"], ["decorar", "Decorar", "objetos"], ["modelar", "Modelar", "formas"], ["jogar", "Jogar", "jogar"]]
@@ -760,7 +760,7 @@ func _ao_mudar(lote: Dictionary, sentido: int) -> void:
 	if al.tudo or (al.secoes.any(func(x): return x in SECOES_QUE_BARRAM) and not EdicaoMateriais.so_aparencia(lote.ops)):
 		_bloqueios = null
 		_raio_casas = null
-	elif "objetos" in al.secoes:
+	elif "objetos" in al.secoes or "formas" in al.secoes:
 		_trocar_objetos()
 	sujo_mouse = true
 	if construtor:
