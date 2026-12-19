@@ -75,6 +75,20 @@ static func duplicar(dados: Dictionary, nome: String) -> Dictionary:
 	return criar(dados, nome, nome)
 
 
+## Separa o alvo (ou, com toda_casa, o que usa o mesmo material na casa dele) num material só dele: cópia
+## do material atual + pintar com a cópia, num passo só. Depois mudar a cópia não mexe no resto do mapa.
+## Devolve também "material" (o nome da cópia).
+static func separar(dados: Dictionary, alvo: Dictionary, toda_casa := false) -> Dictionary:
+	var velho := String(alvo.get("material", ""))
+	if alvo.is_empty() or velho == "":
+		return VAZIO
+	var copia := criar(dados, velho, velho)
+	var r := pintar(dados, alvo, String(copia.material), toda_casa)
+	if r.get("ops", []).is_empty():
+		return VAZIO
+	return {"ops": copia.ops + r.ops, "nome": "Separar material", "material": copia.material}
+
+
 ## Troca o nome e leva junto tudo o que usava o nome velho (paredes, pisos, telhados).
 static func renomear(dados: Dictionary, nome: String, novo: String) -> Dictionary:
 	novo = novo.strip_edges()

@@ -10,6 +10,9 @@ const SEM_TEXTURA := "Sem textura (cor lisa)"
 var _lista: ItemList
 var _nome: LineEdit
 var _apagar: Button
+var _usos: Label
+var _so_peca: Button
+var _so_casa: Button
 var _textura: OptionButton
 var _texturas: Array = []  ## bases na ordem do _textura (índice 0 = sem textura)
 var _num := {}  ## chave -> SpinBox
@@ -56,6 +59,17 @@ func montar() -> void:
 	_nome.tooltip_text = "Enter renomeia (quem usa acompanha)"
 	_nome.text_submitted.connect(_renomear)
 	ln.add_child(_nome)
+	_usos = Label.new()
+	_usos.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_usos.modulate.a = 0.75
+	_usos.mouse_filter = Control.MOUSE_FILTER_PASS
+	add_child(_usos)
+	_usos.tooltip_text = "Mudar o material muda todos os lugares que usam ele"
+	var ls := UI.fileira(self)
+	_so_peca = UI.botao("Só nesta peça", ls, "Cópia do material só para a última parede, piso ou telhado clicado (Alt+clique pega sem pintar)")
+	_so_peca.pressed.connect(func(): _f().separar(false))
+	_so_casa = UI.botao("Só nesta casa", ls, "Cópia do material para o que usa ele na casa da última peça clicada")
+	_so_casa.pressed.connect(func(): _f().separar(true))
 
 	UI.titulo(self, "Textura")
 	var lt := UI.linha(self, "Imagem")
@@ -201,6 +215,10 @@ func atualizar() -> void:
 		_visto = visto
 		_atualizar_lista(dados, nomes, esc)
 	_atualizar_campos(m)
+	var alvo: Dictionary = _f().alvo_escolhido
+	var pode := not alvo.is_empty() and String(alvo.get("material", "")) == esc
+	_so_peca.disabled = not pode
+	_so_casa.disabled = not pode
 
 
 func _atualizar_lista(dados: Dictionary, nomes: Array, esc: String) -> void:
@@ -217,7 +235,14 @@ func _atualizar_lista(dados: Dictionary, nomes: Array, esc: String) -> void:
 		_lista.select(i)
 	if not _nome.has_focus():
 		_nome.text = esc
-	_apagar.disabled = EdicaoMateriais.em_uso(dados, esc)
+	var n_usos := EdicaoMateriais.usos(dados, esc).size()
+	_apagar.disabled = n_usos > 0 or EdicaoMateriais.em_uso(dados, esc)
+	if not _apagar.disabled:
+		_usos.text = "Sem uso"
+	elif n_usos > 1:
+		_usos.text = "Usado em %d lugares: mudar aqui muda todos" % n_usos
+	else:
+		_usos.text = "Usado em 1 lugar"
 
 
 func _atualizar_campos(m: Dictionary) -> void:

@@ -14,6 +14,7 @@ const COR_PEGAR := Color(0.45, 0.85, 1.0, 0.95)
 var material_escolhido := "parede"
 var _alvo := {}
 var _pintando := false
+var alvo_escolhido := {}  ## a última peça clicada ou pega (Alt): o painel oferece separar o material dela
 var _passada := 0  ## cada pincelada (apertar, arrastar, soltar) vira um passo só do Desfazer
 var _fundo: ImmediateMesh  ## a superfície debaixo do mouse, pintada de leve por cima
 
@@ -71,16 +72,30 @@ func alvo_em(tela: Vector2) -> Dictionary:
 	return AlvoMaterial.achar(editor.dados, cam.project_ray_origin(tela), cam.project_ray_normal(tela), cortes)
 
 
+## Separa a última peça clicada (ou a casa dela) num material próprio, que vira o escolhido.
+func separar(toda_casa := false) -> bool:
+	var r := EdicaoMateriais.separar(editor.dados, alvo_escolhido, toda_casa)
+	if not editor.aplicar(r):
+		return false
+	alvo_escolhido = alvo_escolhido.duplicate()
+	alvo_escolhido.material = String(r.material)
+	escolher_material(String(r.material))
+	return true
+
+
 ## Pinta o alvo com o material escolhido. Devolve true se mudou algo.
 func pintar(alvo: Dictionary, toda_casa := false) -> bool:
 	if alvo.is_empty():
 		return false
+	alvo_escolhido = alvo.duplicate()
+	alvo_escolhido.material = material_escolhido
 	return editor.aplicar(EdicaoMateriais.pintar(editor.dados, alvo, material_escolhido, toda_casa, "pintar:%d" % _passada))
 
 
 ## Conta-gotas: o material do alvo vira o escolhido.
 func pegar(alvo: Dictionary) -> void:
 	if not alvo.is_empty() and String(alvo.material) != "":
+		alvo_escolhido = alvo
 		escolher_material(String(alvo.material))
 
 
